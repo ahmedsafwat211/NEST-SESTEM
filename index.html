@@ -1385,7 +1385,13 @@
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm overflow-x-auto">
-            <h3 class="text-base font-extrabold text-ink-900 mb-3">جدول أسعار وحدات الحمام القياسية — لون كامل خارجي وداخلي (ج.م)</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-base font-extrabold text-ink-900">جدول أسعار وحدات الحمام القياسية — لون كامل خارجي وداخلي (ج.م)</h3>
+              <div class="flex items-center gap-2">
+                <span id="admin-autosave-badge" class="text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg hidden">تم الحفظ ✓</span>
+                <button type="button" onclick="collectAndSaveAdminInputs()" class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-xs">حفظ الأسعار الآن</button>
+              </div>
+            </div>
             <table class="w-full text-sm text-right border-collapse min-w-[640px]">
               <thead id="admin-units-thead"></thead>
               <tbody id="admin-units-tbody" class="divide-y divide-slate-100"></tbody>
@@ -1393,7 +1399,10 @@
           </div>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm overflow-x-auto">
-            <h3 class="text-base font-extrabold text-ink-900 mb-3">جدول أسعار الدواليب والمعلقات — لون كامل خارجي وداخلي (ج.م)</h3>
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-base font-extrabold text-ink-900">جدول أسعار الدواليب والمعلقات — لون كامل خارجي وداخلي (ج.م)</h3>
+              <button type="button" onclick="collectAndSaveAdminInputs()" class="px-3 py-1.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-xs">حفظ أسعار الدواليب</button>
+            </div>
             <table class="w-full text-sm text-right border-collapse min-w-[560px]">
               <thead id="admin-cabinets-thead"></thead>
               <tbody id="admin-cabinets-tbody" class="divide-y divide-slate-100"></tbody>
@@ -1843,6 +1852,9 @@ notify pgrst, 'reload schema';</pre>
     let confirmCallback = null;
     let cloudPollTimer = null;
     let isCloudConnected = false;
+    let isPushingConfig = false;
+    let lastLocalConfigWriteAt = 0;
+    let adminAutoSaveTimer = null;
 
     function cleanSupabaseUrl(raw) {
       return (raw || "").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/i, "").replace(/\/+$/, "");
@@ -1995,7 +2007,16 @@ notify pgrst, 'reload schema';</pre>
     }
 
     async function cloudPushConfig() {
-      return cloudUpsertRow("config", config);
+      config.configUpdatedAt = Date.now();
+      lastLocalConfigWriteAt = config.configUpdatedAt;
+      safeSave(STORAGE_KEYS.CONFIG, config);
+      isPushingConfig = true;
+      try {
+        return await cloudUpsertRow("config", config);
+      } finally {
+        isPushingConfig = false;
+        lastLocalConfigWriteAt = Date.now();
+      }
     }
 
     async function cloudPushArchive(deletedId = null) {
@@ -2063,17 +2084,21 @@ notify pgrst, 'reload schema';</pre>
           rows.forEach(r => { map[r.key] = r.data; });
         }
 
-        if (map.config && !isAdminUnlocked) {
+        const recentlyEditedLocally = (Date.now() - lastLocalConfigWriteAt) < 12000;
+        if (map.config && !isAdminUnlocked && !isPushingConfig && !recentlyEditedLocally) {
           const cloudIsOlder = map.config.priceListVersion !== DEFAULT_CONFIG.priceListVersion;
-          config = { ...config, ...map.config, supabaseUrl: creds.url, supabaseKey: creds.key };
+          const cloudTs = Number(map.config.configUpdatedAt) || 0;
+          const localTs = Number(config.configUpdatedAt) || 0;
           if (cloudIsOlder) {
+            config = { ...config, ...map.config, supabaseUrl: creds.url, supabaseKey: creds.key };
             config.units = JSON.parse(JSON.stringify(DEFAULT_CONFIG.units));
             config.cabinets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.cabinets));
             config.packages1plus1 = JSON.parse(JSON.stringify(DEFAULT_CONFIG.packages1plus1));
             config.priceListVersion = DEFAULT_CONFIG.priceListVersion;
             safeSave(STORAGE_KEYS.CONFIG, config);
             await cloudPushConfig();
-          } else {
+          } else if (cloudTs >= localTs) {
+            config = { ...config, ...map.config, supabaseUrl: creds.url, supabaseKey: creds.key };
             if (!Array.isArray(config.cabinets) || !config.cabinets.length) config.cabinets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.cabinets));
             if (!Array.isArray(config.packages1plus1) || !config.packages1plus1.length) config.packages1plus1 = JSON.parse(JSON.stringify(DEFAULT_CONFIG.packages1plus1));
             safeSave(STORAGE_KEYS.CONFIG, config);
@@ -4847,58 +4872,101 @@ notify pgrst, 'reload schema';</pre>
       });
       tbody.innerHTML = rows;
 
-      // Auto-cascade formula when Admin edits Offer 2 (-2000) price
-      tbody.querySelectorAll('input[data-adm-u$="|offer2"]').forEach(inp => {
+      function scheduleAdminPriceAutoSave() {
+        syncPackages1Plus1FromPrices();
+        config.configUpdatedAt = Date.now();
+        lastLocalConfigWriteAt = config.configUpdatedAt;
+        safeSave(STORAGE_KEYS.CONFIG, config);
+        const badge = document.getElementById("admin-autosave-badge");
+        if (badge) {
+          badge.classList.remove("hidden");
+          badge.textContent = "جاري الحفظ...";
+        }
+        clearTimeout(adminAutoSaveTimer);
+        adminAutoSaveTimer = setTimeout(async () => {
+          await cloudPushConfig();
+          if (badge) badge.textContent = "تم الحفظ ✓";
+        }, 700);
+      }
+
+      // Live sync on EVERY unit price input + auto-cascade when editing Offer 2 (-2000)
+      tbody.querySelectorAll("input[data-adm-u]").forEach(inp => {
         inp.addEventListener("input", () => {
-          const autoLink = document.getElementById("admin-auto-link-prices");
-          if (autoLink && !autoLink.checked) return;
-          const newOffer2 = Number(inp.value);
-          if (isNaN(newOffer2) || newOffer2 <= 0) return;
-
-          const [sKey, vKey] = inp.dataset.admU.split("|");
+          const val = Number(inp.value);
+          if (isNaN(val) || val < 0) return;
+          const [sKey, vKey, tierId] = inp.dataset.admU.split("|");
           const vObj = config.units[sKey]?.variants?.[vKey];
-          const discountGap = Number(config.customFormula?.offer2Discount) || 2000;
-          const newNormal = newOffer2 + discountGap;
-          const ratio = getOffer1RatioForUnit(sKey, vKey, vObj);
-          const roundedOffer1 = Math.round((newOffer2 * ratio) / 50) * 50;
-          const newOffer1 = Math.max(newNormal + 500, roundedOffer1);
+          if (!vObj) return;
 
-          const normalInp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|normal"]`);
-          if (normalInp) {
-            normalInp.value = newNormal;
-            flashAutoUpdatedInput(normalInp);
-          }
-          const offer1Inp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|offer1"]`);
-          if (offer1Inp) {
-            offer1Inp.value = newOffer1;
-            flashAutoUpdatedInput(offer1Inp);
+          vObj[tierId] = val;
+
+          const autoLink = document.getElementById("admin-auto-link-prices");
+          if (tierId === "offer2" && (!autoLink || autoLink.checked) && val > 0) {
+            const discountGap = Number(config.customFormula?.offer2Discount) || 2000;
+            const newNormal = val + discountGap;
+            const ratio = getOffer1RatioForUnit(sKey, vKey, vObj);
+            const roundedOffer1 = Math.round((val * ratio) / 50) * 50;
+            const newOffer1 = Math.max(newNormal + 500, roundedOffer1);
+
+            vObj.normal = newNormal;
+            vObj.offer1 = newOffer1;
+
+            const normalInp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|normal"]`);
+            if (normalInp) {
+              normalInp.value = newNormal;
+              flashAutoUpdatedInput(normalInp);
+            }
+            const offer1Inp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|offer1"]`);
+            if (offer1Inp) {
+              offer1Inp.value = newOffer1;
+              flashAutoUpdatedInput(offer1Inp);
+            }
+
+            config.tiers.forEach(t => {
+              if (t.id === "normal" || t.id === "offer1" || t.id === "offer2") return;
+              const tInp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|${t.id}"]`);
+              const rv = Number(t.ruleValue) || 0;
+              let calcVal = newNormal;
+              if (t.type === "bogo") calcVal = newNormal + rv;
+              else if (t.type === "discount_percent") calcVal = Math.max(1000, Math.round((newNormal * (1 - rv / 100)) / 50) * 50);
+              else calcVal = Math.max(1000, newNormal - rv);
+              vObj[t.id] = calcVal;
+              if (tInp) {
+                tInp.value = calcVal;
+                flashAutoUpdatedInput(tInp);
+              }
+            });
           }
 
-          // Also update any extra admin-added tiers proportionally from newNormal
-          config.tiers.forEach(t => {
-            if (t.id === "normal" || t.id === "offer1" || t.id === "offer2") return;
-            const tInp = tbody.querySelector(`input[data-adm-u="${sKey}|${vKey}|${t.id}"]`);
-            if (!tInp) return;
-            const rv = Number(t.ruleValue) || 0;
-            let calcVal = newNormal;
-            if (t.type === "bogo") calcVal = newNormal + rv;
-            else if (t.type === "discount_percent") calcVal = Math.max(1000, Math.round((newNormal * (1 - rv / 100)) / 50) * 50);
-            else calcVal = Math.max(1000, newNormal - rv);
-            tInp.value = calcVal;
-            flashAutoUpdatedInput(tInp);
-          });
+          scheduleAdminPriceAutoSave();
         });
       });
 
       tbody.querySelectorAll("[data-del-variant]").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", (e) => {
+          e.preventDefault();
+          e.stopPropagation();
           const [sk, vk] = btn.dataset.delVariant.split("|");
+          const totalVariants = Object.values(config.units).reduce((sum, s) => sum + Object.keys(s.variants || {}).length, 0);
+          if (totalVariants <= 1) {
+            showToast("يجب بقاء وحدة واحدة على الأقل في السيستم", "warning");
+            return;
+          }
           if (config.units[sk] && config.units[sk].variants[vk]) {
+            const deletedLabel = `${config.units[sk].label} - ${config.units[sk].variants[vk].label}`;
             delete config.units[sk].variants[vk];
             if (Object.keys(config.units[sk].variants).length === 0) {
               delete config.units[sk];
             }
-            persistConfigAndRefresh("تم حذف نظام الوحدة");
+            // Ensure active builder/quote selections fall back cleanly if deleted
+            const remSizes = Object.keys(config.units).sort((a, b) => Number(a) - Number(b));
+            if (remSizes.length && !config.units[builderUnit.size]) {
+              builderUnit.size = remSizes[0];
+              builderUnit.variant = Object.keys(config.units[builderUnit.size].variants)[0];
+            } else if (config.units[builderUnit.size] && !config.units[builderUnit.size].variants[builderUnit.variant]) {
+              builderUnit.variant = Object.keys(config.units[builderUnit.size].variants)[0];
+            }
+            persistConfigAndRefresh(`تم حذف الوحدة (${deletedLabel}) وحفظ التعديل`);
           }
         });
       });
@@ -4907,15 +4975,18 @@ notify pgrst, 'reload schema';</pre>
       const cabThead = document.getElementById("admin-cabinets-thead");
       const cabTbody = document.getElementById("admin-cabinets-tbody");
       if (cabThead && cabTbody) {
+        if (!Array.isArray(config.cabinets) || !config.cabinets.length) {
+          config.cabinets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.cabinets));
+        }
         cabThead.innerHTML = `
           <tr class="bg-slate-100 text-slate-700 text-xs">
             <th class="p-2.5 rounded-r-lg">الدولاب / المقاس</th>
             <th class="p-2.5 text-center">أساسي (النورمال)</th>
-            <th class="p-2.5 rounded-l-lg text-center bg-amber-100/80 text-amber-950">عرض 2 (خصم 2000 ج)<div class="text-[10px] font-bold text-amber-700">المدخل الرئيسي</div></th>
+            <th class="p-2.5 text-center bg-amber-100/80 text-amber-950">عرض 2 (خصم 2000 ج)<div class="text-[10px] font-bold text-amber-700">المدخل الرئيسي</div></th>
+            <th class="p-2.5 rounded-l-lg text-center">إجراء</th>
           </tr>
         `;
-        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
-        cabTbody.innerHTML = cabs.map((c, idx) => `
+        cabTbody.innerHTML = config.cabinets.map((c, idx) => `
           <tr>
             <td class="p-2 font-extrabold text-ink-900">${c.label}</td>
             <td class="p-2 text-center">
@@ -4924,22 +4995,50 @@ notify pgrst, 'reload schema';</pre>
             <td class="p-2 text-center bg-amber-50/30">
               <input type="number" step="50" data-adm-cab="${idx}|offer2" value="${c.offer2}" class="w-24 px-2 py-1.5 rounded-lg border-2 border-amber-400 bg-amber-50/70 font-extrabold text-center text-xs text-amber-950 focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </td>
+            <td class="p-2 text-center">
+              <button type="button" data-del-cab="${idx}" class="text-xs font-bold text-red-600 hover:bg-red-50 px-2 py-1 rounded-lg">حذف</button>
+            </td>
           </tr>
         `).join("");
 
-        cabTbody.querySelectorAll('input[data-adm-cab$="|offer2"]').forEach(inp => {
+        cabTbody.querySelectorAll("input[data-adm-cab]").forEach(inp => {
           inp.addEventListener("input", () => {
+            const val = Number(inp.value);
+            if (isNaN(val) || val < 0) return;
+            const [idxStr, field] = inp.dataset.admCab.split("|");
+            const idx = Number(idxStr);
+            if (!config.cabinets[idx]) return;
+            config.cabinets[idx][field] = val;
+
             const autoLink = document.getElementById("admin-auto-link-prices");
-            if (autoLink && !autoLink.checked) return;
-            const newOffer2 = Number(inp.value);
-            if (isNaN(newOffer2) || newOffer2 <= 0) return;
-            const [idx] = inp.dataset.admCab.split("|");
-            const discountGap = Number(config.customFormula?.offer2Discount) || 2000;
-            const normalInp = cabTbody.querySelector(`input[data-adm-cab="${idx}|normal"]`);
-            if (normalInp) {
-              normalInp.value = newOffer2 + discountGap;
-              flashAutoUpdatedInput(normalInp);
+            if (field === "offer2" && (!autoLink || autoLink.checked) && val > 0) {
+              const discountGap = Number(config.customFormula?.offer2Discount) || 2000;
+              const newNormal = val + discountGap;
+              config.cabinets[idx].normal = newNormal;
+              const normalInp = cabTbody.querySelector(`input[data-adm-cab="${idx}|normal"]`);
+              if (normalInp) {
+                normalInp.value = newNormal;
+                flashAutoUpdatedInput(normalInp);
+              }
             }
+            scheduleAdminPriceAutoSave();
+          });
+        });
+
+        cabTbody.querySelectorAll("[data-del-cab]").forEach(btn => {
+          btn.addEventListener("click", (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            const idx = Number(btn.dataset.delCab);
+            if (config.cabinets.length <= 1) {
+              showToast("يجب بقاء دولاب واحد على الأقل في السيستم", "warning");
+              return;
+            }
+            const removed = config.cabinets.splice(idx, 1)[0];
+            if (removed && builderUnit.cabinetId === removed.id && config.cabinets[0]) {
+              builderUnit.cabinetId = config.cabinets[0].id;
+            }
+            persistConfigAndRefresh(`تم حذف (${removed?.label || 'الدولاب'}) وحفظ التعديل`);
           });
         });
       }
@@ -5076,11 +5175,14 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("admin-new-pin").value = config.adminPin;
     }
 
-    function persistConfigAndRefresh(toastMsg) {
+    async function persistConfigAndRefresh(toastMsg) {
+      config.configUpdatedAt = Date.now();
+      lastLocalConfigWriteAt = config.configUpdatedAt;
       safeSave(STORAGE_KEYS.CONFIG, config);
-      cloudPushConfig();
       renderAdminView();
+      renderBuilderAll();
       if (toastMsg) showToast(toastMsg);
+      await cloudPushConfig();
     }
 
     function collectAndSaveAdminInputs() {
@@ -5413,11 +5515,13 @@ notify pgrst, 'reload schema';</pre>
         if (e.key === "Enter") document.getElementById("btn-unlock-admin").click();
       });
 
-      document.getElementById("btn-lock-admin").addEventListener("click", () => {
+      document.getElementById("btn-lock-admin").addEventListener("click", async () => {
+        clearTimeout(adminAutoSaveTimer);
+        await cloudPushConfig();
         isAdminUnlocked = false;
         updateRoleBadge();
         switchTab("builder");
-        showToast("تم قفل لوحة الإدارة والعودة لوضع المبيعات");
+        showToast("تم حفظ التعديلات وقفل لوحة الإدارة");
       });
 
       document.getElementById("btn-admin-save-all").addEventListener("click", collectAndSaveAdminInputs);
