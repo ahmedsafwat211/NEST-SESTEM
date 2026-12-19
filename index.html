@@ -360,22 +360,56 @@
 
           <!-- 2. Unit Configurator Card -->
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
-            <div class="flex items-center justify-between mb-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
               <div class="flex items-center gap-2">
                 <span class="w-8 h-8 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
                   <i data-lucide="box" class="w-4 h-4"></i>
                 </span>
                 <div>
-                  <h2 class="text-base font-extrabold text-ink-900">تشكيل وإضافة وحدة حوض</h2>
-                  <p class="text-xs text-slate-500">اختر المقاس القياسي أو مقاس مخصص مع اللون والإضافات</p>
+                  <h2 class="text-base font-extrabold text-ink-900">تشكيل وإضافة منتج للعقد (وحدة حوض / دولاب)</h2>
+                  <p class="text-xs text-slate-500">اختر نوع المنتج والمقاس والتشطيب مع اللون والإضافات</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+                <button type="button" data-builder-ptype="unit" class="builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-brand-600 shadow-sm">وحدة حوض</button>
+                <button type="button" data-builder-ptype="cabinet" class="builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">دولاب تخزين / معلق</button>
+              </div>
+            </div>
+
+            <!-- Cabinet Product Panel (when الدولاب is selected) -->
+            <div id="builder-cabinet-panel" class="hidden mb-4 p-4 rounded-xl bg-amber-50/60 border border-amber-200 space-y-3">
+              <div>
+                <label class="block text-xs font-extrabold text-amber-950 mb-1.5">1. اختر مقاس الدولاب المعتمد (أو مقاس خاص)</label>
+                <select id="builder-cabinet-select" class="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+              </div>
+              <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">العرض (سم)</label>
+                  <input type="number" id="builder-cab-w" value="35" min="20" max="200" class="w-full px-2 py-2 rounded-lg border border-amber-300 bg-white text-xs font-extrabold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">الارتفاع (سم)</label>
+                  <input type="number" id="builder-cab-h" value="80" min="30" max="260" class="w-full px-2 py-2 rounded-lg border border-amber-300 bg-white text-xs font-extrabold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">العمق (سم)</label>
+                  <input type="number" id="builder-cab-d" value="25" min="15" max="80" class="w-full px-2 py-2 rounded-lg border border-amber-300 bg-white text-xs font-extrabold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">عدد الدرف</label>
+                  <input type="number" id="builder-cab-doors" value="1" min="0" max="8" class="w-full px-2 py-2 rounded-lg border border-amber-300 bg-white text-xs font-extrabold text-center" />
+                </div>
+                <div>
+                  <label class="block text-[11px] font-bold text-slate-700 mb-1">عدد الأرفف</label>
+                  <input type="number" id="builder-cab-shelves" value="2" min="0" max="10" class="w-full px-2 py-2 rounded-lg border border-amber-300 bg-white text-xs font-extrabold text-center" />
                 </div>
               </div>
             </div>
 
-            <!-- Step A: Choose Size -->
-            <div class="mb-4">
+            <!-- Step A: Choose Size (Vanity Unit) -->
+            <div id="builder-unit-size-wrap" class="mb-4">
               <label class="block text-xs font-bold text-slate-700 mb-2">1. اختر مقاس الوحدة</label>
-              <div id="size-selector-grid" class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+              <div id="size-selector-grid" class="grid grid-cols-2 sm:grid-cols-6 gap-2">
                 <!-- Populated by JS -->
               </div>
             </div>
@@ -769,74 +803,154 @@
           </div>
         </div>
 
-        <!-- Units Builder for Quote -->
+        <!-- Flexible Units & Cabinets Builder for Quote -->
         <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-          <h3 class="text-sm font-extrabold text-ink-900 flex items-center gap-1.5">
-            <i data-lucide="package-plus" class="w-4 h-4 text-brand-500"></i>
-            <span>إضافة وحدات وإضافات لعرض السعر</span>
-          </h3>
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-ink-900 flex items-center gap-1.5">
+              <i data-lucide="package-plus" class="w-4 h-4 text-brand-500"></i>
+              <span>إضافة وحدة حمام أو دولاب بمقاساته لعرض السعر</span>
+            </h3>
+            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <button type="button" data-qt-type="unit" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-white text-brand-600 shadow-sm">وحدة حمام</button>
+              <button type="button" data-qt-type="cabinet" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600">دولاب / معلق</button>
+              <button type="button" data-qt-type="package" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600">باكدج 1+1</button>
+            </div>
+          </div>
 
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <!-- Mode 1: Vanity Unit -->
+          <div id="qt-panel-unit" class="space-y-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">موديل / مقاس الوحدة (لون كامل خارجي وداخلي)</label>
+                <select id="qt-unit-size" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="60">60 سم</option>
+                  <option value="80" selected>80 سم</option>
+                  <option value="100">100 سم</option>
+                  <option value="120">120 سم</option>
+                  <option value="150">150 سم</option>
+                  <option value="custom">مقاس خاص (مخصص)</option>
+                </select>
+              </div>
+              <div id="qt-variant-wrap">
+                <label class="block text-[11px] font-bold text-slate-600 mb-1">التصميم</label>
+                <select id="qt-unit-variant" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+              </div>
+            </div>
+
+            <!-- Editable W x H x D for Unit -->
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">العرض (سم)</label>
+                <input type="number" id="qt-dim-w" value="80" min="30" max="300" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">الارتفاع (سم)</label>
+                <input type="number" id="qt-dim-h" value="50" min="20" max="260" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">العمق (سم)</label>
+                <input type="number" id="qt-dim-d" value="50" min="15" max="100" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div id="qt-custom-drawers-wrap">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">عدد الأدراج</label>
+                <input type="number" id="qt-custom-drawers" value="2" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div id="qt-custom-doors-wrap">
+                <label class="block text-[10px] font-bold text-slate-600 mb-1">عدد الدرف</label>
+                <input type="number" id="qt-custom-doors" value="0" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+            </div>
+          </div>
+
+          <!-- Mode 2: Cabinet / Tall Storage -->
+          <div id="qt-panel-cabinet" class="hidden space-y-2.5">
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">المقاس</label>
-              <select id="qt-unit-size" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
-                <option value="60">60 سم</option>
-                <option value="80">80 سم</option>
-                <option value="100">100 سم</option>
-                <option value="120">120 سم</option>
-                <option value="custom">مقاس خاص</option>
-              </select>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">موديل الدولاب — لون كامل خارجي وداخلي (أو مقاس خاص)</label>
+              <select id="qt-cabinet-model" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
             </div>
-            <div id="qt-variant-wrap">
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">التصميم</label>
-              <select id="qt-unit-variant" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-1">عرض الدولاب (سم)</label>
+                <input type="number" id="qt-cab-w" value="35" min="20" max="200" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-1">ارتفاع الدولاب (سم)</label>
+                <input type="number" id="qt-cab-h" value="80" min="30" max="260" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-1">عمق الدولاب (سم)</label>
+                <input type="number" id="qt-cab-d" value="25" min="15" max="80" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الدرف</label>
+                <input type="number" id="qt-cab-doors" value="1" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-extrabold bg-white text-center" />
+              </div>
+              <div>
+                <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الأرفف</label>
+                <input type="number" id="qt-cab-shelves" value="2" min="0" max="10" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-extrabold bg-white text-center" />
+              </div>
             </div>
+          </div>
+
+          <!-- Mode 3: Official 1+1 Package -->
+          <div id="qt-panel-package" class="hidden space-y-2">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">اختر باكدج عرض (1 + 1 مجاناً) المعتمد</label>
+              <select id="qt-package-model" class="w-full px-2.5 py-2 rounded-xl border border-emerald-300 bg-emerald-50/40 text-xs font-extrabold text-emerald-950"></select>
+            </div>
+          </div>
+
+          <!-- Shared Color + Notes -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
               <label class="block text-[11px] font-bold text-slate-600 mb-1">كود اللون</label>
               <select id="qt-unit-color" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
             </div>
             <div>
-              <label class="block text-[11px] font-bold text-slate-600 mb-1">ملاحظة الوحدة</label>
-              <input type="text" id="qt-unit-notes" placeholder="اختياري (مثال: حوض فوق السطح)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
-            </div>
-          </div>
-
-          <div id="qt-custom-size-row" class="hidden grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
-            <div>
-              <label class="block text-[10px] font-bold text-amber-900 mb-1">العرض (سم)</label>
-              <input type="number" id="qt-custom-width" value="140" min="40" max="300" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الأدراج</label>
-              <input type="number" id="qt-custom-drawers" value="2" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
-            </div>
-            <div>
-              <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الدرف</label>
-              <input type="number" id="qt-custom-doors" value="2" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ملاحظات القطعة (تظهر في عرض السعر)</label>
+              <input type="text" id="qt-unit-notes" placeholder="مثال: رف ديكور يمين / مراية ليد / حوض فوق السطح..." class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
             </div>
           </div>
 
           <div>
-            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">الإضافات الاختيارية للوحدة:</label>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">الإضافات الاختيارية:</label>
             <div id="qt-addons-grid" class="flex flex-wrap gap-1.5"></div>
           </div>
 
-          <div class="flex items-center justify-between pt-1">
-            <div class="text-xs font-bold text-slate-600">
-              سعر الوحدة مع الإضافات: <span id="qt-live-unit-price" class="text-sm font-black text-brand-600">0 ج.م</span>
+          <!-- System Fixed Price vs Rep Proposed Price -->
+          <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-200 space-y-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 items-end">
+              <div class="bg-white rounded-xl border border-slate-200 px-3 py-2">
+                <div class="text-[10px] font-bold text-slate-500">تسعير السيستم الثابت (مع الإضافات)</div>
+                <div id="qt-live-unit-price" class="text-base font-black text-ink-900">0 ج.م</div>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-amber-900 mb-1">السعر المقترح للعميل في العرض (يمكنك الخصم هنا)</label>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" id="qt-custom-price-input" placeholder="نفس سعر السيستم" class="w-full px-3 py-2 rounded-xl border-2 border-amber-400 bg-white text-sm font-black text-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <button type="button" id="btn-qt-reset-sys-price" title="العودة لسعر السيستم" class="px-2.5 py-2 rounded-xl bg-white border border-slate-300 text-[11px] font-bold text-slate-600 hover:bg-slate-100 shrink-0">سعر السيستم</button>
+                </div>
+              </div>
             </div>
-            <button type="button" id="btn-qt-add-item" class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold flex items-center gap-1.5">
+            <div id="qt-price-diff-warning" class="hidden text-[11px] font-extrabold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"></div>
+          </div>
+
+          <div class="flex items-center justify-end">
+            <button type="button" id="btn-qt-add-item" class="px-5 py-2.5 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
               <i data-lucide="plus" class="w-4 h-4"></i>
-              <span>إضافة الوحدة لعرض السعر</span>
+              <span>إضافة القطعة لعرض السعر</span>
             </button>
           </div>
 
           <div class="pt-3 border-t border-slate-100">
+            <div id="qt-approval-banner" class="hidden mb-2.5 p-2.5 rounded-xl bg-red-50 border border-red-300 text-red-800 text-xs font-extrabold flex items-center gap-2">
+              <span>⚠️ تنبيه: هذا العرض يحتوي على سعر مختلف عن تسعير السيستم الثابت — يُسمح بإرساله كعرض مبدئي، ويلزم موافقة الإدارة قبل التعاقد الرسمي.</span>
+            </div>
             <div class="flex items-center justify-between mb-2">
-              <span class="text-xs font-extrabold text-slate-700">الوحدات المدرجة في عرض السعر (<span id="qt-items-count">0</span>)</span>
+              <span class="text-xs font-extrabold text-slate-700">البنود المدرجة في عرض السعر (<span id="qt-items-count">0</span>)</span>
               <span id="qt-grand-total-badge" class="text-xs font-black px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200">الإجمالي: 0 ج.م</span>
             </div>
-            <div id="qt-items-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+            <div id="qt-items-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
           </div>
         </div>
       </div>
@@ -1544,35 +1658,71 @@ notify pgrst, 'reload schema';</pre>
           locked: false
         }
       ],
+      priceListVersion: "2026-12-19-sheet-v5-fullcolor",
       units: {
         "60": {
           label: "60 سم",
           variants: {
-            "2_doors": { label: "2 درفة", normal: 7099, offer1: 8099, offer2: 6099 },
-            "2_drawers": { label: "2 درج", normal: 8099, offer1: 9099, offer2: 7099 }
+            "2_doors": { label: "2 درفة", normal: 7400, offer1: 8800, offer2: 5400 },
+            "2_drawers": { label: "2 درج", normal: 8800, offer1: 10950, offer2: 6800 },
+            "2_drawers_1_door": { label: "2 درج + درفة", normal: 9300, offer1: 10950, offer2: 7300 }
           }
         },
         "80": {
           label: "80 سم",
           variants: {
-            "2_doors": { label: "2 درفة", normal: 9499, offer1: 10499, offer2: 7499 },
-            "2_drawers": { label: "2 درج", normal: 10599, offer1: 11599, offer2: 8599 }
+            "2_doors": { label: "2 درفة", normal: 8300, offer1: 9000, offer2: 6300 },
+            "2_drawers": { label: "2 درج", normal: 10000, offer1: 11350, offer2: 8000 },
+            "2_drawers_1_door": { label: "2 درج + درفة", normal: 10700, offer1: 11250, offer2: 8700 }
           }
         },
         "100": {
           label: "100 سم",
           variants: {
-            "2_doors": { label: "2 درفة", normal: 10399, offer1: 11399, offer2: 8399 },
-            "2_drawers": { label: "2 درج", normal: 11499, offer1: 12499, offer2: 9499 }
+            "2_doors": { label: "2 درفة", normal: 9500, offer1: 10200, offer2: 7500 },
+            "2_drawers": { label: "2 درج", normal: 11300, offer1: 12650, offer2: 9300 },
+            "2_drawers_1_door": { label: "2 درج + درفة", normal: 12600, offer1: 13100, offer2: 10600 }
           }
         },
         "120": {
           label: "120 سم",
           variants: {
-            "2_drawers_1_door": { label: "2 درج + درفة", normal: 12899, offer1: 13999, offer2: 10899 }
+            "2_drawers": { label: "2 درج", normal: 13850, offer1: 15750, offer2: 11850 },
+            "2_drawers_2_doors": { label: "2 درج + 2 درفة", normal: 14250, offer1: 16250, offer2: 12250 }
+          }
+        },
+        "150": {
+          label: "150 سم",
+          variants: {
+            "2_drawers_2_doors": { label: "2 درج + 2 درفة", normal: 16650, offer1: 19650, offer2: 14650 }
           }
         }
       },
+      cabinets: [
+        { id: "cab_35_80_25", label: "دولاب معلق 35×80×25 سم (ضرفة واحدة)", w: 35, h: 80, d: 25, doors: 1, shelves: 2, normal: 5850, offer2: 3850 },
+        { id: "cab_35_100_30", label: "دولاب معلق 35×100×30 سم (ضرفة واحدة)", w: 35, h: 100, d: 30, doors: 1, shelves: 2, normal: 7050, offer2: 5050 },
+        { id: "cab_35_120_30", label: "دولاب معلق 35×120×30 سم (ضرفة واحدة)", w: 35, h: 120, d: 30, doors: 1, shelves: 3, normal: 8000, offer2: 6000 },
+        { id: "cab_40_140_30", label: "دولاب معلق 40×140×30 سم (ضرفة واحدة)", w: 40, h: 140, d: 30, doors: 1, shelves: 3, normal: 9350, offer2: 7350 },
+        { id: "cab_40_160_35", label: "دولاب عمود 40×160×35 سم (ضرفتين فوق بعض)", w: 40, h: 160, d: 35, doors: 2, shelves: 4, normal: 11100, offer2: 9100 },
+        { id: "cab_45_180_35", label: "دولاب عمود 45×180×35 سم (ضرفتين فوق بعض)", w: 45, h: 180, d: 35, doors: 2, shelves: 4, normal: 12450, offer2: 10450 },
+        { id: "cab_50_200_35", label: "دولاب عمود 50×200×35 سم (ضرفتين فوق بعض)", w: 50, h: 200, d: 35, doors: 2, shelves: 5, normal: 14800, offer2: 12800 },
+        { id: "cab_60_200_40", label: "دولاب تخزين كبير 60×200×40 سم (ضرفتين)", w: 60, h: 200, d: 40, doors: 2, shelves: 5, normal: 18150, offer2: 16150 },
+        { id: "cab_60_220_40", label: "دولاب تخزين كبير 60×220×40 سم (4 ضرف/طويل)", w: 60, h: 220, d: 40, doors: 4, shelves: 5, normal: 19300, offer2: 17300 }
+      ],
+      packages1plus1: [
+        { id: "pkg_1", label: "80 سم (2 ضرفة) + 60 سم (2 ضرفة) مجاناً", normalSum: 15700, price: 9600 },
+        { id: "pkg_2", label: "80 سم (2 درج) + 60 سم (2 ضرفة) مجاناً", normalSum: 17400, price: 11950 },
+        { id: "pkg_3", label: "80 سم (2 درج) + 60 سم (2 درج) مجاناً", normalSum: 18800, price: 14200 },
+        { id: "pkg_4", label: "100 سم (2 ضرفة) + 60 سم (2 ضرفة) مجاناً", normalSum: 16900, price: 10800 },
+        { id: "pkg_5", label: "100 سم (2 درج) + 60 سم (2 ضرفة) مجاناً", normalSum: 18700, price: 13250 },
+        { id: "pkg_6", label: "100 سم (2 درج+ضرفة) + 60 سم (2 ضرفة) مجاناً", normalSum: 20000, price: 13700 },
+        { id: "pkg_7", label: "80 سم (2 درج) + دولاب 35×80×25 سم مجاناً", normalSum: 15850, price: 11100 },
+        { id: "pkg_8", label: "100 سم (2 ضرفة) + دولاب 35×100×30 سم مجاناً", normalSum: 16550, price: 10750 },
+        { id: "pkg_9", label: "100 سم (2 درج) + دولاب 35×120×30 سم مجاناً", normalSum: 19300, price: 14150 },
+        { id: "pkg_10", label: "100 سم (2 درج+ضرفة) + دولاب 35×120×30 سم مجاناً", normalSum: 20600, price: 14550 },
+        { id: "pkg_11", label: "120 سم (2 درج+2 ضرفة) + دولاب 40×140×30 سم مجاناً", normalSum: 23600, price: 17100 },
+        { id: "pkg_12", label: "150 سم (2 درج+2 ضرفة) + دولاب 40×160×35 سم مجاناً", normalSum: 27750, price: 20700 }
+      ],
       customFormula: {
         perCm: 100,
         drawerFee: 550,
@@ -1624,14 +1774,26 @@ notify pgrst, 'reload schema';</pre>
         if (!raw) return JSON.parse(JSON.stringify(fallback));
         const parsed = JSON.parse(raw);
         if (key === STORAGE_KEYS.CONFIG) {
-          // Ensure backward compatibility with new fields
-          return {
+          const merged = {
             ...JSON.parse(JSON.stringify(fallback)),
             ...parsed,
             tiers: parsed.tiers && parsed.tiers.length ? parsed.tiers : JSON.parse(JSON.stringify(fallback.tiers)),
             customFields: Array.isArray(parsed.customFields) ? parsed.customFields : JSON.parse(JSON.stringify(fallback.customFields)),
             paymentRatios: parsed.paymentRatios || { p1: 70, p2: 25, p3: 5 }
           };
+          if (merged.priceListVersion !== fallback.priceListVersion) {
+            merged.units = JSON.parse(JSON.stringify(fallback.units));
+            merged.cabinets = JSON.parse(JSON.stringify(fallback.cabinets));
+            merged.packages1plus1 = JSON.parse(JSON.stringify(fallback.packages1plus1));
+            merged.priceListVersion = fallback.priceListVersion;
+          }
+          if (!Array.isArray(merged.cabinets) || !merged.cabinets.length) {
+            merged.cabinets = JSON.parse(JSON.stringify(fallback.cabinets));
+          }
+          if (!Array.isArray(merged.packages1plus1) || !merged.packages1plus1.length) {
+            merged.packages1plus1 = JSON.parse(JSON.stringify(fallback.packages1plus1));
+          }
+          return merged;
         }
         return parsed;
       } catch (e) {
@@ -1885,8 +2047,20 @@ notify pgrst, 'reload schema';</pre>
         }
 
         if (map.config && !isAdminUnlocked) {
+          const cloudIsOlder = map.config.priceListVersion !== DEFAULT_CONFIG.priceListVersion;
           config = { ...config, ...map.config, supabaseUrl: creds.url, supabaseKey: creds.key };
-          safeSave(STORAGE_KEYS.CONFIG, config);
+          if (cloudIsOlder) {
+            config.units = JSON.parse(JSON.stringify(DEFAULT_CONFIG.units));
+            config.cabinets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.cabinets));
+            config.packages1plus1 = JSON.parse(JSON.stringify(DEFAULT_CONFIG.packages1plus1));
+            config.priceListVersion = DEFAULT_CONFIG.priceListVersion;
+            safeSave(STORAGE_KEYS.CONFIG, config);
+            await cloudPushConfig();
+          } else {
+            if (!Array.isArray(config.cabinets) || !config.cabinets.length) config.cabinets = JSON.parse(JSON.stringify(DEFAULT_CONFIG.cabinets));
+            if (!Array.isArray(config.packages1plus1) || !config.packages1plus1.length) config.packages1plus1 = JSON.parse(JSON.stringify(DEFAULT_CONFIG.packages1plus1));
+            safeSave(STORAGE_KEYS.CONFIG, config);
+          }
         } else if (!map.config) {
           await cloudPushConfig();
         }
@@ -1978,9 +2152,17 @@ notify pgrst, 'reload schema';</pre>
     }
 
     let builderUnit = {
+      productType: "unit",
+      bodyFinish: "white",
+      cabinetId: "cab_35_80_25",
+      cabW: 35,
+      cabH: 80,
+      cabD: 25,
+      cabDoors: 1,
+      cabShelves: 2,
       size: "60",
       variant: "2_doors",
-      depth: 46,
+      depth: 50,
       height: 50,
       customWidth: 140,
       customDepth: 46,
@@ -2005,6 +2187,17 @@ notify pgrst, 'reload schema';</pre>
 
     function calculateUnitBasePrice(unitSpec, tierId) {
       const tierObj = getTierObj(tierId);
+      if (unitSpec.productType === "cabinet") {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        const cab = cabs.find(c => c.id === unitSpec.cabinetId);
+        let base = 0;
+        if (cab && unitSpec.cabinetId !== "custom_cabinet") {
+          base = (tierId === "offer2" && cab.offer2) ? cab.offer2 : cab.normal;
+        } else {
+          base = calculateCustomBoxSystemPrice(unitSpec.cabW, unitSpec.cabH, unitSpec.cabD, unitSpec.cabDoors, 0, unitSpec.cabShelves, true, tierId);
+        }
+        return base;
+      }
       if (unitSpec.size === "custom") {
         const w = Math.max(40, Math.min(300, Number(unitSpec.customWidth) || 100));
         const dr = Math.max(0, Number(unitSpec.customDrawers) || 0);
@@ -2024,8 +2217,7 @@ notify pgrst, 'reload schema';</pre>
         const vKey = sizeObj.variants[unitSpec.variant] ? unitSpec.variant : variantKeys[0];
         const vObj = sizeObj.variants[vKey];
         if (!vObj) return 0;
-        if (typeof vObj[tierId] === "number") return vObj[tierId];
-        return vObj.normal || 0;
+        return (typeof vObj[tierId] === "number") ? vObj[tierId] : (vObj.normal || 0);
       }
     }
 
@@ -2378,12 +2570,43 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      const isCab = builderUnit.productType === "cabinet";
+      document.querySelectorAll(".builder-ptype-btn").forEach(btn => {
+        const active = btn.dataset.builderPtype === builderUnit.productType;
+        btn.className = active
+          ? "builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-brand-600 shadow-sm"
+          : "builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-ink-900";
+      });
+      document.getElementById("builder-cabinet-panel")?.classList.toggle("hidden", !isCab);
+      document.getElementById("builder-unit-size-wrap")?.classList.toggle("hidden", isCab);
+      if (isCab) {
+        document.getElementById("custom-size-panel")?.classList.add("hidden");
+        document.getElementById("variant-selector-wrap")?.classList.add("hidden");
+        document.getElementById("standard-dims-wrap")?.classList.add("hidden");
+      }
+      const cabSel = document.getElementById("builder-cabinet-select");
+      if (cabSel) {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        cabSel.innerHTML = cabs.map(c => {
+          const p = (draft.pricingTier === "offer2" && c.offer2) ? c.offer2 : c.normal;
+          return `<option value="${c.id}">${c.label} — ${formatEGP(p)} ج.م</option>`;
+        }).join("") + `<option value="custom_cabinet">دولاب مقاس خاص (أدخل العرض × الارتفاع × العمق)</option>`;
+        cabSel.value = builderUnit.cabinetId || cabs[0].id;
+      }
+
       const liveBase = calculateUnitBasePrice(builderUnit, draft.pricingTier);
       const liveAddons = calculateAddonsTotal(builderUnit.selectedAddons);
       document.getElementById("live-unit-price").textContent = formatEGP(liveBase + liveAddons);
     }
 
     function getUnitDescriptionText(item) {
+      const finishStr = " — لون كامل خارجي وداخلي";
+      if (item.productType === "cabinet") {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        const cab = cabs.find(c => c.id === item.cabinetId);
+        const title = (cab && item.cabinetId !== "custom_cabinet") ? cab.label : `دولاب تخزين مقاس خاص (${item.cabDoors || 1} ضرفة / ${item.cabShelves || 2} رف)`;
+        return `${title} — مقاس (${item.cabW} عرض × ${item.cabH} ارتفاع × ${item.cabD} عمق سم)${finishStr}`;
+      }
       if (item.size === "custom") {
         const parts = [];
         if (item.customDrawers > 0) parts.push(`${item.customDrawers} درج`);
@@ -3632,7 +3855,7 @@ notify pgrst, 'reload schema';</pre>
 
 
     // =========================================================================
-    // 7D. OFFICIAL PRICE QUOTATION MODULE (عرض سعر + PDF)
+    // 7D. OFFICIAL PRICE QUOTATION MODULE (عرض سعر مرن: وحدات + دواليب + باكدجات + PDF)
     // =========================================================================
     function generateQuoteNumber() {
       const d = formatDateISO(new Date()).replace(/-/g, "");
@@ -3650,7 +3873,7 @@ notify pgrst, 'reload schema';</pre>
         quoteDate: formatDateISO(new Date()),
         validityDays: 7,
         pricingTier: "normal",
-        notes: "مدة التصنيع والتسليم من 10 إلى 12 يوم عمل من تاريخ التعاقد. الأسعار تشمل الخامات المعتمدة من شركة Nest Home.",
+        notes: "مدة التصنيع والتسليم من 10 إلى 12 يوم عمل من تاريخ التعاقد. الأسعار لوحدات الخشب فقط ولا تشمل الرخام أو الحوض أو الخلاط.",
         items: [],
         discountPercent: 0,
         includeShipping: true,
@@ -3662,23 +3885,87 @@ notify pgrst, 'reload schema';</pre>
 
     let quoteDraft = createFreshQuote();
     let qtUnitDraft = {
+      itemType: "unit",
       size: "80",
       variant: "2_drawers",
-      customWidth: 140,
+      bodyFinish: "white",
+      dimW: 80,
+      dimH: 50,
+      dimD: 50,
       customDrawers: 2,
-      customDoors: 2,
+      customDoors: 0,
+      cabinetId: "cab_35_80_25",
+      cabFinish: "white",
+      cabW: 35,
+      cabH: 80,
+      cabD: 25,
+      cabDoors: 1,
+      cabShelves: 2,
+      packageId: "pkg_1",
       colorIndex: 0,
       selectedAddons: {},
-      notes: ""
+      notes: "",
+      proposedPrice: null
     };
 
+    function calculateCustomBoxSystemPrice(wCm, hCm, dCm, doors, drawers, shelves, isFullColor, tierId) {
+      const w = Math.max(20, Number(wCm) || 60) / 100;
+      const h = Math.max(20, Number(hCm) || 50) / 100;
+      const d = Math.max(15, Number(dCm) || 35) / 100;
+      const extArea = (w * h) + (2 * d * h) + (w * d * 0.5);
+      const intArea = (w * d * (2 + Number(shelves || 0))) + (w * h * 0.9) + (Number(drawers || 0) * (w * d * 0.85));
+      const extRate = 1547.31;
+      const intRate = isFullColor ? 1547.31 : 1068.14;
+      const accCost = (Number(doors || 0) * 120) + (Number(drawers || 0) * 250) + 100;
+      const directCost = (extArea * extRate) + (intArea * intRate) + accCost;
+      const normalPrice = Math.round((directCost * 2) / 50) * 50;
+      if (tierId === "offer2") return Math.max(2000, normalPrice - 1500);
+      return normalPrice;
+    }
+
+    function calculateQuoteItemSystemPrice(item, tierId) {
+      const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
+      if (item.itemType === "package") {
+        const pkg = (config.packages1plus1 || DEFAULT_CONFIG.packages1plus1).find(p => p.id === item.packageId);
+        return (pkg ? pkg.price : 0) + addonsTotal;
+      }
+      if (item.itemType === "cabinet") {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        const cab = cabs.find(c => c.id === item.cabinetId);
+        let base = 0;
+        if (cab && item.cabinetId !== "custom_cabinet") {
+          base = (tierId === "offer2" && cab.offer2) ? cab.offer2 : cab.normal;
+        } else {
+          base = calculateCustomBoxSystemPrice(item.cabW, item.cabH, item.cabD, item.cabDoors, 0, item.cabShelves, true, tierId);
+        }
+        return base + addonsTotal;
+      }
+      let base = 0;
+      if (item.size === "custom") {
+        base = calculateCustomBoxSystemPrice(item.dimW || item.customWidth, item.dimH || 50, item.dimD || 50, item.customDoors, item.customDrawers, 1, true, tierId);
+      } else {
+        base = calculateUnitBasePrice(item, tierId);
+      }
+      return base + addonsTotal;
+    }
+
     function calculateQuoteTotals() {
+      let systemSubtotal = 0;
       let subtotal = 0;
+      let hasPriceOverride = false;
       const tierObj = getTierObj(quoteDraft.pricingTier);
       const isBogo = tierObj && tierObj.type === "bogo";
+
       for (const item of quoteDraft.items) {
-        subtotal += calculateUnitBasePrice(item, quoteDraft.pricingTier) + calculateAddonsTotal(item.selectedAddons || {});
+        const sysPrice = calculateQuoteItemSystemPrice(item, quoteDraft.pricingTier);
+        const effPrice = (item.proposedPrice !== null && item.proposedPrice !== undefined && item.proposedPrice !== "")
+          ? Math.max(0, Number(item.proposedPrice))
+          : sysPrice;
+        systemSubtotal += sysPrice;
+        subtotal += effPrice;
+        if (effPrice !== sysPrice) hasPriceOverride = true;
       }
+
       const discPct = Math.max(0, Math.min(5, Number(quoteDraft.discountPercent) || 0));
       if (discPct === 5) {
         quoteDraft.freeShipping = false;
@@ -3696,7 +3983,7 @@ notify pgrst, 'reload schema';</pre>
       const pay2 = Math.round(grandTotal * (p2Pct / 100));
       const pay3 = Math.max(0, grandTotal - pay1 - pay2);
 
-      return { subtotal, discPct, discountAmount, shippingCost, installCost, grandTotal, pay1, pay2, pay3, p1Pct, p2Pct, p3Pct, isBogo, tierObj };
+      return { systemSubtotal, subtotal, hasPriceOverride, overrideDiff: subtotal - systemSubtotal, discPct, discountAmount, shippingCost, installCost, grandTotal, pay1, pay2, pay3, p1Pct, p2Pct, p3Pct, isBogo, tierObj };
     }
 
     function populateQuoteSelectors() {
@@ -3707,7 +3994,7 @@ notify pgrst, 'reload schema';</pre>
       }
       const tierSel = document.getElementById("qt-tier");
       if (tierSel) {
-        tierSel.innerHTML = (config.tiers || []).map(t => `<option value="${t.id}">${t.name} — ${t.subtitle || ""}</option>`).join("");
+        tierSel.innerHTML = (config.tiers || []).map(t => `<option value="${t.id}">${t.title || t.name || t.id}${t.desc ? ` — ${t.desc}` : ""}</option>`).join("");
         tierSel.value = quoteDraft.pricingTier || "normal";
       }
       const colorSel = document.getElementById("qt-unit-color");
@@ -3715,31 +4002,57 @@ notify pgrst, 'reload schema';</pre>
         colorSel.innerHTML = (config.colors || []).map((c, idx) => `<option value="${idx}">${c.code} — ${c.name}</option>`).join("");
         colorSel.value = String(qtUnitDraft.colorIndex || 0);
       }
+      const cabSel = document.getElementById("qt-cabinet-model");
+      if (cabSel) {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        cabSel.innerHTML = cabs.map(c => `<option value="${c.id}">${c.label} (${formatEGP(c.normal)} ج.م)</option>`).join("")
+          + `<option value="custom_cabinet">مقاس دولاب خاص (اكتب العرض × الارتفاع × العمق)</option>`;
+        cabSel.value = qtUnitDraft.cabinetId || cabs[0].id;
+      }
+      const pkgSel = document.getElementById("qt-package-model");
+      if (pkgSel) {
+        const pkgs = config.packages1plus1 || DEFAULT_CONFIG.packages1plus1;
+        pkgSel.innerHTML = pkgs.map(p => `<option value="${p.id}">${p.label} — ${formatEGP(p.price)} ج.م (بدلاً من ${formatEGP(p.normalSum)})</option>`).join("");
+        pkgSel.value = qtUnitDraft.packageId || pkgs[0].id;
+      }
       updateQuoteVariantOptions();
       renderQuoteAddonsPicker();
+    }
+
+    function syncQuoteItemTypeUI() {
+      const t = qtUnitDraft.itemType;
+      document.querySelectorAll(".qt-type-btn").forEach(btn => {
+        const active = btn.dataset.qtType === t;
+        btn.className = active
+          ? "qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-white text-brand-600 shadow-sm"
+          : "qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600 hover:text-ink-900";
+      });
+      document.getElementById("qt-panel-unit")?.classList.toggle("hidden", t !== "unit");
+      document.getElementById("qt-panel-cabinet")?.classList.toggle("hidden", t !== "cabinet");
+      document.getElementById("qt-panel-package")?.classList.toggle("hidden", t !== "package");
+      updateQuoteLiveUnitPrice(true);
     }
 
     function updateQuoteVariantOptions() {
       const sizeSel = document.getElementById("qt-unit-size");
       const varWrap = document.getElementById("qt-variant-wrap");
       const varSel = document.getElementById("qt-unit-variant");
-      const customRow = document.getElementById("qt-custom-size-row");
       if (!sizeSel || !varSel) return;
 
       qtUnitDraft.size = sizeSel.value;
       if (qtUnitDraft.size === "custom") {
         if (varWrap) varWrap.classList.add("hidden");
-        if (customRow) customRow.classList.remove("hidden");
       } else {
         if (varWrap) varWrap.classList.remove("hidden");
-        if (customRow) customRow.classList.add("hidden");
         const sizeObj = config.units[qtUnitDraft.size];
         const variants = sizeObj ? sizeObj.variants : {};
         varSel.innerHTML = Object.entries(variants).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
         if (!variants[qtUnitDraft.variant]) qtUnitDraft.variant = Object.keys(variants)[0] || "2_doors";
         varSel.value = qtUnitDraft.variant;
+        const wEl = document.getElementById("qt-dim-w");
+        if (wEl) { wEl.value = qtUnitDraft.size; qtUnitDraft.dimW = Number(qtUnitDraft.size); }
       }
-      updateQuoteLiveUnitPrice();
+      updateQuoteLiveUnitPrice(true);
     }
 
     function renderQuoteAddonsPicker() {
@@ -3747,7 +4060,8 @@ notify pgrst, 'reload schema';</pre>
       if (!grid) return;
       grid.innerHTML = (config.addons || []).map(addon => {
         const active = Number(qtUnitDraft.selectedAddons[addon.id] || 0) > 0;
-        return `<button type="button" data-qt-addon="${addon.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${active ? "bg-brand-500 text-white border-brand-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}">${addon.name} (+${formatEGP(addon.price)} ج.م)</button>`;
+        const label = addon.label || addon.name || addon.id;
+        return `<button type="button" data-qt-addon="${addon.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${active ? "bg-brand-500 text-white border-brand-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}">${label} (+${formatEGP(addon.price)} ج.م)</button>`;
       }).join("");
 
       grid.querySelectorAll("[data-qt-addon]").forEach(btn => {
@@ -3755,52 +4069,106 @@ notify pgrst, 'reload schema';</pre>
           const id = btn.dataset.qtAddon;
           qtUnitDraft.selectedAddons[id] = qtUnitDraft.selectedAddons[id] ? 0 : 1;
           renderQuoteAddonsPicker();
-          updateQuoteLiveUnitPrice();
+          updateQuoteLiveUnitPrice(true);
         });
       });
     }
 
-    function updateQuoteLiveUnitPrice() {
+    function updateQuoteLiveUnitPrice(resetProposed = false) {
       const el = document.getElementById("qt-live-unit-price");
+      const propInput = document.getElementById("qt-custom-price-input");
+      const warnEl = document.getElementById("qt-price-diff-warning");
       if (!el) return;
-      const base = calculateUnitBasePrice(qtUnitDraft, quoteDraft.pricingTier);
-      const addons = calculateAddonsTotal(qtUnitDraft.selectedAddons);
-      el.textContent = `${formatEGP(base + addons)} ج.م`;
+
+      const sysPrice = calculateQuoteItemSystemPrice(qtUnitDraft, quoteDraft.pricingTier);
+      el.textContent = `${formatEGP(sysPrice)} ج.م`;
+
+      if (resetProposed || qtUnitDraft.proposedPrice === null) {
+        qtUnitDraft.proposedPrice = sysPrice;
+        if (propInput) propInput.value = sysPrice;
+      }
+
+      const propVal = propInput && propInput.value !== "" ? Number(propInput.value) : sysPrice;
+      if (warnEl) {
+        if (propVal !== sysPrice) {
+          const diff = propVal - sysPrice;
+          warnEl.classList.remove("hidden");
+          warnEl.textContent = diff < 0
+            ? `⚠️ السعر المقترح أقل من تسعير السيستم بـ ${formatEGP(Math.abs(diff))} ج.م — مسموح في عرض السعر لحين أخذ موافقة الإدارة عند التعاقد.`
+            : `ℹ️ السعر المقترح أعلى من تسعير السيستم بـ ${formatEGP(diff)} ج.م.`;
+        } else {
+          warnEl.classList.add("hidden");
+        }
+      }
+    }
+
+    function describeQuoteItem(item) {
+      if (item.itemType === "package") {
+        const pkg = (config.packages1plus1 || DEFAULT_CONFIG.packages1plus1).find(p => p.id === item.packageId);
+        return `باكدج عرض (1+1 مجاناً): ${pkg ? pkg.label : ""}`;
+      }
+      if (item.itemType === "cabinet") {
+        const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
+        const cab = cabs.find(c => c.id === item.cabinetId);
+        const finishTxt = "لون كامل خارجي وداخلي";
+        const baseTitle = (cab && item.cabinetId !== "custom_cabinet") ? cab.label : `دولاب مقاس خاص (${item.cabDoors} ضرفة / ${item.cabShelves} رف)`;
+        return `${baseTitle} — مقاس (${item.cabW} عرض × ${item.cabH} ارتفاع × ${item.cabD} عمق سم) — ${finishTxt}`;
+      }
+      const finishTxt = "لون كامل خارجي وداخلي";
+      const dimsTxt = `(${item.dimW || item.customWidth || item.size} عرض × ${item.dimH || 50} ارتفاع × ${item.dimD || 50} عمق سم)`;
+      if (item.size === "custom") {
+        return `وحدة حمام مقاس خاص ${dimsTxt} — ${item.customDrawers} درج و ${item.customDoors} درفة — ${finishTxt}`;
+      }
+      const vLabel = config.units[item.size]?.variants[item.variant]?.label || "";
+      return `وحدة حمام ${item.size} سم (${vLabel}) ${dimsTxt} — ${finishTxt}`;
     }
 
     function renderQuoteItemsList() {
       const list = document.getElementById("qt-items-list");
       const countEl = document.getElementById("qt-items-count");
       const badgeEl = document.getElementById("qt-grand-total-badge");
+      const approvalBanner = document.getElementById("qt-approval-banner");
       if (!list) return;
 
       const totals = calculateQuoteTotals();
       if (countEl) countEl.textContent = quoteDraft.items.length;
       if (badgeEl) badgeEl.textContent = `الإجمالي: ${formatEGP(totals.grandTotal)} ج.م`;
+      if (approvalBanner) approvalBanner.classList.toggle("hidden", !totals.hasPriceOverride);
 
       if (!quoteDraft.items.length) {
-        list.innerHTML = `<div class="text-center py-5 text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-xl">لم تتم إضافة وحدات بعد — أضف وحدة من الأعلى أو اضغط «نسخ من شاشة العقد»</div>`;
+        list.innerHTML = `<div class="text-center py-5 text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-xl">لم تتم إضافة وحدات أو دواليب بعد — أضف من الأعلى أو اضغط «نسخ من شاشة العقد»</div>`;
         return;
       }
 
       list.innerHTML = quoteDraft.items.map((item, idx) => {
-        const base = calculateUnitBasePrice(item, quoteDraft.pricingTier);
-        const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
+        const sysPrice = calculateQuoteItemSystemPrice(item, quoteDraft.pricingTier);
+        const effPrice = (item.proposedPrice !== null && item.proposedPrice !== undefined && item.proposedPrice !== "")
+          ? Number(item.proposedPrice)
+          : sysPrice;
+        const isChanged = effPrice !== sysPrice;
         const colorObj = config.colors[item.colorIndex] || { code: "-", name: "-" };
-        const sizeLabel = item.size === "custom"
-          ? `مقاس خاص ${item.customWidth} سم (${item.customDrawers} درج / ${item.customDoors} درفة)`
-          : `وحدة ${item.size} سم — ${config.units[item.size]?.variants[item.variant]?.label || ""}`;
-        const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => a.name).join(" + ");
+        const desc = describeQuoteItem(item);
+        const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => a.label || a.name).join(" + ");
 
         return `
-          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
-            <div class="min-w-0">
-              <div class="text-xs font-extrabold text-ink-900 truncate">${idx + 1}. ${sizeLabel}</div>
-              <div class="text-[11px] font-semibold text-slate-500">اللون: ${colorObj.code} (${colorObj.name})${addonNames ? ` • إضافات: ${addonNames}` : ""}${item.notes ? ` • ${item.notes}` : ""}</div>
+          <div class="p-2.5 rounded-xl border ${isChanged ? "bg-amber-50/70 border-amber-300" : "bg-slate-50 border-slate-200"} space-y-1.5">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-xs font-extrabold text-ink-900">${idx + 1}. ${desc}</div>
+                <div class="text-[11px] font-semibold text-slate-500">اللون: ${colorObj.code} (${colorObj.name})${addonNames ? ` • إضافات: ${addonNames}` : ""}${item.notes ? ` • ملاحظة: ${item.notes}` : ""}</div>
+              </div>
+              <button type="button" data-qt-remove="${idx}" class="p-1 rounded-lg text-red-500 hover:bg-red-50 text-xs font-bold shrink-0">حذف</button>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-xs font-black text-brand-700">${formatEGP(base + addonsTotal)} ج.م</span>
-              <button type="button" data-qt-remove="${idx}" class="p-1 rounded-lg text-red-500 hover:bg-red-50 text-xs font-bold">حذف</button>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/70">
+              <div class="text-[11px] font-bold text-slate-600">
+                سعر السيستم: <strong class="text-ink-900">${formatEGP(sysPrice)} ج.م</strong>
+                ${isChanged ? `<span class="mr-1.5 px-2 py-0.5 rounded-full bg-red-100 text-red-700 font-black">فرق ${effPrice < sysPrice ? "-" : "+"}${formatEGP(Math.abs(effPrice - sysPrice))} ج.م (بانتظار موافقة)</span>` : ""}
+              </div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-[11px] font-bold text-amber-900">سعر العرض:</span>
+                <input type="number" data-qt-edit-price="${idx}" value="${effPrice}" class="w-24 px-2 py-1 rounded-lg border border-amber-300 bg-white text-xs font-black text-brand-700 text-center" />
+                <span class="text-[11px] font-bold text-slate-500">ج.م</span>
+              </div>
             </div>
           </div>
         `;
@@ -3811,6 +4179,17 @@ notify pgrst, 'reload schema';</pre>
           quoteDraft.items.splice(Number(btn.dataset.qtRemove), 1);
           renderQuoteItemsList();
           renderQuotePreview();
+        });
+      });
+
+      list.querySelectorAll("[data-qt-edit-price]").forEach(inp => {
+        inp.addEventListener("change", () => {
+          const i = Number(inp.dataset.qtEditPrice);
+          if (quoteDraft.items[i]) {
+            quoteDraft.items[i].proposedPrice = Math.max(0, Number(inp.value) || 0);
+            renderQuoteItemsList();
+            renderQuotePreview();
+          }
         });
       });
     }
@@ -3827,44 +4206,44 @@ notify pgrst, 'reload schema';</pre>
 
       const itemsRowsHtml = quoteDraft.items.length
         ? quoteDraft.items.map((item, idx) => {
-            const base = calculateUnitBasePrice(item, quoteDraft.pricingTier);
-            const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
-            const lineTotal = base + addonsTotal;
+            const sysPrice = calculateQuoteItemSystemPrice(item, quoteDraft.pricingTier);
+            const effPrice = (item.proposedPrice !== null && item.proposedPrice !== undefined && item.proposedPrice !== "")
+              ? Number(item.proposedPrice)
+              : sysPrice;
             const colorObj = config.colors[item.colorIndex] || { code: "-", name: "-" };
-            const sizeDesc = item.size === "custom"
-              ? `وحدة حمام مقاس خاص (عرض ${item.customWidth} سم × عمق ${item.customDepth || 46} سم × ارتفاع ${item.customHeight || 50} سم) — ${item.customDrawers} درج و ${item.customDoors} درفة`
-              : `وحدة حمام مقاس ${item.size} سم — ${config.units[item.size]?.variants[item.variant]?.label || ""}`;
-            const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => `${a.name} (${formatEGP(a.price)} ج.م)`).join(" + ");
-            const bogoNote = t.isBogo ? `<div style="color:#047857; font-size:11px; font-weight:800; margin-top:2px;">+ وحدة ثانية مطابقة مجاناً (عرض 1+1)</div>` : "";
+            const desc = describeQuoteItem(item);
+            const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => `${a.label || a.name} (${formatEGP(a.price)} ج.م)`).join(" + ");
+            const bogoNote = (t.isBogo && item.itemType === "unit") ? `<div style="color:#047857; font-size:11px; font-weight:800; margin-top:2px;">+ وحدة ثانية مطابقة مجاناً (عرض 1+1)</div>` : "";
             const notesHtml = item.notes ? `<div style="color:#475569; font-size:11px; margin-top:2px;">ملاحظة: ${item.notes}</div>` : "";
+            const priceCell = effPrice < sysPrice
+              ? `<div style="font-size:10px; color:#94a3b8; text-decoration:line-through;">${formatEGP(sysPrice)} ج.م</div><div style="font-weight:900; color:#b45309;">${formatEGP(effPrice)} ج.م</div>`
+              : `<div style="font-weight:900; color:#b45309;">${formatEGP(effPrice)} ج.م</div>`;
             return `
               <tr>
                 <td style="text-align:center; font-weight:800; padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
                 <td style="padding:8px; border:1px solid #cbd5e1;">
-                  <div style="font-weight:800; color:#0f172a;">${sizeDesc}</div>
+                  <div style="font-weight:800; color:#0f172a;">${desc}</div>
                   ${bogoNote}
                   ${notesHtml}
                 </td>
                 <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:700;">${colorObj.code}<br/><span style="font-size:10px; color:#64748b;">${colorObj.name}</span></td>
                 <td style="padding:8px; border:1px solid #cbd5e1; font-size:11px;">${addonNames || "—"}</td>
-                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:800;">${t.isBogo ? "2 (1+1)" : "1"}</td>
-                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:900; color:#b45309; white-space:nowrap;">${formatEGP(lineTotal)} ج.م</td>
+                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; white-space:nowrap;">${priceCell}</td>
               </tr>
             `;
           }).join("")
-        : `<tr><td colspan="6" style="text-align:center; padding:18px; color:#94a3b8; font-weight:700; border:1px solid #cbd5e1;">أضف الوحدات من الأعلى ليظهر جدول الأسعار التفصيلي هنا</td></tr>`;
+        : `<tr><td colspan="5" style="text-align:center; padding:18px; color:#94a3b8; font-weight:700; border:1px solid #cbd5e1;">أضف الوحدات أو الدواليب من الأعلى ليظهر جدول الأسعار التفصيلي هنا</td></tr>`;
 
       container.innerHTML = `
         <div class="contract-page" style="position:relative; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:26px 28px; box-shadow:0 6px 24px rgba(15,23,42,0.06); overflow:hidden;">
           <img src="${LOGO_SRC}" alt="" class="contract-watermark" />
           <div style="position:relative; z-index:2;">
-            <!-- Header -->
             <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #f59e0b; padding-bottom:14px; margin-bottom:18px;">
               <div style="display:flex; align-items:center; gap:12px;">
                 <img src="${LOGO_SRC}" alt="Nest Home" style="height:50px; width:auto; object-fit:contain;" />
                 <div>
                   <div style="font-size:19px; font-weight:900; color:#0f172a;">شركة نست هوم — NEST HOME</div>
-                  <div style="font-size:11px; font-weight:700; color:#64748b;">لتصنيع وتوريد وحدات الحمام والمطابخ والديكور الخشبي</div>
+                  <div style="font-size:11px; font-weight:700; color:#64748b;">لتصنيع وتوريد وحدات الحمام والدواليب والمطابخ</div>
                 </div>
               </div>
               <div style="text-align:left;">
@@ -3873,7 +4252,6 @@ notify pgrst, 'reload schema';</pre>
               </div>
             </div>
 
-            <!-- Client & Metadata Strip -->
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 14px; font-size:12px; line-height:1.8;">
                 <div style="font-weight:900; color:#b45309; margin-bottom:3px;">بيانات العميل</div>
@@ -3884,21 +4262,19 @@ notify pgrst, 'reload schema';</pre>
               <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 14px; font-size:12px; line-height:1.8;">
                 <div style="font-weight:900; color:#b45309; margin-bottom:3px;">تفاصيل عرض السعر</div>
                 <div><strong>تاريخ الإصدار:</strong> <span dir="ltr">${qDate}</span> &nbsp;|&nbsp; <strong>صالح حتى:</strong> <span dir="ltr">${expDate}</span></div>
-                <div><strong>النظام / العرض:</strong> ${t.tierObj ? t.tierObj.name : "السعر الأساسي"}</div>
+                <div><strong>النظام / العرض:</strong> ${t.tierObj ? (t.tierObj.title || t.tierObj.name) : "السعر الأساسي"}</div>
                 <div><strong>مسؤول المبيعات:</strong> ${quoteDraft.salesRep || "—"}</div>
               </div>
             </div>
 
-            <!-- Items Table -->
             <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;">
               <thead>
                 <tr style="background:#0f172a; color:#fff;">
-                  <th style="padding:9px 6px; border:1px solid #0f172a; width:36px;">م</th>
-                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right;">المواصفات والمقاس</th>
-                  <th style="padding:9px 6px; border:1px solid #0f172a; width:95px;">اللون</th>
-                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right; width:150px;">الإضافات</th>
-                  <th style="padding:9px 6px; border:1px solid #0f172a; width:62px;">العدد</th>
-                  <th style="padding:9px 8px; border:1px solid #0f172a; width:105px;">السعر</th>
+                  <th style="padding:9px 6px; border:1px solid #0f172a; width:34px;">م</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right;">المواصفات والمقاسات (عرض × ارتفاع × عمق)</th>
+                  <th style="padding:9px 6px; border:1px solid #0f172a; width:92px;">اللون</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right; width:145px;">الإضافات</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; width:110px;">السعر</th>
                 </tr>
               </thead>
               <tbody>
@@ -3906,7 +4282,6 @@ notify pgrst, 'reload schema';</pre>
               </tbody>
             </table>
 
-            <!-- Totals & Payment Schedule -->
             <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:14px; margin-bottom:16px;">
               <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:12px;">
                 <div style="font-weight:900; color:#92400e; margin-bottom:6px;">نظام الدفع والضمان المعتمد</div>
@@ -3922,7 +4297,7 @@ notify pgrst, 'reload schema';</pre>
 
               <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px; font-size:12px;">
                 <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #e2e8f0;">
-                  <span>إجمالي الوحدات والإضافات</span>
+                  <span>إجمالي الوحدات والدواليب</span>
                   <strong>${formatEGP(t.subtotal)} ج.م</strong>
                 </div>
                 ${t.discountAmount > 0 ? `
@@ -3946,14 +4321,18 @@ notify pgrst, 'reload schema';</pre>
             </div>
 
             ${quoteDraft.notes ? `
-            <div style="background:#f8fafc; border-right:4px solid #f59e0b; padding:9px 12px; border-radius:6px; font-size:11.5px; color:#334155; margin-bottom:14px;">
+            <div style="background:#f8fafc; border-right:4px solid #f59e0b; padding:9px 12px; border-radius:6px; font-size:11.5px; color:#334155; margin-bottom:10px;">
               <strong>ملاحظات وشروط العرض:</strong> ${quoteDraft.notes}
             </div>` : ""}
 
-            <!-- Footer -->
+            ${t.hasPriceOverride ? `
+            <div style="background:#fef2f2; border:1px solid #fecaca; padding:7px 12px; border-radius:6px; font-size:11px; font-weight:800; color:#991b1b; margin-bottom:10px;">
+              * ملاحظة اعتماد: هذا العرض يتضمن تسعيراً مقترحاً خاصاً، ويُعتمد نهائياً بعد مراجعة وموافقة إدارة شركة Nest Home عند التعاقد.
+            </div>` : ""}
+
             <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:10px; font-size:11px; color:#64748b; font-weight:700;">
-              <div>شركة Nest Home — هذا العرض استرشادي لمدة ${quoteDraft.validityDays || 7} أيام من تاريخه ويتم التأكيد عند التعاقد</div>
-              <div dir="ltr" style="color:#0f172a; font-weight:900;">WhatsApp: 01025211075</div>
+              <div>شركة Nest Home — هذا العرض صالح لمدة ${quoteDraft.validityDays || 7} أيام من تاريخه</div>
+              <div dir="ltr" style="color:#0f172a; font-weight:900;">WhatsApp: ${config.companyPhone || "01025211075"}</div>
             </div>
           </div>
         </div>
@@ -4006,6 +4385,7 @@ notify pgrst, 'reload schema';</pre>
 
     function renderQuoteView() {
       populateQuoteSelectors();
+      syncQuoteItemTypeUI();
       updateQuoteControlsUI();
       renderQuoteItemsList();
       renderQuotePreview();
@@ -4015,7 +4395,7 @@ notify pgrst, 'reload schema';</pre>
     function downloadQuotePDF() {
       const element = document.getElementById("quote-printable");
       if (!quoteDraft.items.length) {
-        showToast("أضف وحدة واحدة على الأقل قبل تحميل عرض السعر PDF", "warning");
+        showToast("أضف وحدة أو دولاب واحد على الأقل قبل تحميل عرض السعر PDF", "warning");
         return;
       }
       if (typeof html2pdf === "undefined") {
@@ -4043,7 +4423,7 @@ notify pgrst, 'reload schema';</pre>
 
     function shareQuoteWhatsApp() {
       if (!quoteDraft.items.length) {
-        showToast("أضف وحدة واحدة على الأقل أولاً", "warning");
+        showToast("أضف وحدة أو دولاب واحد على الأقل أولاً", "warning");
         return;
       }
       const t = calculateQuoteTotals();
@@ -4051,18 +4431,19 @@ notify pgrst, 'reload schema';</pre>
         `*عرض سعر رسمي — شركة Nest Home*`,
         `رقم العرض: ${quoteDraft.quoteNumber}`,
         quoteDraft.clientName ? `العميل: ${quoteDraft.clientName}` : "",
-        `النظام: ${t.tierObj ? t.tierObj.name : "السعر الأساسي"}`,
+        `النظام: ${t.tierObj ? (t.tierObj.title || t.tierObj.name) : "السعر الأساسي"}`,
         `---`,
         ...quoteDraft.items.map((item, i) => {
-          const base = calculateUnitBasePrice(item, quoteDraft.pricingTier) + calculateAddonsTotal(item.selectedAddons || {});
-          const desc = item.size === "custom" ? `وحدة مقاس خاص ${item.customWidth} سم` : `وحدة ${item.size} سم (${config.units[item.size]?.variants[item.variant]?.label || ""})`;
-          return `${i + 1}. ${desc}: ${formatEGP(base)} ج.م`;
+          const sysPrice = calculateQuoteItemSystemPrice(item, quoteDraft.pricingTier);
+          const effPrice = (item.proposedPrice !== null && item.proposedPrice !== undefined && item.proposedPrice !== "") ? Number(item.proposedPrice) : sysPrice;
+          return `${i + 1}. ${describeQuoteItem(item)}: ${formatEGP(effPrice)} ج.م`;
         }),
         `---`,
         t.discountAmount > 0 ? `خصم (${t.discPct}%): -${formatEGP(t.discountAmount)} ج.م` : "",
         `الشحن: ${!quoteDraft.includeShipping ? "غير مشمول" : (quoteDraft.freeShipping ? "مجاني" : formatEGP(t.shippingCost) + " ج.م")}`,
         `التركيب: ${!quoteDraft.includeInstall ? "غير مشمول" : (quoteDraft.freeInstall ? "مجاني" : formatEGP(t.installCost) + " ج.م")}`,
         `*الإجمالي النهائي: ${formatEGP(t.grandTotal)} ج.م*`,
+        t.hasPriceOverride ? `*(العرض خاضع لاعتماد الإدارة عند التعاقد)*` : "",
         `ضمان 25 سنة على الخامة و10 سنوات على الإكسسوارات.`,
         `صالح لمدة ${quoteDraft.validityDays || 7} أيام.`
       ].filter(Boolean).join("\n");
@@ -4718,12 +5099,51 @@ notify pgrst, 'reload schema';</pre>
         showToast(`تمت إضافة كود ${code} — ${name}`);
       });
 
+      document.querySelectorAll(".builder-ptype-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          builderUnit.productType = btn.dataset.builderPtype;
+          renderUnitConfigurator();
+        });
+      });
+
+      document.getElementById("builder-cabinet-select")?.addEventListener("change", (e) => {
+        builderUnit.cabinetId = e.target.value;
+        const cab = (config.cabinets || DEFAULT_CONFIG.cabinets).find(c => c.id === e.target.value);
+        if (cab) {
+          builderUnit.cabW = cab.w; builderUnit.cabH = cab.h; builderUnit.cabD = cab.d;
+          builderUnit.cabDoors = cab.doors; builderUnit.cabShelves = cab.shelves;
+          const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+          setV("builder-cab-w", cab.w); setV("builder-cab-h", cab.h); setV("builder-cab-d", cab.d);
+          setV("builder-cab-doors", cab.doors); setV("builder-cab-shelves", cab.shelves);
+        }
+        renderUnitConfigurator();
+      });
+
+      ["builder-cab-w", "builder-cab-h", "builder-cab-d", "builder-cab-doors", "builder-cab-shelves"].forEach(id => {
+        document.getElementById(id)?.addEventListener("input", () => {
+          builderUnit.cabW = Number(document.getElementById("builder-cab-w")?.value) || 35;
+          builderUnit.cabH = Number(document.getElementById("builder-cab-h")?.value) || 80;
+          builderUnit.cabD = Number(document.getElementById("builder-cab-d")?.value) || 25;
+          builderUnit.cabDoors = Number(document.getElementById("builder-cab-doors")?.value) || 1;
+          builderUnit.cabShelves = Number(document.getElementById("builder-cab-shelves")?.value) || 2;
+          renderUnitConfigurator();
+        });
+      });
+
       document.getElementById("btn-add-unit").addEventListener("click", () => {
         const colorObj = config.colors[builderUnit.colorIndex] || config.colors[0];
         const sizeObj = config.units[builderUnit.size];
         const vObj = sizeObj?.variants?.[builderUnit.variant];
         const newItem = {
           uid: `U-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          productType: builderUnit.productType || "unit",
+          bodyFinish: builderUnit.bodyFinish || "white",
+          cabinetId: builderUnit.cabinetId,
+          cabW: Number(document.getElementById("builder-cab-w")?.value) || builderUnit.cabW || 35,
+          cabH: Number(document.getElementById("builder-cab-h")?.value) || builderUnit.cabH || 80,
+          cabD: Number(document.getElementById("builder-cab-d")?.value) || builderUnit.cabD || 25,
+          cabDoors: Number(document.getElementById("builder-cab-doors")?.value) || builderUnit.cabDoors || 1,
+          cabShelves: Number(document.getElementById("builder-cab-shelves")?.value) || builderUnit.cabShelves || 2,
           size: builderUnit.size,
           variant: builderUnit.variant,
           variantLabel: vObj ? vObj.label : "",
@@ -5071,47 +5491,110 @@ notify pgrst, 'reload schema';</pre>
       bindQuoteInput("qt-tier", "pricingTier");
       bindQuoteInput("qt-notes", "notes");
 
-      const qtSizeEl = document.getElementById("qt-unit-size");
-      if (qtSizeEl) qtSizeEl.addEventListener("change", updateQuoteVariantOptions);
-      const qtVarEl = document.getElementById("qt-unit-variant");
-      if (qtVarEl) qtVarEl.addEventListener("change", () => { qtUnitDraft.variant = qtVarEl.value; updateQuoteLiveUnitPrice(); });
-      const qtColorEl = document.getElementById("qt-unit-color");
-      if (qtColorEl) qtColorEl.addEventListener("change", () => { qtUnitDraft.colorIndex = Number(qtColorEl.value) || 0; });
-      ["qt-custom-width", "qt-custom-drawers", "qt-custom-doors"].forEach(id => {
-        const el = document.getElementById(id);
-        if (!el) return;
-        el.addEventListener("input", () => {
-          qtUnitDraft.customWidth = Number(document.getElementById("qt-custom-width")?.value) || 140;
-          qtUnitDraft.customDrawers = Number(document.getElementById("qt-custom-drawers")?.value) || 0;
-          qtUnitDraft.customDoors = Number(document.getElementById("qt-custom-doors")?.value) || 0;
-          updateQuoteLiveUnitPrice();
+      document.querySelectorAll(".qt-type-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          qtUnitDraft.itemType = btn.dataset.qtType;
+          syncQuoteItemTypeUI();
         });
       });
 
+      const qtSizeEl = document.getElementById("qt-unit-size");
+      if (qtSizeEl) qtSizeEl.addEventListener("change", updateQuoteVariantOptions);
+      const qtVarEl = document.getElementById("qt-unit-variant");
+      if (qtVarEl) qtVarEl.addEventListener("change", () => { qtUnitDraft.variant = qtVarEl.value; updateQuoteLiveUnitPrice(true); });
+      const qtColorEl = document.getElementById("qt-unit-color");
+      if (qtColorEl) qtColorEl.addEventListener("change", () => { qtUnitDraft.colorIndex = Number(qtColorEl.value) || 0; });
+
+      ["qt-dim-w", "qt-dim-h", "qt-dim-d", "qt-custom-drawers", "qt-custom-doors"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          qtUnitDraft.dimW = Number(document.getElementById("qt-dim-w")?.value) || 80;
+          qtUnitDraft.dimH = Number(document.getElementById("qt-dim-h")?.value) || 50;
+          qtUnitDraft.dimD = Number(document.getElementById("qt-dim-d")?.value) || 50;
+          qtUnitDraft.customDrawers = Number(document.getElementById("qt-custom-drawers")?.value) || 0;
+          qtUnitDraft.customDoors = Number(document.getElementById("qt-custom-doors")?.value) || 0;
+          updateQuoteLiveUnitPrice(true);
+        });
+      });
+
+      const qtCabSel = document.getElementById("qt-cabinet-model");
+      if (qtCabSel) qtCabSel.addEventListener("change", () => {
+        qtUnitDraft.cabinetId = qtCabSel.value;
+        const cab = (config.cabinets || DEFAULT_CONFIG.cabinets).find(c => c.id === qtCabSel.value);
+        if (cab) {
+          qtUnitDraft.cabW = cab.w; qtUnitDraft.cabH = cab.h; qtUnitDraft.cabD = cab.d;
+          qtUnitDraft.cabDoors = cab.doors; qtUnitDraft.cabShelves = cab.shelves;
+          const setV = (id, v) => { const e = document.getElementById(id); if (e) e.value = v; };
+          setV("qt-cab-w", cab.w); setV("qt-cab-h", cab.h); setV("qt-cab-d", cab.d);
+          setV("qt-cab-doors", cab.doors); setV("qt-cab-shelves", cab.shelves);
+        }
+        updateQuoteLiveUnitPrice(true);
+      });
+      ["qt-cab-w", "qt-cab-h", "qt-cab-d", "qt-cab-doors", "qt-cab-shelves"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          qtUnitDraft.cabW = Number(document.getElementById("qt-cab-w")?.value) || 35;
+          qtUnitDraft.cabH = Number(document.getElementById("qt-cab-h")?.value) || 80;
+          qtUnitDraft.cabD = Number(document.getElementById("qt-cab-d")?.value) || 25;
+          qtUnitDraft.cabDoors = Number(document.getElementById("qt-cab-doors")?.value) || 1;
+          qtUnitDraft.cabShelves = Number(document.getElementById("qt-cab-shelves")?.value) || 2;
+          updateQuoteLiveUnitPrice(true);
+        });
+      });
+
+      const qtPkgSel = document.getElementById("qt-package-model");
+      if (qtPkgSel) qtPkgSel.addEventListener("change", () => { qtUnitDraft.packageId = qtPkgSel.value; updateQuoteLiveUnitPrice(true); });
+
+      const qtPropPriceInp = document.getElementById("qt-custom-price-input");
+      if (qtPropPriceInp) qtPropPriceInp.addEventListener("input", () => {
+        qtUnitDraft.proposedPrice = qtPropPriceInp.value === "" ? null : Math.max(0, Number(qtPropPriceInp.value));
+        updateQuoteLiveUnitPrice(false);
+      });
+      document.getElementById("btn-qt-reset-sys-price")?.addEventListener("click", () => {
+        updateQuoteLiveUnitPrice(true);
+      });
+
       document.getElementById("btn-qt-add-item")?.addEventListener("click", () => {
+        const sysPrice = calculateQuoteItemSystemPrice(qtUnitDraft, quoteDraft.pricingTier);
+        const propInp = document.getElementById("qt-custom-price-input");
+        const effPrice = (propInp && propInp.value !== "") ? Math.max(0, Number(propInp.value)) : sysPrice;
         const item = {
+          itemType: qtUnitDraft.itemType,
           size: qtUnitDraft.size,
           variant: qtUnitDraft.variant,
-          depth: 46,
-          height: 50,
-          customWidth: Number(document.getElementById("qt-custom-width")?.value) || 140,
-          customDepth: 46,
-          customHeight: 50,
-          customDrawers: Number(document.getElementById("qt-custom-drawers")?.value) || 2,
-          customDoors: Number(document.getElementById("qt-custom-doors")?.value) || 2,
+          bodyFinish: qtUnitDraft.bodyFinish,
+          dimW: Number(document.getElementById("qt-dim-w")?.value) || 80,
+          dimH: Number(document.getElementById("qt-dim-h")?.value) || 50,
+          dimD: Number(document.getElementById("qt-dim-d")?.value) || 50,
+          customWidth: Number(document.getElementById("qt-dim-w")?.value) || 80,
+          customDepth: Number(document.getElementById("qt-dim-d")?.value) || 50,
+          customHeight: Number(document.getElementById("qt-dim-h")?.value) || 50,
+          customDrawers: Number(document.getElementById("qt-custom-drawers")?.value) || 0,
+          customDoors: Number(document.getElementById("qt-custom-doors")?.value) || 0,
+          cabinetId: qtUnitDraft.cabinetId,
+          cabFinish: qtUnitDraft.cabFinish,
+          cabW: Number(document.getElementById("qt-cab-w")?.value) || 35,
+          cabH: Number(document.getElementById("qt-cab-h")?.value) || 80,
+          cabD: Number(document.getElementById("qt-cab-d")?.value) || 25,
+          cabDoors: Number(document.getElementById("qt-cab-doors")?.value) || 1,
+          cabShelves: Number(document.getElementById("qt-cab-shelves")?.value) || 2,
+          packageId: qtUnitDraft.packageId,
           colorIndex: Number(document.getElementById("qt-unit-color")?.value) || 0,
           selectedAddons: { ...qtUnitDraft.selectedAddons },
-          notes: (document.getElementById("qt-unit-notes")?.value || "").trim()
+          notes: (document.getElementById("qt-unit-notes")?.value || "").trim(),
+          proposedPrice: effPrice
         };
         quoteDraft.items.push(item);
         qtUnitDraft.selectedAddons = {};
         const notesEl = document.getElementById("qt-unit-notes");
         if (notesEl) notesEl.value = "";
         renderQuoteAddonsPicker();
-        updateQuoteLiveUnitPrice();
+        updateQuoteLiveUnitPrice(true);
         renderQuoteItemsList();
         renderQuotePreview();
-        showToast("تمت إضافة الوحدة إلى عرض السعر ✓");
+        showToast(effPrice !== sysPrice ? "تمت الإضافة بسعر مقترح (يتطلب موافقة الإدارة عند التعاقد)" : "تمت إضافة القطعة إلى عرض السعر ✓");
       });
 
       document.querySelectorAll(".qt-disc-btn").forEach(btn => {
@@ -5159,12 +5642,21 @@ notify pgrst, 'reload schema';</pre>
         quoteDraft.freeShipping = draft.freeShipping;
         quoteDraft.includeInstall = draft.includeInstall;
         quoteDraft.freeInstall = draft.freeInstall;
-        quoteDraft.items = JSON.parse(JSON.stringify(draft.items || []));
+        quoteDraft.items = (draft.items || []).map(it => ({
+          ...JSON.parse(JSON.stringify(it)),
+          itemType: "unit",
+          bodyFinish: "white",
+          dimW: it.size === "custom" ? (it.customWidth || 100) : Number(it.size || 80),
+          dimH: it.height || 50,
+          dimD: it.depth || 50,
+          proposedPrice: null
+        }));
         renderQuoteView();
         showToast("تم نسخ بيانات ووحدات شاشة العقد إلى عرض السعر ✓");
       });
 
       document.getElementById("btn-quote-to-contract")?.addEventListener("click", () => {
+        const t = calculateQuoteTotals();
         draft.clientName = quoteDraft.clientName || draft.clientName;
         draft.clientPhone = quoteDraft.clientPhone || draft.clientPhone;
         draft.clientAddress = quoteDraft.clientAddress || draft.clientAddress;
@@ -5175,9 +5667,22 @@ notify pgrst, 'reload schema';</pre>
         draft.freeShipping = quoteDraft.freeShipping;
         draft.includeInstall = quoteDraft.includeInstall;
         draft.freeInstall = quoteDraft.freeInstall;
-        if (quoteDraft.items.length) draft.items = JSON.parse(JSON.stringify(quoteDraft.items));
+        const transferable = quoteDraft.items.filter(it => it.itemType === "unit" || it.itemType === "cabinet").map(it => {
+          const cObj = config.colors[it.colorIndex] || config.colors[0] || { code: "102", name: "أبيض لامع" };
+          return {
+            ...JSON.parse(JSON.stringify(it)),
+            uid: `U-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+            productType: it.itemType === "cabinet" ? "cabinet" : "unit",
+            bodyFinish: it.itemType === "cabinet" ? (it.cabFinish || "white") : (it.bodyFinish || "white"),
+            depth: it.dimD || 50,
+            height: it.dimH || 50,
+            colorCode: cObj.code,
+            colorName: cObj.name
+          };
+        });
+        if (transferable.length) draft.items = transferable;
         switchTab("builder");
-        showToast("تم تحويل عرض السعر إلى مسودة عقد رسمي ✓");
+        showToast(t.hasPriceOverride ? "تم التحويل للعقد بالأسعار المعتمدة — يرجى أخذ موافقة الإدارة على أي خصم إضافي" : "تم تحويل عرض السعر إلى مسودة عقد رسمي ✓", t.hasPriceOverride ? "warning" : "success");
       });
 
       document.getElementById("btn-quote-reset")?.addEventListener("click", () => {
