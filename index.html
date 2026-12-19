@@ -8,6 +8,7 @@
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -183,31 +184,35 @@
       </div>
 
       <!-- Desktop Tabs -->
-      <nav class="hidden md:flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-        <button data-tab="builder" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all bg-white text-brand-600 shadow-sm">
-          <i data-lucide="file-plus-2" class="w-4 h-4"></i>
+      <nav class="hidden md:flex items-center gap-0.5 bg-slate-100 p-1 rounded-xl">
+        <button data-tab="builder" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all bg-white text-brand-600 shadow-sm">
+          <i data-lucide="file-plus-2" class="w-3.5 h-3.5 shrink-0"></i>
           <span>إنشاء عقد</span>
         </button>
-        <button data-tab="crm" class="nav-tab flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs lg:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
-          <i data-lucide="users" class="w-4 h-4"></i>
-          <span>المتابعة</span>
-          <span id="crm-count-badge" class="bg-emerald-100 text-emerald-700 text-xs px-1.5 py-0.5 rounded-full">0</span>
+        <button data-tab="quote" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="receipt" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>عرض سعر</span>
         </button>
-        <button data-tab="designs" class="nav-tab flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs lg:text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
-          <i data-lucide="images" class="w-4 h-4"></i>
+        <button data-tab="crm" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>المتابعة</span>
+          <span id="crm-count-badge" class="bg-emerald-100 text-emerald-700 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
+        </button>
+        <button data-tab="designs" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="images" class="w-3.5 h-3.5 shrink-0"></i>
           <span>التصاميم</span>
         </button>
-        <button data-tab="contract" class="nav-tab flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
-          <i data-lucide="file-text" class="w-4 h-4"></i>
-          <span>معاينة العقد PDF</span>
+        <button data-tab="contract" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="file-text" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>العقد PDF</span>
         </button>
-        <button data-tab="archive" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
-          <i data-lucide="folder-kanban" class="w-4 h-4"></i>
-          <span>سجل العقود</span>
-          <span id="archive-count-badge" class="bg-brand-100 text-brand-700 text-xs px-1.5 py-0.5 rounded-full">0</span>
+        <button data-tab="archive" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="folder-kanban" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>السجل</span>
+          <span id="archive-count-badge" class="bg-brand-100 text-brand-700 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
         </button>
-        <button data-tab="admin" class="nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900">
-          <i data-lucide="lock" class="w-4 h-4"></i>
+        <button data-tab="admin" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0"></i>
           <span>الإدارة</span>
         </button>
       </nav>
@@ -229,10 +234,14 @@
     </div>
 
     <!-- Mobile Sub-Nav Bar -->
-    <div class="md:hidden border-t border-slate-100 bg-white px-1 py-1.5 grid grid-cols-6 gap-0.5">
-      <button data-tab="builder" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold bg-brand-50 text-brand-600">
+    <div class="md:hidden border-t border-slate-100 bg-white px-0.5 py-1.5 grid grid-cols-7 gap-0.5">
+      <button data-tab="builder" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-lg text-[9.5px] font-bold bg-brand-50 text-brand-600">
         <i data-lucide="file-plus-2" class="w-4 h-4 mb-0.5"></i>
         <span>عقد</span>
+      </button>
+      <button data-tab="quote" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-lg text-[9.5px] font-bold text-slate-500">
+        <i data-lucide="receipt" class="w-4 h-4 mb-0.5"></i>
+        <span>عرض سعر</span>
       </button>
       <button data-tab="crm" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold text-slate-500">
         <i data-lucide="users" class="w-4 h-4 mb-0.5"></i>
@@ -632,6 +641,210 @@
       </div>
     </section>
 
+    <!-- ==================== VIEW QUOTE: OFFICIAL PRICE QUOTATION ==================== -->
+    <section id="view-quote" class="tab-view hidden space-y-5">
+      <!-- Top Action Bar -->
+      <div class="no-print bg-white rounded-2xl border border-slate-200 p-3.5 sm:p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2">
+            <span class="w-9 h-9 rounded-xl bg-brand-100 text-brand-700 flex items-center justify-center">
+              <i data-lucide="receipt" class="w-5 h-5"></i>
+            </span>
+            <div>
+              <h2 class="text-sm sm:text-base font-extrabold text-ink-900">عرض سعر رسمي للعميل</h2>
+              <p class="text-[11px] font-semibold text-slate-500">جهّز عرض السعر بالأسعار المعتمدة وحمّله PDF لإرساله للعميل قبل التعاقد</p>
+            </div>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" id="btn-quote-sync-builder" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-extrabold transition-colors">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>نسخ من شاشة العقد</span>
+          </button>
+          <button type="button" id="btn-quote-to-contract" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors">
+            <i data-lucide="file-check-2" class="w-3.5 h-3.5"></i>
+            <span>تحويل لعقد رسمي</span>
+          </button>
+          <button type="button" id="btn-quote-whatsapp" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-green-600 hover:bg-green-700 text-white text-xs font-extrabold transition-colors">
+            <i data-lucide="message-circle" class="w-3.5 h-3.5"></i>
+            <span>ملخص واتساب</span>
+          </button>
+          <button type="button" id="btn-quote-print" class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-bold transition-colors">
+            <i data-lucide="printer" class="w-3.5 h-3.5"></i>
+            <span>طباعة</span>
+          </button>
+          <button type="button" id="btn-quote-download-pdf" class="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-brand-500/20 transition-all">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>تحميل عرض السعر PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Quotation Builder Controls -->
+      <div class="no-print grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <!-- Client & Quote Info -->
+        <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold text-ink-900 flex items-center gap-1.5">
+              <i data-lucide="user-round" class="w-4 h-4 text-brand-500"></i>
+              <span>بيانات العميل والعرض</span>
+            </h3>
+            <button type="button" id="btn-quote-reset" class="text-[11px] font-bold text-slate-500 hover:text-red-600">تفريغ العرض</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">اسم العميل *</label>
+              <input type="text" id="qt-client-name" placeholder="مثال: أ / محمود حسن" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">رقم التليفون</label>
+              <input type="tel" id="qt-client-phone" dir="ltr" placeholder="010XXXXXXXX" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold text-right focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">العنوان / المنطقة</label>
+              <input type="text" id="qt-client-address" placeholder="مثال: التجمع الخامس / العاشر من رمضان" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">رقم عرض السعر</label>
+              <input type="text" id="qt-number" dir="ltr" class="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-mono font-extrabold text-right" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">مسؤول المبيعات</label>
+              <select id="qt-sales-rep" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">تاريخ العرض</label>
+              <input type="date" id="qt-date" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">صلاحية العرض</label>
+              <select id="qt-validity" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                <option value="3">صالح لمدة 3 أيام</option>
+                <option value="7" selected>صالح لمدة 7 أيام</option>
+                <option value="14">صالح لمدة 14 يوم</option>
+                <option value="30">صالح لمدة 30 يوم</option>
+              </select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">نظام التسعير / العرض المطبق</label>
+              <select id="qt-tier" class="w-full px-3 py-2 rounded-xl border border-brand-300 bg-brand-50/50 text-xs font-extrabold text-brand-900"></select>
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ملاحظات للعميل في عرض السعر</label>
+              <textarea id="qt-notes" rows="2" placeholder="مدة التصنيع من 10 إلى 12 يوم عمل • السعر شامل الخامات المعتمدة..." class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
+            </div>
+          </div>
+
+          <!-- Discount & Services -->
+          <div class="pt-2 border-t border-slate-100 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-extrabold text-ink-900">خصم المبيعات (0% – 5%)</span>
+              <span id="qt-discount-label" class="text-xs font-black text-brand-600">0%</span>
+            </div>
+            <div class="grid grid-cols-6 gap-1">
+              <button type="button" data-qt-disc="0" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-brand-500 text-white">0%</button>
+              <button type="button" data-qt-disc="1" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">1%</button>
+              <button type="button" data-qt-disc="2" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">2%</button>
+              <button type="button" data-qt-disc="3" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">3%</button>
+              <button type="button" data-qt-disc="4" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">4%</button>
+              <button type="button" data-qt-disc="5" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">5%</button>
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <label class="flex items-center gap-1.5 text-xs font-bold text-ink-900 cursor-pointer">
+                  <input type="checkbox" id="qt-include-shipping" checked class="w-4 h-4 accent-brand-500" />
+                  <span>الشحن</span>
+                </label>
+                <button type="button" id="btn-qt-free-shipping" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+              </div>
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+                <label class="flex items-center gap-1.5 text-xs font-bold text-ink-900 cursor-pointer">
+                  <input type="checkbox" id="qt-include-install" checked class="w-4 h-4 accent-brand-500" />
+                  <span>التركيب</span>
+                </label>
+                <button type="button" id="btn-qt-free-install" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Units Builder for Quote -->
+        <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <h3 class="text-sm font-extrabold text-ink-900 flex items-center gap-1.5">
+            <i data-lucide="package-plus" class="w-4 h-4 text-brand-500"></i>
+            <span>إضافة وحدات وإضافات لعرض السعر</span>
+          </h3>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">المقاس</label>
+              <select id="qt-unit-size" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                <option value="60">60 سم</option>
+                <option value="80">80 سم</option>
+                <option value="100">100 سم</option>
+                <option value="120">120 سم</option>
+                <option value="custom">مقاس خاص</option>
+              </select>
+            </div>
+            <div id="qt-variant-wrap">
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">التصميم</label>
+              <select id="qt-unit-variant" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">كود اللون</label>
+              <select id="qt-unit-color" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white"></select>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-600 mb-1">ملاحظة الوحدة</label>
+              <input type="text" id="qt-unit-notes" placeholder="اختياري (مثال: حوض فوق السطح)" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+          </div>
+
+          <div id="qt-custom-size-row" class="hidden grid grid-cols-3 gap-2 p-2.5 rounded-xl bg-amber-50/70 border border-amber-200">
+            <div>
+              <label class="block text-[10px] font-bold text-amber-900 mb-1">العرض (سم)</label>
+              <input type="number" id="qt-custom-width" value="140" min="40" max="300" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الأدراج</label>
+              <input type="number" id="qt-custom-drawers" value="2" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] font-bold text-amber-900 mb-1">عدد الدرف</label>
+              <input type="number" id="qt-custom-doors" value="2" min="0" max="8" class="w-full px-2 py-1.5 rounded-lg border border-amber-300 text-xs font-bold bg-white" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 mb-1.5">الإضافات الاختيارية للوحدة:</label>
+            <div id="qt-addons-grid" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div class="flex items-center justify-between pt-1">
+            <div class="text-xs font-bold text-slate-600">
+              سعر الوحدة مع الإضافات: <span id="qt-live-unit-price" class="text-sm font-black text-brand-600">0 ج.م</span>
+            </div>
+            <button type="button" id="btn-qt-add-item" class="px-4 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold flex items-center gap-1.5">
+              <i data-lucide="plus" class="w-4 h-4"></i>
+              <span>إضافة الوحدة لعرض السعر</span>
+            </button>
+          </div>
+
+          <div class="pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-extrabold text-slate-700">الوحدات المدرجة في عرض السعر (<span id="qt-items-count">0</span>)</span>
+              <span id="qt-grand-total-badge" class="text-xs font-black px-2.5 py-1 rounded-full bg-brand-50 text-brand-700 border border-brand-200">الإجمالي: 0 ج.م</span>
+            </div>
+            <div id="qt-items-list" class="space-y-2 max-h-56 overflow-y-auto"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Official A4 Quotation Document Preview -->
+      <div id="quote-printable" class="max-w-[820px] mx-auto"></div>
+    </section>
+
     <!-- ==================== VIEW CRM: SALES & MARKETING FOLLOW-UP ==================== -->
     <section id="view-crm" class="tab-view hidden space-y-5">
       <!-- Strict Daily Performance & 24h Alarm Monitor -->
@@ -791,10 +1004,24 @@
             <select id="crm-filter-rep" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
               <option value="all">كل الموظفين</option>
             </select>
-            <button type="button" id="btn-crm-export-csv" class="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1">
-              <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
-              <span>تصدير Excel</span>
-            </button>
+            <div class="flex flex-wrap items-center gap-1.5 bg-emerald-50/70 border border-emerald-200 rounded-xl p-1">
+              <select id="crm-export-period" class="px-2.5 py-1.5 rounded-lg border border-emerald-200 text-xs font-bold bg-white text-emerald-900">
+                <option value="week">تقرير أسبوعي (آخر 7 أيام)</option>
+                <option value="today">تقرير اليوم</option>
+                <option value="month">آخر 30 يوم</option>
+                <option value="all">كل السجل</option>
+                <option value="custom">فترة مخصصة...</option>
+              </select>
+              <div id="crm-export-custom-dates" class="hidden flex items-center gap-1">
+                <input type="date" id="crm-export-from" class="px-2 py-1 rounded-lg border border-emerald-200 text-[11px] font-bold bg-white" title="من تاريخ" />
+                <span class="text-[11px] font-bold text-emerald-700">إلى</span>
+                <input type="date" id="crm-export-to" class="px-2 py-1 rounded-lg border border-emerald-200 text-[11px] font-bold bg-white" title="إلى تاريخ" />
+              </div>
+              <button type="button" id="btn-crm-export-csv" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-xs font-extrabold text-white flex items-center gap-1 shadow-sm">
+                <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5"></i>
+                <span>تصدير Excel (.xlsx)</span>
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1903,8 +2130,8 @@ notify pgrst, 'reload schema';</pre>
       document.querySelectorAll(".nav-tab").forEach(btn => {
         const isActive = btn.dataset.tab === tabName;
         btn.className = isActive
-          ? "nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all bg-white text-brand-600 shadow-sm"
-          : "nav-tab flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all text-slate-600 hover:text-slate-900";
+          ? "nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all bg-white text-brand-600 shadow-sm"
+          : "nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900";
       });
 
       document.querySelectorAll(".nav-tab-mobile").forEach(btn => {
@@ -1915,6 +2142,7 @@ notify pgrst, 'reload schema';</pre>
       });
 
       if (tabName === "contract") renderContractPreview();
+      else if (tabName === "quote") renderQuoteView();
       else if (tabName === "crm") { renderCrmView(); cloudPullAll(true); }
       else if (tabName === "designs") renderDesignsCatalog();
       else if (tabName === "archive") { renderArchive(); cloudPullAll(true); }
@@ -3098,6 +3326,7 @@ notify pgrst, 'reload schema';</pre>
                 ${cleanDigits ? `<a href="tel:${cleanDigits}" class="px-3 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 text-white text-xs font-bold">اتصال 📞</a>` : ""}
               </div>
               <div class="flex items-center gap-1.5">
+                <button type="button" data-quote-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">عرض سعر</button>
                 <button type="button" data-convert-lead="${l.id}" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">تحويل لعقد</button>
                 <button type="button" data-edit-lead="${l.id}" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
                 <button type="button" data-del-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>
@@ -3157,6 +3386,18 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      listEl.querySelectorAll("[data-quote-lead]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lead = crmLeads.find(x => x.id === btn.dataset.quoteLead);
+          if (!lead) return;
+          quoteDraft.clientName = lead.name || "";
+          quoteDraft.clientPhone = lead.phone || "";
+          quoteDraft.salesRep = lead.salesRep || quoteDraft.salesRep;
+          switchTab("quote");
+          showToast("تم نقل بيانات العميل لشاشة عرض السعر — أضف الوحدات وحمّل PDF");
+        });
+      });
+
       listEl.querySelectorAll("[data-convert-lead]").forEach(btn => {
         btn.addEventListener("click", () => {
           const lead = crmLeads.find(x => x.id === btn.dataset.convertLead);
@@ -3210,37 +3451,628 @@ notify pgrst, 'reload schema';</pre>
       });
     }
 
+    function getCrmLeadsForExportPeriod() {
+      const periodSel = document.getElementById("crm-export-period");
+      const period = periodSel ? periodSel.value : "week";
+      const now = new Date();
+      const todayISO = formatDateISO(now);
+      let label = "أسبوعي (آخر 7 أيام)";
+      let fileTag = "أسبوعي";
+
+      const getLeadDayMs = (l) => {
+        const iso = l.date || (l.lastContactAt ? formatDateISO(new Date(l.lastContactAt)) : (l.createdAt ? formatDateISO(new Date(l.createdAt)) : todayISO));
+        return new Date(iso + "T12:00:00").getTime();
+      };
+
+      const todayEndMs = new Date(todayISO + "T23:59:59").getTime();
+      let filtered = crmLeads;
+
+      if (period === "today") {
+        const startMs = new Date(todayISO + "T00:00:00").getTime();
+        filtered = crmLeads.filter(l => {
+          const t = getLeadDayMs(l);
+          return t >= startMs && t <= todayEndMs;
+        });
+        label = `اليوم (${todayISO})`;
+        fileTag = "اليوم";
+      } else if (period === "week") {
+        const startMs = todayEndMs - (7 * 86400000);
+        filtered = crmLeads.filter(l => getLeadDayMs(l) >= startMs);
+        label = "تقرير أسبوعي (آخر 7 أيام)";
+        fileTag = "أسبوعي";
+      } else if (period === "month") {
+        const startMs = todayEndMs - (30 * 86400000);
+        filtered = crmLeads.filter(l => getLeadDayMs(l) >= startMs);
+        label = "تقرير شهري (آخر 30 يوم)";
+        fileTag = "شهري";
+      } else if (period === "custom") {
+        const fromVal = document.getElementById("crm-export-from")?.value || "";
+        const toVal = document.getElementById("crm-export-to")?.value || "";
+        const fromMs = fromVal ? new Date(fromVal + "T00:00:00").getTime() : 0;
+        const toMs = toVal ? new Date(toVal + "T23:59:59").getTime() : Infinity;
+        filtered = crmLeads.filter(l => {
+          const t = getLeadDayMs(l);
+          return t >= fromMs && t <= toMs;
+        });
+        label = `من ${fromVal || "البداية"} إلى ${toVal || todayISO}`;
+        fileTag = `${fromVal || "بداية"}_${toVal || todayISO}`;
+      } else {
+        label = "كل سجل المتابعة";
+        fileTag = "كامل";
+      }
+
+      return { leads: filtered, label, fileTag, todayISO };
+    }
+
     function exportCrmCsv() {
-      if (!crmLeads.length) {
-        showToast("لا توجد بيانات متابعة لتصديرها", "warning");
+      const { leads, label, fileTag, todayISO } = getCrmLeadsForExportPeriod();
+      if (!leads.length) {
+        showToast("لا توجد بيانات متابعة في الفترة المختارة لتصديرها", "warning");
         return;
       }
-      const headers = ["الاسم", "رقم التليفون", "الطريقة", "رد العميل", "المصدر", "المسئول", "المرحلة", "التاريخ", "متأخر", "الحالة", "الملاحظات"];
-      const rows = crmLeads.map(l => {
+
+      const detailHeaders = [
+        "م",
+        "اسم العميل",
+        "رقم التليفون",
+        "مصدر العميل",
+        "المسؤول الحالي",
+        "وسيلة التواصل",
+        "حالة الرد",
+        "عدد التواصلات",
+        "مرحلة المتابعة",
+        "الحالة",
+        "تاريخ التواصل",
+        "حالة الإنذار",
+        "الملاحظات والتفاصيل"
+      ];
+
+      const detailRows = leads.map((l, idx) => {
         const rule = getLeadFollowupRule(l);
+        const isChat = isLeadNotCalledByPhone(l);
+        const repliedTxt = (l.replied === false || l.status === "no_answer") ? "لم يرد" : "رد العميل";
+        const stageTxt = rule.isRagabTurn ? "المرحلة 3 — دور رجب (72 ساعة)" : `المرحلة ${rule.stage} (${rule.thresholdHours} ساعة)`;
+        const alarmTxt = rule.closed ? "مكتمل / مغلق" : (rule.overdue ? `متأخر (${rule.hoursSince} ساعة)` : `في الموعد (متبقي ${rule.remainingHours}س)`);
         return [
-          l.name || "",
-          l.phone || "",
-          isLeadNotCalledByPhone(l) ? "شات" : "مكالمة",
-          l.replied === false ? "لم يرد" : "رد",
-          l.source || "",
+          idx + 1,
+          l.name || "بدون اسم",
+          String(l.phone || ""),
+          l.source || "سوشيال ميديا",
           l.salesRep || "",
-          rule.isRagabTurn ? "المرحلة 3 (دور رجب - 72س)" : `المرحلة ${rule.stage}`,
-          l.date || "",
-          rule.overdue ? "نعم - متأخر" : "لا",
+          isChat ? "شات / رسائل" : "مكالمة تليفونية",
+          repliedTxt,
+          Number(l.contactCount || 1),
+          stageTxt,
           (CRM_STATUS_META[l.status]?.label || l.status || ""),
-          (l.notes || "").replace(/\n/g, " ")
-        ].map(v => `"${String(v).replace(/"/g, '""')}"`).join(",");
+          l.date || todayISO,
+          alarmTxt,
+          (l.notes || "").replace(/\r?\n/g, " — ")
+        ];
       });
-      const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+
+      // Build real Excel (.xlsx) workbook with 2 RTL sheets if SheetJS is loaded
+      if (typeof XLSX !== "undefined") {
+        const wb = XLSX.utils.book_new();
+
+        // Sheet 1: سجل المتابعة التفصيلي
+        const ws1Data = [
+          [`تقرير متابعة المبيعات — شركة Nest Home (${label})`],
+          [`تاريخ التصدير: ${todayISO}`, `إجمالي العملاء: ${leads.length}`],
+          [],
+          detailHeaders,
+          ...detailRows
+        ];
+        const ws1 = XLSX.utils.aoa_to_sheet(ws1Data);
+        ws1["!views"] = [{ RTL: true }];
+        ws1["!cols"] = [
+          { wch: 5 },  { wch: 22 }, { wch: 16 }, { wch: 15 }, { wch: 18 },
+          { wch: 16 }, { wch: 12 }, { wch: 12 }, { wch: 26 }, { wch: 18 },
+          { wch: 14 }, { wch: 22 }, { wch: 45 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws1, "سجل المتابعة");
+
+        // Sheet 2: ملخص الأداء حسب الموظف
+        const repMap = {};
+        leads.forEach(l => {
+          const rep = l.salesRep || "غير محدد";
+          if (!repMap[rep]) repMap[rep] = { total: 0, calls: 0, chats: 0, replied: 0, noReply: 0, quoted: 0, inspection: 0, won: 0, overdue: 0 };
+          const r = repMap[rep];
+          r.total++;
+          if (isLeadNotCalledByPhone(l)) r.chats++; else r.calls++;
+          if (l.replied === false || l.status === "no_answer") r.noReply++; else r.replied++;
+          if (l.status === "quoted") r.quoted++;
+          if (l.status === "inspection") r.inspection++;
+          if (l.status === "won") r.won++;
+          if (getLeadFollowupRule(l).overdue) r.overdue++;
+        });
+
+        const summaryHeaders = ["الموظف", "إجمالي العملاء", "مكالمات تليفونية", "شات فقط", "عملاء ردّوا", "لم يرد", "عروض أسعار", "معاينات", "تعاقدات", "متأخرات الآن"];
+        const summaryRows = Object.entries(repMap).map(([rep, s]) => [
+          rep, s.total, s.calls, s.chats, s.replied, s.noReply, s.quoted, s.inspection, s.won, s.overdue
+        ]);
+        const totals = summaryRows.reduce((acc, row) => {
+          for (let i = 1; i < row.length; i++) acc[i] += row[i];
+          return acc;
+        }, ["الإجمالي الكلي", 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+
+        const ws2Data = [
+          [`ملخص أداء فريق المبيعات — Nest Home (${label})`],
+          [`تاريخ التصدير: ${todayISO}`],
+          [],
+          summaryHeaders,
+          ...summaryRows,
+          totals
+        ];
+        const ws2 = XLSX.utils.aoa_to_sheet(ws2Data);
+        ws2["!views"] = [{ RTL: true }];
+        ws2["!cols"] = [
+          { wch: 22 }, { wch: 15 }, { wch: 16 }, { wch: 12 }, { wch: 13 },
+          { wch: 10 }, { wch: 13 }, { wch: 11 }, { wch: 11 }, { wch: 14 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws2, "ملخص الأداء");
+
+        const fileName = `تقرير_متابعة_Nest_Home_${fileTag}_${todayISO}.xlsx`;
+        XLSX.writeFile(wb, fileName);
+        showToast(`تم تصدير شيت الإكسيل بنجاح (${leads.length} عميل) ✓`);
+        return;
+      }
+
+      // Fallback CSV if offline
+      const csvRows = detailRows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(","));
+      const csv = "\uFEFF" + [detailHeaders.join(","), ...csvRows].join("\n");
       const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `nest_home_crm_${formatDateISO(new Date())}.csv`;
+      a.download = `تقرير_متابعة_Nest_Home_${fileTag}_${todayISO}.csv`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("تم تصدير تقرير المتابعة Excel (CSV)");
+      showToast(`تم تصدير تقرير المتابعة (${leads.length} عميل)`);
+    }
+
+
+    // =========================================================================
+    // 7D. OFFICIAL PRICE QUOTATION MODULE (عرض سعر + PDF)
+    // =========================================================================
+    function generateQuoteNumber() {
+      const d = formatDateISO(new Date()).replace(/-/g, "");
+      const rand = String(Math.floor(100 + Math.random() * 900));
+      return `QT-${d}-${rand}`;
+    }
+
+    function createFreshQuote() {
+      return {
+        quoteNumber: generateQuoteNumber(),
+        clientName: "",
+        clientPhone: "",
+        clientAddress: "",
+        salesRep: (config.salesReps && config.salesReps[0]) || "م. محمد نبهان",
+        quoteDate: formatDateISO(new Date()),
+        validityDays: 7,
+        pricingTier: "normal",
+        notes: "مدة التصنيع والتسليم من 10 إلى 12 يوم عمل من تاريخ التعاقد. الأسعار تشمل الخامات المعتمدة من شركة Nest Home.",
+        items: [],
+        discountPercent: 0,
+        includeShipping: true,
+        freeShipping: false,
+        includeInstall: true,
+        freeInstall: false
+      };
+    }
+
+    let quoteDraft = createFreshQuote();
+    let qtUnitDraft = {
+      size: "80",
+      variant: "2_drawers",
+      customWidth: 140,
+      customDrawers: 2,
+      customDoors: 2,
+      colorIndex: 0,
+      selectedAddons: {},
+      notes: ""
+    };
+
+    function calculateQuoteTotals() {
+      let subtotal = 0;
+      const tierObj = getTierObj(quoteDraft.pricingTier);
+      const isBogo = tierObj && tierObj.type === "bogo";
+      for (const item of quoteDraft.items) {
+        subtotal += calculateUnitBasePrice(item, quoteDraft.pricingTier) + calculateAddonsTotal(item.selectedAddons || {});
+      }
+      const discPct = Math.max(0, Math.min(5, Number(quoteDraft.discountPercent) || 0));
+      if (discPct === 5) {
+        quoteDraft.freeShipping = false;
+        quoteDraft.freeInstall = false;
+      }
+      const discountAmount = Math.round(subtotal * (discPct / 100));
+      const shippingCost = !quoteDraft.includeShipping ? 0 : (quoteDraft.freeShipping ? 0 : config.services.shipping);
+      const installCost = !quoteDraft.includeInstall ? 0 : (quoteDraft.freeInstall ? 0 : config.services.installation);
+      const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
+
+      const p1Pct = Number(config.paymentRatios?.p1) || 70;
+      const p2Pct = Number(config.paymentRatios?.p2) || 25;
+      const p3Pct = Number(config.paymentRatios?.p3) || 5;
+      const pay1 = Math.round(grandTotal * (p1Pct / 100));
+      const pay2 = Math.round(grandTotal * (p2Pct / 100));
+      const pay3 = Math.max(0, grandTotal - pay1 - pay2);
+
+      return { subtotal, discPct, discountAmount, shippingCost, installCost, grandTotal, pay1, pay2, pay3, p1Pct, p2Pct, p3Pct, isBogo, tierObj };
+    }
+
+    function populateQuoteSelectors() {
+      const repSel = document.getElementById("qt-sales-rep");
+      if (repSel) {
+        repSel.innerHTML = (config.salesReps || ["م. محمد نبهان"]).map(r => `<option value="${r}">${r}</option>`).join("");
+        repSel.value = quoteDraft.salesRep || (config.salesReps && config.salesReps[0]) || "";
+      }
+      const tierSel = document.getElementById("qt-tier");
+      if (tierSel) {
+        tierSel.innerHTML = (config.tiers || []).map(t => `<option value="${t.id}">${t.name} — ${t.subtitle || ""}</option>`).join("");
+        tierSel.value = quoteDraft.pricingTier || "normal";
+      }
+      const colorSel = document.getElementById("qt-unit-color");
+      if (colorSel) {
+        colorSel.innerHTML = (config.colors || []).map((c, idx) => `<option value="${idx}">${c.code} — ${c.name}</option>`).join("");
+        colorSel.value = String(qtUnitDraft.colorIndex || 0);
+      }
+      updateQuoteVariantOptions();
+      renderQuoteAddonsPicker();
+    }
+
+    function updateQuoteVariantOptions() {
+      const sizeSel = document.getElementById("qt-unit-size");
+      const varWrap = document.getElementById("qt-variant-wrap");
+      const varSel = document.getElementById("qt-unit-variant");
+      const customRow = document.getElementById("qt-custom-size-row");
+      if (!sizeSel || !varSel) return;
+
+      qtUnitDraft.size = sizeSel.value;
+      if (qtUnitDraft.size === "custom") {
+        if (varWrap) varWrap.classList.add("hidden");
+        if (customRow) customRow.classList.remove("hidden");
+      } else {
+        if (varWrap) varWrap.classList.remove("hidden");
+        if (customRow) customRow.classList.add("hidden");
+        const sizeObj = config.units[qtUnitDraft.size];
+        const variants = sizeObj ? sizeObj.variants : {};
+        varSel.innerHTML = Object.entries(variants).map(([k, v]) => `<option value="${k}">${v.label}</option>`).join("");
+        if (!variants[qtUnitDraft.variant]) qtUnitDraft.variant = Object.keys(variants)[0] || "2_doors";
+        varSel.value = qtUnitDraft.variant;
+      }
+      updateQuoteLiveUnitPrice();
+    }
+
+    function renderQuoteAddonsPicker() {
+      const grid = document.getElementById("qt-addons-grid");
+      if (!grid) return;
+      grid.innerHTML = (config.addons || []).map(addon => {
+        const active = Number(qtUnitDraft.selectedAddons[addon.id] || 0) > 0;
+        return `<button type="button" data-qt-addon="${addon.id}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition-all ${active ? "bg-brand-500 text-white border-brand-600 shadow-sm" : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"}">${addon.name} (+${formatEGP(addon.price)} ج.م)</button>`;
+      }).join("");
+
+      grid.querySelectorAll("[data-qt-addon]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.qtAddon;
+          qtUnitDraft.selectedAddons[id] = qtUnitDraft.selectedAddons[id] ? 0 : 1;
+          renderQuoteAddonsPicker();
+          updateQuoteLiveUnitPrice();
+        });
+      });
+    }
+
+    function updateQuoteLiveUnitPrice() {
+      const el = document.getElementById("qt-live-unit-price");
+      if (!el) return;
+      const base = calculateUnitBasePrice(qtUnitDraft, quoteDraft.pricingTier);
+      const addons = calculateAddonsTotal(qtUnitDraft.selectedAddons);
+      el.textContent = `${formatEGP(base + addons)} ج.م`;
+    }
+
+    function renderQuoteItemsList() {
+      const list = document.getElementById("qt-items-list");
+      const countEl = document.getElementById("qt-items-count");
+      const badgeEl = document.getElementById("qt-grand-total-badge");
+      if (!list) return;
+
+      const totals = calculateQuoteTotals();
+      if (countEl) countEl.textContent = quoteDraft.items.length;
+      if (badgeEl) badgeEl.textContent = `الإجمالي: ${formatEGP(totals.grandTotal)} ج.م`;
+
+      if (!quoteDraft.items.length) {
+        list.innerHTML = `<div class="text-center py-5 text-xs font-bold text-slate-400 border border-dashed border-slate-200 rounded-xl">لم تتم إضافة وحدات بعد — أضف وحدة من الأعلى أو اضغط «نسخ من شاشة العقد»</div>`;
+        return;
+      }
+
+      list.innerHTML = quoteDraft.items.map((item, idx) => {
+        const base = calculateUnitBasePrice(item, quoteDraft.pricingTier);
+        const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
+        const colorObj = config.colors[item.colorIndex] || { code: "-", name: "-" };
+        const sizeLabel = item.size === "custom"
+          ? `مقاس خاص ${item.customWidth} سم (${item.customDrawers} درج / ${item.customDoors} درفة)`
+          : `وحدة ${item.size} سم — ${config.units[item.size]?.variants[item.variant]?.label || ""}`;
+        const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => a.name).join(" + ");
+
+        return `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div class="min-w-0">
+              <div class="text-xs font-extrabold text-ink-900 truncate">${idx + 1}. ${sizeLabel}</div>
+              <div class="text-[11px] font-semibold text-slate-500">اللون: ${colorObj.code} (${colorObj.name})${addonNames ? ` • إضافات: ${addonNames}` : ""}${item.notes ? ` • ${item.notes}` : ""}</div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="text-xs font-black text-brand-700">${formatEGP(base + addonsTotal)} ج.م</span>
+              <button type="button" data-qt-remove="${idx}" class="p-1 rounded-lg text-red-500 hover:bg-red-50 text-xs font-bold">حذف</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-qt-remove]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          quoteDraft.items.splice(Number(btn.dataset.qtRemove), 1);
+          renderQuoteItemsList();
+          renderQuotePreview();
+        });
+      });
+    }
+
+    function renderQuotePreview() {
+      const container = document.getElementById("quote-printable");
+      if (!container) return;
+
+      const t = calculateQuoteTotals();
+      const qDate = quoteDraft.quoteDate || formatDateISO(new Date());
+      const expDateObj = new Date(qDate + "T12:00:00");
+      expDateObj.setDate(expDateObj.getDate() + (Number(quoteDraft.validityDays) || 7));
+      const expDate = formatDateISO(expDateObj);
+
+      const itemsRowsHtml = quoteDraft.items.length
+        ? quoteDraft.items.map((item, idx) => {
+            const base = calculateUnitBasePrice(item, quoteDraft.pricingTier);
+            const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
+            const lineTotal = base + addonsTotal;
+            const colorObj = config.colors[item.colorIndex] || { code: "-", name: "-" };
+            const sizeDesc = item.size === "custom"
+              ? `وحدة حمام مقاس خاص (عرض ${item.customWidth} سم × عمق ${item.customDepth || 46} سم × ارتفاع ${item.customHeight || 50} سم) — ${item.customDrawers} درج و ${item.customDoors} درفة`
+              : `وحدة حمام مقاس ${item.size} سم — ${config.units[item.size]?.variants[item.variant]?.label || ""}`;
+            const addonNames = (config.addons || []).filter(a => Number(item.selectedAddons?.[a.id] || 0) > 0).map(a => `${a.name} (${formatEGP(a.price)} ج.م)`).join(" + ");
+            const bogoNote = t.isBogo ? `<div style="color:#047857; font-size:11px; font-weight:800; margin-top:2px;">+ وحدة ثانية مطابقة مجاناً (عرض 1+1)</div>` : "";
+            const notesHtml = item.notes ? `<div style="color:#475569; font-size:11px; margin-top:2px;">ملاحظة: ${item.notes}</div>` : "";
+            return `
+              <tr>
+                <td style="text-align:center; font-weight:800; padding:8px; border:1px solid #cbd5e1;">${idx + 1}</td>
+                <td style="padding:8px; border:1px solid #cbd5e1;">
+                  <div style="font-weight:800; color:#0f172a;">${sizeDesc}</div>
+                  ${bogoNote}
+                  ${notesHtml}
+                </td>
+                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:700;">${colorObj.code}<br/><span style="font-size:10px; color:#64748b;">${colorObj.name}</span></td>
+                <td style="padding:8px; border:1px solid #cbd5e1; font-size:11px;">${addonNames || "—"}</td>
+                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:800;">${t.isBogo ? "2 (1+1)" : "1"}</td>
+                <td style="text-align:center; padding:8px; border:1px solid #cbd5e1; font-weight:900; color:#b45309; white-space:nowrap;">${formatEGP(lineTotal)} ج.م</td>
+              </tr>
+            `;
+          }).join("")
+        : `<tr><td colspan="6" style="text-align:center; padding:18px; color:#94a3b8; font-weight:700; border:1px solid #cbd5e1;">أضف الوحدات من الأعلى ليظهر جدول الأسعار التفصيلي هنا</td></tr>`;
+
+      container.innerHTML = `
+        <div class="contract-page" style="position:relative; background:#fff; border:1px solid #e2e8f0; border-radius:12px; padding:26px 28px; box-shadow:0 6px 24px rgba(15,23,42,0.06); overflow:hidden;">
+          <img src="${LOGO_SRC}" alt="" class="contract-watermark" />
+          <div style="position:relative; z-index:2;">
+            <!-- Header -->
+            <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:3px solid #f59e0b; padding-bottom:14px; margin-bottom:18px;">
+              <div style="display:flex; align-items:center; gap:12px;">
+                <img src="${LOGO_SRC}" alt="Nest Home" style="height:50px; width:auto; object-fit:contain;" />
+                <div>
+                  <div style="font-size:19px; font-weight:900; color:#0f172a;">شركة نست هوم — NEST HOME</div>
+                  <div style="font-size:11px; font-weight:700; color:#64748b;">لتصنيع وتوريد وحدات الحمام والمطابخ والديكور الخشبي</div>
+                </div>
+              </div>
+              <div style="text-align:left;">
+                <div style="display:inline-block; background:#0f172a; color:#fff; font-size:14px; font-weight:900; padding:6px 14px; border-radius:8px;">عرض سعر رسمي</div>
+                <div style="font-size:11px; font-weight:800; color:#b45309; margin-top:4px; direction:ltr;">${quoteDraft.quoteNumber}</div>
+              </div>
+            </div>
+
+            <!-- Client & Metadata Strip -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:18px;">
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 14px; font-size:12px; line-height:1.8;">
+                <div style="font-weight:900; color:#b45309; margin-bottom:3px;">بيانات العميل</div>
+                <div><strong>السيد / السيدة:</strong> ${quoteDraft.clientName || "............................"}</div>
+                <div><strong>رقم التليفون:</strong> <span dir="ltr">${quoteDraft.clientPhone || "............................"}</span></div>
+                <div><strong>العنوان:</strong> ${quoteDraft.clientAddress || "............................"}</div>
+              </div>
+              <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:10px; padding:11px 14px; font-size:12px; line-height:1.8;">
+                <div style="font-weight:900; color:#b45309; margin-bottom:3px;">تفاصيل عرض السعر</div>
+                <div><strong>تاريخ الإصدار:</strong> <span dir="ltr">${qDate}</span> &nbsp;|&nbsp; <strong>صالح حتى:</strong> <span dir="ltr">${expDate}</span></div>
+                <div><strong>النظام / العرض:</strong> ${t.tierObj ? t.tierObj.name : "السعر الأساسي"}</div>
+                <div><strong>مسؤول المبيعات:</strong> ${quoteDraft.salesRep || "—"}</div>
+              </div>
+            </div>
+
+            <!-- Items Table -->
+            <table style="width:100%; border-collapse:collapse; font-size:12px; margin-bottom:16px;">
+              <thead>
+                <tr style="background:#0f172a; color:#fff;">
+                  <th style="padding:9px 6px; border:1px solid #0f172a; width:36px;">م</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right;">المواصفات والمقاس</th>
+                  <th style="padding:9px 6px; border:1px solid #0f172a; width:95px;">اللون</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; text-align:right; width:150px;">الإضافات</th>
+                  <th style="padding:9px 6px; border:1px solid #0f172a; width:62px;">العدد</th>
+                  <th style="padding:9px 8px; border:1px solid #0f172a; width:105px;">السعر</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${itemsRowsHtml}
+              </tbody>
+            </table>
+
+            <!-- Totals & Payment Schedule -->
+            <div style="display:grid; grid-template-columns:1.15fr 0.85fr; gap:14px; margin-bottom:16px;">
+              <div style="background:#fffbeb; border:1px solid #fde68a; border-radius:10px; padding:12px 14px; font-size:12px;">
+                <div style="font-weight:900; color:#92400e; margin-bottom:6px;">نظام الدفع والضمان المعتمد</div>
+                <div style="line-height:1.85; color:#1e293b;">
+                  • <strong>دفعة التعاقد (${t.p1Pct}%):</strong> ${formatEGP(t.pay1)} ج.م<br/>
+                  • <strong>بعد التصنيع وقبل الشحن (${t.p2Pct}%):</strong> ${formatEGP(t.pay2)} ج.م<br/>
+                  • <strong>بعد التركيب والاستلام (${t.p3Pct}%):</strong> ${formatEGP(t.pay3)} ج.م
+                </div>
+                <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #f59e0b; font-size:11px; font-weight:800; color:#0f172a;">
+                  ✓ ضمان 25 سنة على خامة الوحدة ضد عيوب الصناعة و 10 سنوات على الإكسسوارات.
+                </div>
+              </div>
+
+              <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:12px 14px; font-size:12px;">
+                <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #e2e8f0;">
+                  <span>إجمالي الوحدات والإضافات</span>
+                  <strong>${formatEGP(t.subtotal)} ج.م</strong>
+                </div>
+                ${t.discountAmount > 0 ? `
+                <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #e2e8f0; color:#059669;">
+                  <span>خصم خاص (${t.discPct}%)</span>
+                  <strong>- ${formatEGP(t.discountAmount)} ج.م</strong>
+                </div>` : ""}
+                <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #e2e8f0;">
+                  <span>الشحن</span>
+                  <strong>${!quoteDraft.includeShipping ? "غير مشمول" : (quoteDraft.freeShipping ? "مجاني ✓" : `${formatEGP(t.shippingCost)} ج.م`)}</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; padding:4px 0; border-bottom:1px solid #e2e8f0;">
+                  <span>التركيب</span>
+                  <strong>${!quoteDraft.includeInstall ? "غير مشمول" : (quoteDraft.freeInstall ? "مجاني ✓" : `${formatEGP(t.installCost)} ج.م`)}</strong>
+                </div>
+                <div style="display:flex; justify-content:space-between; align-items:center; padding-top:9px; margin-top:4px; font-size:15px; font-weight:900; color:#0f172a;">
+                  <span>الإجمالي النهائي</span>
+                  <span style="color:#d97706;">${formatEGP(t.grandTotal)} ج.م</span>
+                </div>
+              </div>
+            </div>
+
+            ${quoteDraft.notes ? `
+            <div style="background:#f8fafc; border-right:4px solid #f59e0b; padding:9px 12px; border-radius:6px; font-size:11.5px; color:#334155; margin-bottom:14px;">
+              <strong>ملاحظات وشروط العرض:</strong> ${quoteDraft.notes}
+            </div>` : ""}
+
+            <!-- Footer -->
+            <div style="display:flex; justify-content:space-between; align-items:center; border-top:1px solid #e2e8f0; padding-top:10px; font-size:11px; color:#64748b; font-weight:700;">
+              <div>شركة Nest Home — هذا العرض استرشادي لمدة ${quoteDraft.validityDays || 7} أيام من تاريخه ويتم التأكيد عند التعاقد</div>
+              <div dir="ltr" style="color:#0f172a; font-weight:900;">WhatsApp: 01025211075</div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function updateQuoteControlsUI() {
+      const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+      setVal("qt-client-name", quoteDraft.clientName || "");
+      setVal("qt-client-phone", quoteDraft.clientPhone || "");
+      setVal("qt-client-address", quoteDraft.clientAddress || "");
+      setVal("qt-number", quoteDraft.quoteNumber || "");
+      setVal("qt-date", quoteDraft.quoteDate || formatDateISO(new Date()));
+      setVal("qt-validity", String(quoteDraft.validityDays || 7));
+      setVal("qt-notes", quoteDraft.notes || "");
+
+      const discPct = Number(quoteDraft.discountPercent) || 0;
+      const dl = document.getElementById("qt-discount-label");
+      if (dl) dl.textContent = `${discPct}%`;
+      document.querySelectorAll(".qt-disc-btn").forEach(btn => {
+        const active = Number(btn.dataset.qtDisc) === discPct;
+        btn.className = active
+          ? "qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-brand-500 text-white shadow-sm"
+          : "qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700 hover:bg-slate-200";
+      });
+
+      const shipCb = document.getElementById("qt-include-shipping");
+      const instCb = document.getElementById("qt-include-install");
+      if (shipCb) shipCb.checked = !!quoteDraft.includeShipping;
+      if (instCb) instCb.checked = !!quoteDraft.includeInstall;
+
+      const lockedFree = discPct === 5;
+      const btnFreeShip = document.getElementById("btn-qt-free-shipping");
+      const btnFreeInst = document.getElementById("btn-qt-free-install");
+      if (btnFreeShip) {
+        btnFreeShip.disabled = lockedFree || !quoteDraft.includeShipping;
+        btnFreeShip.textContent = quoteDraft.freeShipping ? "مجاني ✓" : (lockedFree ? "مغلق (خصم 5%)" : "جعله مجاني");
+        btnFreeShip.className = quoteDraft.freeShipping
+          ? "px-2 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-600 text-white"
+          : "px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600 disabled:opacity-40";
+      }
+      if (btnFreeInst) {
+        btnFreeInst.disabled = lockedFree || !quoteDraft.includeInstall;
+        btnFreeInst.textContent = quoteDraft.freeInstall ? "مجاني ✓" : (lockedFree ? "مغلق (خصم 5%)" : "جعله مجاني");
+        btnFreeInst.className = quoteDraft.freeInstall
+          ? "px-2 py-1 rounded-lg text-[10px] font-extrabold bg-emerald-600 text-white"
+          : "px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600 disabled:opacity-40";
+      }
+    }
+
+    function renderQuoteView() {
+      populateQuoteSelectors();
+      updateQuoteControlsUI();
+      renderQuoteItemsList();
+      renderQuotePreview();
+      if (typeof lucide !== "undefined") lucide.createIcons();
+    }
+
+    function downloadQuotePDF() {
+      const element = document.getElementById("quote-printable");
+      if (!quoteDraft.items.length) {
+        showToast("أضف وحدة واحدة على الأقل قبل تحميل عرض السعر PDF", "warning");
+        return;
+      }
+      if (typeof html2pdf === "undefined") {
+        showToast("جاري فتح نافذة الطباعة لحفظ عرض السعر كـ PDF...", "warning");
+        window.print();
+        return;
+      }
+      const safeName = (quoteDraft.clientName || quoteDraft.quoteNumber || "عميل").replace(/[\\/:*?"<>|]/g, "_");
+      const filename = `عرض_سعر_Nest_Home_${safeName}.pdf`;
+      showToast("جاري تجهيز ملف عرض السعر PDF...");
+      const opt = {
+        margin: [6, 6, 6, 6],
+        filename: filename,
+        image: { type: "jpeg", quality: 0.96 },
+        html2canvas: { scale: 2, useCORS: true, letterRendering: true },
+        jsPDF: { unit: "mm", format: "a4", orientation: "portrait" }
+      };
+      html2pdf().set(opt).from(element).save().then(() => {
+        showToast("تم تحميل عرض السعر PDF بنجاح ✓");
+      }).catch(() => {
+        showToast("تعذر التحميل المباشر، يمكنك الحفظ عبر الطباعة", "warning");
+        window.print();
+      });
+    }
+
+    function shareQuoteWhatsApp() {
+      if (!quoteDraft.items.length) {
+        showToast("أضف وحدة واحدة على الأقل أولاً", "warning");
+        return;
+      }
+      const t = calculateQuoteTotals();
+      const lines = [
+        `*عرض سعر رسمي — شركة Nest Home*`,
+        `رقم العرض: ${quoteDraft.quoteNumber}`,
+        quoteDraft.clientName ? `العميل: ${quoteDraft.clientName}` : "",
+        `النظام: ${t.tierObj ? t.tierObj.name : "السعر الأساسي"}`,
+        `---`,
+        ...quoteDraft.items.map((item, i) => {
+          const base = calculateUnitBasePrice(item, quoteDraft.pricingTier) + calculateAddonsTotal(item.selectedAddons || {});
+          const desc = item.size === "custom" ? `وحدة مقاس خاص ${item.customWidth} سم` : `وحدة ${item.size} سم (${config.units[item.size]?.variants[item.variant]?.label || ""})`;
+          return `${i + 1}. ${desc}: ${formatEGP(base)} ج.م`;
+        }),
+        `---`,
+        t.discountAmount > 0 ? `خصم (${t.discPct}%): -${formatEGP(t.discountAmount)} ج.م` : "",
+        `الشحن: ${!quoteDraft.includeShipping ? "غير مشمول" : (quoteDraft.freeShipping ? "مجاني" : formatEGP(t.shippingCost) + " ج.م")}`,
+        `التركيب: ${!quoteDraft.includeInstall ? "غير مشمول" : (quoteDraft.freeInstall ? "مجاني" : formatEGP(t.installCost) + " ج.م")}`,
+        `*الإجمالي النهائي: ${formatEGP(t.grandTotal)} ج.م*`,
+        `ضمان 25 سنة على الخامة و10 سنوات على الإكسسوارات.`,
+        `صالح لمدة ${quoteDraft.validityDays || 7} أيام.`
+      ].filter(Boolean).join("\n");
+
+      const digits = (quoteDraft.clientPhone || "").replace(/\D/g, "");
+      const waPhone = digits.startsWith("01") ? ("2" + digits) : digits;
+      const url = waPhone
+        ? `https://wa.me/${waPhone}?text=${encodeURIComponent(lines)}`
+        : `https://wa.me/?text=${encodeURIComponent(lines)}`;
+      window.open(url, "_blank", "noopener,noreferrer");
     }
 
     // =========================================================================
@@ -4208,6 +5040,156 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-filter-status").addEventListener("change", renderCrmView);
       document.getElementById("crm-filter-rep").addEventListener("change", renderCrmView);
       document.getElementById("btn-crm-export-csv").addEventListener("click", exportCrmCsv);
+      // CRM Excel Export Period selector
+      const crmExportPeriod = document.getElementById("crm-export-period");
+      const crmCustomDates = document.getElementById("crm-export-custom-dates");
+      if (crmExportPeriod && crmCustomDates) {
+        crmExportPeriod.addEventListener("change", () => {
+          crmCustomDates.classList.toggle("hidden", crmExportPeriod.value !== "custom");
+        });
+      }
+
+      // Quotation Module Listeners
+      const bindQuoteInput = (id, key, transform) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const ev = el.tagName === "SELECT" || el.type === "date" ? "change" : "input";
+        el.addEventListener(ev, () => {
+          quoteDraft[key] = transform ? transform(el.value) : el.value;
+          renderQuoteItemsList();
+          renderQuotePreview();
+          updateQuoteLiveUnitPrice();
+        });
+      };
+      bindQuoteInput("qt-client-name", "clientName");
+      bindQuoteInput("qt-client-phone", "clientPhone");
+      bindQuoteInput("qt-client-address", "clientAddress");
+      bindQuoteInput("qt-number", "quoteNumber");
+      bindQuoteInput("qt-sales-rep", "salesRep");
+      bindQuoteInput("qt-date", "quoteDate");
+      bindQuoteInput("qt-validity", "validityDays", Number);
+      bindQuoteInput("qt-tier", "pricingTier");
+      bindQuoteInput("qt-notes", "notes");
+
+      const qtSizeEl = document.getElementById("qt-unit-size");
+      if (qtSizeEl) qtSizeEl.addEventListener("change", updateQuoteVariantOptions);
+      const qtVarEl = document.getElementById("qt-unit-variant");
+      if (qtVarEl) qtVarEl.addEventListener("change", () => { qtUnitDraft.variant = qtVarEl.value; updateQuoteLiveUnitPrice(); });
+      const qtColorEl = document.getElementById("qt-unit-color");
+      if (qtColorEl) qtColorEl.addEventListener("change", () => { qtUnitDraft.colorIndex = Number(qtColorEl.value) || 0; });
+      ["qt-custom-width", "qt-custom-drawers", "qt-custom-doors"].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", () => {
+          qtUnitDraft.customWidth = Number(document.getElementById("qt-custom-width")?.value) || 140;
+          qtUnitDraft.customDrawers = Number(document.getElementById("qt-custom-drawers")?.value) || 0;
+          qtUnitDraft.customDoors = Number(document.getElementById("qt-custom-doors")?.value) || 0;
+          updateQuoteLiveUnitPrice();
+        });
+      });
+
+      document.getElementById("btn-qt-add-item")?.addEventListener("click", () => {
+        const item = {
+          size: qtUnitDraft.size,
+          variant: qtUnitDraft.variant,
+          depth: 46,
+          height: 50,
+          customWidth: Number(document.getElementById("qt-custom-width")?.value) || 140,
+          customDepth: 46,
+          customHeight: 50,
+          customDrawers: Number(document.getElementById("qt-custom-drawers")?.value) || 2,
+          customDoors: Number(document.getElementById("qt-custom-doors")?.value) || 2,
+          colorIndex: Number(document.getElementById("qt-unit-color")?.value) || 0,
+          selectedAddons: { ...qtUnitDraft.selectedAddons },
+          notes: (document.getElementById("qt-unit-notes")?.value || "").trim()
+        };
+        quoteDraft.items.push(item);
+        qtUnitDraft.selectedAddons = {};
+        const notesEl = document.getElementById("qt-unit-notes");
+        if (notesEl) notesEl.value = "";
+        renderQuoteAddonsPicker();
+        updateQuoteLiveUnitPrice();
+        renderQuoteItemsList();
+        renderQuotePreview();
+        showToast("تمت إضافة الوحدة إلى عرض السعر ✓");
+      });
+
+      document.querySelectorAll(".qt-disc-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          quoteDraft.discountPercent = Number(btn.dataset.qtDisc) || 0;
+          if (quoteDraft.discountPercent === 5) {
+            quoteDraft.freeShipping = false;
+            quoteDraft.freeInstall = false;
+          }
+          updateQuoteControlsUI();
+          renderQuoteItemsList();
+          renderQuotePreview();
+        });
+      });
+
+      document.getElementById("qt-include-shipping")?.addEventListener("change", (e) => {
+        quoteDraft.includeShipping = e.target.checked;
+        if (!e.target.checked) quoteDraft.freeShipping = false;
+        updateQuoteControlsUI(); renderQuoteItemsList(); renderQuotePreview();
+      });
+      document.getElementById("qt-include-install")?.addEventListener("change", (e) => {
+        quoteDraft.includeInstall = e.target.checked;
+        if (!e.target.checked) quoteDraft.freeInstall = false;
+        updateQuoteControlsUI(); renderQuoteItemsList(); renderQuotePreview();
+      });
+      document.getElementById("btn-qt-free-shipping")?.addEventListener("click", () => {
+        if (quoteDraft.discountPercent === 5) return;
+        quoteDraft.freeShipping = !quoteDraft.freeShipping;
+        updateQuoteControlsUI(); renderQuoteItemsList(); renderQuotePreview();
+      });
+      document.getElementById("btn-qt-free-install")?.addEventListener("click", () => {
+        if (quoteDraft.discountPercent === 5) return;
+        quoteDraft.freeInstall = !quoteDraft.freeInstall;
+        updateQuoteControlsUI(); renderQuoteItemsList(); renderQuotePreview();
+      });
+
+      document.getElementById("btn-quote-sync-builder")?.addEventListener("click", () => {
+        quoteDraft.clientName = draft.clientName || quoteDraft.clientName;
+        quoteDraft.clientPhone = draft.clientPhone || quoteDraft.clientPhone;
+        quoteDraft.clientAddress = draft.clientAddress || quoteDraft.clientAddress;
+        quoteDraft.salesRep = draft.salesRep || quoteDraft.salesRep;
+        quoteDraft.pricingTier = draft.pricingTier || "normal";
+        quoteDraft.discountPercent = draft.discountPercent || 0;
+        quoteDraft.includeShipping = draft.includeShipping;
+        quoteDraft.freeShipping = draft.freeShipping;
+        quoteDraft.includeInstall = draft.includeInstall;
+        quoteDraft.freeInstall = draft.freeInstall;
+        quoteDraft.items = JSON.parse(JSON.stringify(draft.items || []));
+        renderQuoteView();
+        showToast("تم نسخ بيانات ووحدات شاشة العقد إلى عرض السعر ✓");
+      });
+
+      document.getElementById("btn-quote-to-contract")?.addEventListener("click", () => {
+        draft.clientName = quoteDraft.clientName || draft.clientName;
+        draft.clientPhone = quoteDraft.clientPhone || draft.clientPhone;
+        draft.clientAddress = quoteDraft.clientAddress || draft.clientAddress;
+        draft.salesRep = quoteDraft.salesRep || draft.salesRep;
+        draft.pricingTier = quoteDraft.pricingTier || "normal";
+        draft.discountPercent = quoteDraft.discountPercent || 0;
+        draft.includeShipping = quoteDraft.includeShipping;
+        draft.freeShipping = quoteDraft.freeShipping;
+        draft.includeInstall = quoteDraft.includeInstall;
+        draft.freeInstall = quoteDraft.freeInstall;
+        if (quoteDraft.items.length) draft.items = JSON.parse(JSON.stringify(quoteDraft.items));
+        switchTab("builder");
+        showToast("تم تحويل عرض السعر إلى مسودة عقد رسمي ✓");
+      });
+
+      document.getElementById("btn-quote-reset")?.addEventListener("click", () => {
+        quoteDraft = createFreshQuote();
+        renderQuoteView();
+        showToast("تم تفريغ عرض السعر لبدء عرض جديد");
+      });
+
+      document.getElementById("btn-quote-download-pdf")?.addEventListener("click", downloadQuotePDF);
+      document.getElementById("btn-quote-print")?.addEventListener("click", () => window.print());
+      document.getElementById("btn-quote-whatsapp")?.addEventListener("click", shareQuoteWhatsApp);
+
 
       // Designs Catalog Events
       document.getElementById("designs-search-input").addEventListener("input", renderDesignsCatalog);
