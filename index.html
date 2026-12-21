@@ -634,6 +634,17 @@
               </div>
             </div>
 
+            <!-- Custom Price Override (Internal Only — Never Shown on Customer Contract) -->
+            <div class="mb-4 p-3 rounded-xl bg-white/5 border border-white/15 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="input-custom-price" class="text-[11px] font-extrabold text-amber-300">تعديل السعر المتفق عليه (داخلي — لا يظهر للعميل)</label>
+                <button type="button" id="btn-clear-custom-price" class="hidden text-[10px] font-bold text-slate-300 hover:text-white underline">إرجاع لسعر السيستم</button>
+              </div>
+              <input type="number" min="0" step="50" id="input-custom-price" dir="ltr" placeholder="اتركه فارغاً لسعر السيستم الرسمي" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 text-sm font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-amber-400" />
+              <textarea id="input-price-reason" rows="2" placeholder="سبب التعديل / رسالة داخلية لأحمد صفوت (مقاس خاص، خصم إضافي، إلخ — لا تُطبع في العقد)..." class="hidden w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
+              <div id="custom-price-status-box" class="hidden rounded-lg p-2.5 text-[11px] font-bold leading-relaxed"></div>
+            </div>
+
             <div class="flex items-baseline justify-between mb-4">
               <span class="text-sm font-bold text-slate-300">الإجمالي النهائي للعقد</span>
               <div class="text-left">
@@ -1240,11 +1251,13 @@
         </div>
       </div>
 
+      <div id="contract-approval-banner" class="hidden no-print max-w-[820px] mx-auto mb-4 p-4 rounded-2xl border-2 shadow-sm"></div>
       <div id="contract-printable" class="max-w-[820px] mx-auto"></div>
     </section>
 
     <!-- ==================== VIEW 3: ARCHIVE ==================== -->
     <section id="view-archive" class="tab-view hidden">
+      <div id="archive-pending-banner" class="hidden mb-4 p-4 rounded-2xl bg-amber-50 border-2 border-amber-400 text-amber-950 shadow-sm"></div>
       <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
           <p class="text-xs font-bold text-slate-500 mb-1">إجمالي العقود</p>
@@ -2373,7 +2386,16 @@ notify pgrst, 'reload schema';</pre>
       const discountAmount = Math.round(subtotal * (discPct / 100));
       const shippingCost = !draft.includeShipping ? 0 : (draft.freeShipping ? 0 : config.services.shipping);
       const installCost = !draft.includeInstall ? 0 : (draft.freeInstall ? 0 : config.services.installation);
-      const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
+      const systemGrandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
+
+      const rawCustom = Number(draft.customGrandTotal);
+      const hasCustomPrice = Number.isFinite(rawCustom) && rawCustom > 0 && Math.round(rawCustom) !== systemGrandTotal;
+      const grandTotal = hasCustomPrice ? Math.round(rawCustom) : systemGrandTotal;
+      const priceDelta = grandTotal - systemGrandTotal;
+      const isLowerThanSystem = hasCustomPrice && grandTotal < systemGrandTotal;
+      const isHigherThanSystem = hasCustomPrice && grandTotal > systemGrandTotal;
+      const approvalStatus = !isLowerThanSystem ? "not_required" : (draft.approvalStatus || "pending");
+      const needsAdminApproval = isLowerThanSystem && approvalStatus !== "approved";
 
       const p1Pct = Number(config.paymentRatios?.p1) || 70;
       const p2Pct = Number(config.paymentRatios?.p2) || 25;
@@ -2389,6 +2411,13 @@ notify pgrst, 'reload schema';</pre>
         discountAmount,
         shippingCost,
         installCost,
+        systemGrandTotal,
+        hasCustomPrice,
+        priceDelta,
+        isLowerThanSystem,
+        isHigherThanSystem,
+        approvalStatus,
+        needsAdminApproval,
         grandTotal,
         pay1,
         pay2,
@@ -2892,6 +2921,107 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("pay-70").textContent = `${formatEGP(totals.pay1)} ج.م`;
       document.getElementById("pay-25").textContent = `${formatEGP(totals.pay2)} ج.م`;
       document.getElementById("pay-5").textContent = `${formatEGP(totals.pay3)} ج.م`;
+
+      // Custom price override UI (internal only)
+      const cpInput = document.getElementById("input-custom-price");
+      const cpReason = document.getElementById("input-price-reason");
+      const cpClear = document.getElementById("btn-clear-custom-price");
+      const cpStatus = document.getElementById("custom-price-status-box");
+      if (cpInput && document.activeElement !== cpInput) {
+        cpInput.value = (Number(draft.customGrandTotal) > 0) ? String(Math.round(Number(draft.customGrandTotal))) : "";
+      }
+      if (cpReason && document.activeElement !== cpReason) {
+        cpReason.value = draft.priceChangeReason || "";
+      }
+      if (cpClear) cpClear.classList.toggle("hidden", !(Number(draft.customGrandTotal) > 0));
+      if (cpReason) cpReason.classList.toggle("hidden", !totals.hasCustomPrice);
+      if (cpStatus) {
+        if (!totals.hasCustomPrice) {
+          cpStatus.classList.add("hidden");
+          cpStatus.innerHTML = "";
+        } else if (totals.isHigherThanSystem) {
+          cpStatus.className = "rounded-lg p-2.5 text-[11px] font-bold leading-relaxed bg-sky-500/20 border border-sky-400/40 text-sky-200";
+          cpStatus.innerHTML = `📈 سعر أعلى من السيستم بـ <strong>+${formatEGP(totals.priceDelta)} ج.م</strong> (السعر الرسمي ${formatEGP(totals.systemGrandTotal)} ج.م) — مسموح تلقائياً بدون حظر الطباعة.`;
+        } else if (totals.approvalStatus === "approved") {
+          cpStatus.className = "rounded-lg p-2.5 text-[11px] font-bold leading-relaxed bg-emerald-500/20 border border-emerald-400/40 text-emerald-200";
+          cpStatus.innerHTML = `✅ تخفيض معتمد من الإدارة (${formatEGP(totals.priceDelta)} ج.م)${draft.adminApprovalNote ? `<div class="mt-1 text-white/90">🛡️ رد الإدارة: ${draft.adminApprovalNote}</div>` : ""}`;
+        } else if (totals.approvalStatus === "rejected") {
+          cpStatus.className = "rounded-lg p-2.5 text-[11px] font-bold leading-relaxed bg-red-500/25 border border-red-400/50 text-red-200";
+          cpStatus.innerHTML = `❌ تم رفض التخفيض من الإدارة (${formatEGP(totals.priceDelta)} ج.م)${draft.adminApprovalNote ? `<div class="mt-1 text-white">🛡️ رد الإدارة: ${draft.adminApprovalNote}</div>` : ""}<div class="mt-1 text-amber-200">عدّل السعر أو اكتب سبباً جديداً وأعد الحفظ لطلب الموافقة.</div>`;
+        } else {
+          cpStatus.className = "rounded-lg p-2.5 text-[11px] font-bold leading-relaxed bg-amber-500/20 border border-amber-400/50 text-amber-200 space-y-2";
+          cpStatus.innerHTML = `
+            <div>🔒 تخفيض عن سعر السيستم بـ <strong>${formatEGP(totals.priceDelta)} ج.م</strong> (الرسمي ${formatEGP(totals.systemGrandTotal)} ← المتفق عليه ${formatEGP(totals.grandTotal)} ج.م).</div>
+            <div class="text-white/90">يتطلب موافقة الإدارة الشخصية قبل تحميل الـ PDF أو الطباعة (الملاحظة داخلية ولن تظهر للعميل).</div>
+            <button type="button" id="btn-wa-approval-builder" class="w-full py-1.5 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold">📲 حفظ وإرسال طلب موافقة لأحمد صفوت على واتساب</button>
+          `;
+          const waBtn = document.getElementById("btn-wa-approval-builder");
+          if (waBtn) waBtn.addEventListener("click", () => {
+            if (saveCurrentContract()) sendApprovalRequestWhatsApp(draft, totals);
+          });
+        }
+      }
+    }
+
+    function sendApprovalRequestWhatsApp(rec, totalsObj) {
+      const t = totalsObj || calculateDraftTotals();
+      const sysTotal = rec.systemGrandTotal || t.systemGrandTotal || 0;
+      const finalTotal = rec.grandTotal || t.grandTotal || 0;
+      const diff = finalTotal - sysTotal;
+      const msg = [
+        `🔔 طلب موافقة إدارة — تخفيض سعر عقد Nest Home`,
+        `• كود العقد: ${rec.clientCode || "-"}`,
+        `• العميل: ${rec.clientName || "غير محدد"} (${rec.clientPhone || "-"})`,
+        `• الموظف: ${rec.salesRep || "-"}`,
+        `• السعر الرسمي بالسيستم: ${formatEGP(sysTotal)} ج.م`,
+        `• السعر المتفق عليه: ${formatEGP(finalTotal)} ج.م (الفرق: ${formatEGP(diff)} ج.م)`,
+        `• السبب: ${rec.priceChangeReason || "لم يُكتب سبب"}`,
+        `افتح تبويب (السجل) في سيستم Nest Home للاعتماد أو الرد.`
+      ].join("\n");
+      window.open(`https://wa.me/201025211075?text=${encodeURIComponent(msg)}`, "_blank", "noopener,noreferrer");
+    }
+
+    function handleAdminContractDecision(contractId, decision) {
+      const doDecision = () => {
+        const idx = archive.findIndex(c => c.id === contractId);
+        if (idx < 0) return;
+        const label = decision === "approved" ? "اعتماد التخفيض" : "رفض التخفيض";
+        const note = prompt(
+          decision === "approved"
+            ? "اكتب ملاحظة اختيارية للموظف مع الاعتماد (لا تظهر للعميل — يمكنك تركها فارغة):"
+            : "اكتب سبب الرفض أو السعر المسموح للموظف (لا يظهر للعميل):",
+          archive[idx].adminApprovalNote || ""
+        );
+        if (note === null) return;
+        archive[idx].approvalStatus = decision;
+        archive[idx].adminApprovalNote = note.trim();
+        archive[idx].approvalDecidedAt = new Date().toISOString();
+        if (draft.id === contractId) {
+          draft.approvalStatus = decision;
+          draft.adminApprovalNote = note.trim();
+          draft.approvalDecidedAt = archive[idx].approvalDecidedAt;
+        }
+        safeSave(STORAGE_KEYS.ARCHIVE, archive);
+        cloudPushArchive();
+        updateArchiveBadges();
+        if (activeTab === "archive") renderArchive();
+        if (activeTab === "contract") renderContractPreview();
+        if (activeTab === "builder") renderDiscountAndSummary();
+        showToast(decision === "approved" ? "✅ تم اعتماد العقد وفك قفل الطباعة والـ PDF للموظف" : "❌ تم رفض التخفيض وإرسال ردك للموظف", decision === "approved" ? "success" : "warning");
+      };
+
+      if (isAdminUnlocked) {
+        doDecision();
+        return;
+      }
+      const pin = prompt("أدخل رمز PIN الإدارة للتأكيد:");
+      if (pin === null) return;
+      if (pin.trim() === String(config.adminPin || "1234")) {
+        isAdminUnlocked = true;
+        doDecision();
+      } else {
+        showToast("رمز PIN الإدارة غير صحيح", "error");
+      }
     }
 
     function syncClientInputsFromDraft() {
@@ -2927,6 +3057,68 @@ notify pgrst, 'reload schema';</pre>
       const totals = calculateDraftTotals();
       const curTier = getTierObj(draft.pricingTier);
       const container = document.getElementById("contract-printable");
+
+      // Internal approval banner (no-print, outside #contract-printable so NEVER shown to customer)
+      const banner = document.getElementById("contract-approval-banner");
+      const printBtn = document.getElementById("btn-print-contract");
+      const pdfBtn = document.getElementById("btn-download-pdf");
+      if (banner) {
+        if (totals.needsAdminApproval) {
+          banner.className = "no-print max-w-[820px] mx-auto mb-4 p-4 rounded-2xl border-2 border-red-400 bg-red-50 text-red-950 shadow-sm space-y-2.5";
+          banner.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="font-black text-red-700 text-sm">🔒 العقد مقفول — بانتظار موافقة الإدارة الشخصية على التخفيض</div>
+              <span class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-red-600 text-white">الفرق: ${formatEGP(totals.priceDelta)} ج.م</span>
+            </div>
+            <div class="text-xs font-bold text-red-900 bg-white rounded-xl p-3 border border-red-200 space-y-1">
+              <div>السعر الرسمي بالسيستم: <strong>${formatEGP(totals.systemGrandTotal)} ج.م</strong> ← السعر المتفق عليه: <strong class="text-red-700">${formatEGP(totals.grandTotal)} ج.م</strong></div>
+              <div>💬 رسالة الموظف (السبب): <span>${draft.priceChangeReason || "لم يُكتب سبب بعد — ارجع لشاشة العقد واكتب السبب"}</span></div>
+              ${draft.adminApprovalNote ? `<div class="text-amber-800">🛡️ رد الإدارة السابق: <strong>${draft.adminApprovalNote}</strong></div>` : ""}
+              <div class="text-[11px] text-slate-500 pt-1">هذه الرسالة داخلية بين الموظف والإدارة فقط ولن تظهر في العقد المطبوع للعميل.</div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" id="btn-preview-wa-approve" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">📲 إرسال طلب موافقة لأحمد صفوت على واتساب</button>
+              <button type="button" id="btn-preview-admin-approve" class="px-3.5 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold">✅ اعتماد العقد الآن (للإدارة - PIN)</button>
+              <button type="button" id="btn-preview-admin-reject" class="px-3.5 py-2 rounded-xl bg-white hover:bg-red-100 text-red-700 border border-red-300 text-xs font-extrabold">❌ رفض مع رد (للإدارة)</button>
+            </div>
+          `;
+          const waBtn = document.getElementById("btn-preview-wa-approve");
+          if (waBtn) waBtn.addEventListener("click", () => {
+            if (saveCurrentContract()) sendApprovalRequestWhatsApp(draft, totals);
+          });
+          const appBtn = document.getElementById("btn-preview-admin-approve");
+          if (appBtn) appBtn.addEventListener("click", () => {
+            if (!draft.id || !archive.some(c => c.id === draft.id)) {
+              if (!saveCurrentContract()) return;
+            }
+            handleAdminContractDecision(draft.id, "approved");
+          });
+          const rejBtn = document.getElementById("btn-preview-admin-reject");
+          if (rejBtn) rejBtn.addEventListener("click", () => {
+            if (!draft.id || !archive.some(c => c.id === draft.id)) {
+              if (!saveCurrentContract()) return;
+            }
+            handleAdminContractDecision(draft.id, "rejected");
+          });
+        } else if (totals.isLowerThanSystem && totals.approvalStatus === "approved") {
+          banner.className = "no-print max-w-[820px] mx-auto mb-4 p-3 rounded-2xl border border-emerald-300 bg-emerald-50 text-emerald-900 text-xs font-bold flex flex-wrap items-center justify-between gap-2";
+          banner.innerHTML = `<span>✅ تخفيض معتمد من الإدارة (${formatEGP(totals.priceDelta)} ج.م) — يمكنك تحميل الـ PDF والطباعة الآن (بدون ظهور أي ملاحظات داخلية للعميل).</span>${draft.adminApprovalNote ? `<span class="bg-white px-2.5 py-1 rounded-lg border border-emerald-200">🛡️ رد الإدارة: ${draft.adminApprovalNote}</span>` : ""}`;
+        } else if (totals.isHigherThanSystem) {
+          banner.className = "no-print max-w-[820px] mx-auto mb-4 p-3 rounded-2xl border border-sky-300 bg-sky-50 text-sky-900 text-xs font-bold flex flex-wrap items-center justify-between gap-2";
+          banner.innerHTML = `<span>📈 سعر أعلى من السيستم بـ +${formatEGP(totals.priceDelta)} ج.م (مسموح تلقائياً — الملاحظة الداخلية لن تظهر للعميل في العقد).</span>${draft.priceChangeReason ? `<span class="bg-white px-2.5 py-1 rounded-lg border border-sky-200">💬 السبب الداخلي: ${draft.priceChangeReason}</span>` : ""}`;
+        } else {
+          banner.className = "hidden no-print";
+          banner.innerHTML = "";
+        }
+      }
+      if (printBtn) {
+        printBtn.classList.toggle("opacity-50", totals.needsAdminApproval);
+        printBtn.classList.toggle("cursor-not-allowed", totals.needsAdminApproval);
+      }
+      if (pdfBtn) {
+        pdfBtn.classList.toggle("opacity-50", totals.needsAdminApproval);
+        pdfBtn.classList.toggle("cursor-not-allowed", totals.needsAdminApproval);
+      }
       const clientName = draft.clientName.trim() || "...........................";
       const clientCode = draft.clientCode.trim() || "CL-BU-0000";
       const clientAddress = draft.clientAddress.trim() || "...........................";
@@ -3234,29 +3426,45 @@ notify pgrst, 'reload schema';</pre>
       }
 
       const totals = calculateDraftTotals();
+      if (totals.isLowerThanSystem && !(draft.priceChangeReason || "").trim()) {
+        showToast("يرجى كتابة سبب التخفيض للإدارة قبل حفظ العقد (لن يظهر للعميل)", "error");
+        switchTab("builder");
+        const rEl = document.getElementById("input-price-reason");
+        if (rEl) rEl.focus();
+        return false;
+      }
+
       const tierObj = getTierObj(draft.pricingTier);
       const record = {
         ...JSON.parse(JSON.stringify(draft)),
         id: draft.id || `CTR-${Date.now()}`,
         savedAt: new Date().toISOString(),
         tierLabel: tierObj ? tierObj.badge : "أساسي",
+        systemGrandTotal: totals.systemGrandTotal,
+        hasCustomPrice: totals.hasCustomPrice,
+        priceDelta: totals.priceDelta,
+        isLowerThanSystem: totals.isLowerThanSystem,
+        isHigherThanSystem: totals.isHigherThanSystem,
+        approvalStatus: totals.approvalStatus,
         grandTotal: totals.grandTotal,
         totalPhysicalUnits: totals.totalPhysicalUnits
       };
       draft.id = record.id;
+      draft.approvalStatus = record.approvalStatus;
 
       const existingIdx = archive.findIndex(c => c.id === record.id);
       if (existingIdx >= 0) {
         archive[existingIdx] = record;
-        showToast("تم تحديث العقد في السجل بنجاح");
+        showToast(totals.needsAdminApproval ? "تم الحفظ — العقد بانتظار موافقة الإدارة على التخفيض ⏳" : "تم تحديث العقد في السجل بنجاح", totals.needsAdminApproval ? "warning" : "success");
       } else {
         archive.unshift(record);
-        showToast("تم حفظ العقد الجديد في السجل بنجاح");
+        showToast(totals.needsAdminApproval ? "تم الحفظ — العقد بانتظار موافقة الإدارة على التخفيض ⏳" : "تم حفظ العقد الجديد في السجل بنجاح", totals.needsAdminApproval ? "warning" : "success");
       }
 
       safeSave(STORAGE_KEYS.ARCHIVE, archive);
       updateArchiveBadges();
       cloudPushArchive();
+      return true;
     }
 
     function renderArchive() {
@@ -3277,6 +3485,23 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("kpi-total-units").textContent = totalUnits;
       document.getElementById("kpi-avg-contract").textContent = `${formatEGP(avg)} ج.م`;
 
+      const pendingContracts = archive.filter(c => c.isLowerThanSystem && c.approvalStatus !== "approved");
+      const pendingBanner = document.getElementById("archive-pending-banner");
+      if (pendingBanner) {
+        if (pendingContracts.length > 0) {
+          pendingBanner.classList.remove("hidden");
+          pendingBanner.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="text-sm font-black text-amber-900">⏳ يوجد ${pendingContracts.length} عقد بتخفيض سعر بانتظار موافقة الإدارة الشخصية</div>
+              <span class="text-xs font-bold text-amber-800">اضغط (اعتماد) أو (رفض مع رد) من كارت العقد أدناه — الملاحظات داخلية ولا تظهر للعميل</span>
+            </div>
+          `;
+        } else {
+          pendingBanner.classList.add("hidden");
+          pendingBanner.innerHTML = "";
+        }
+      }
+
       const list = document.getElementById("archive-list");
       if (filtered.length === 0) {
         list.innerHTML = `
@@ -3288,31 +3513,76 @@ notify pgrst, 'reload schema';</pre>
         return;
       }
 
-      list.innerHTML = filtered.map(c => `
-        <div class="p-4 rounded-xl border border-slate-200 bg-slate-50/50 hover:bg-white transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-sm font-extrabold text-ink-900">${c.clientName}</span>
-              <span class="text-[11px] font-mono font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${c.clientCode}</span>
-              <span class="text-[11px] font-bold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">${c.tierLabel || "أساسي"}</span>
+      list.innerHTML = filtered.map(c => {
+        const isPending = c.isLowerThanSystem && c.approvalStatus === "pending";
+        const isRejected = c.isLowerThanSystem && c.approvalStatus === "rejected";
+        const isApproved = c.isLowerThanSystem && c.approvalStatus === "approved";
+        const isHigher = c.isHigherThanSystem;
+        const cardBorder = isPending ? "border-amber-400 bg-amber-50/40" : (isRejected ? "border-red-300 bg-red-50/30" : "border-slate-200 bg-slate-50/50");
+        const statusPill = isPending
+          ? `<span class="text-[11px] font-black bg-amber-500 text-white px-2.5 py-0.5 rounded-full">⏳ بانتظار موافقة الإدارة</span>`
+          : isRejected
+          ? `<span class="text-[11px] font-black bg-red-600 text-white px-2.5 py-0.5 rounded-full">❌ تخفيض مرفوض</span>`
+          : isApproved
+          ? `<span class="text-[11px] font-black bg-emerald-600 text-white px-2.5 py-0.5 rounded-full">✅ تخفيض معتمد</span>`
+          : isHigher
+          ? `<span class="text-[11px] font-black bg-sky-600 text-white px-2.5 py-0.5 rounded-full">📈 أعلى من السيستم (+${formatEGP(c.priceDelta || 0)} ج.م)</span>`
+          : "";
+
+        const internalNoteBox = c.hasCustomPrice ? `
+          <div class="mt-2.5 p-2.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
+              <span>السعر الرسمي: <strong class="text-ink-900">${formatEGP(c.systemGrandTotal || c.grandTotal)} ج.م</strong> ← المتفق عليه: <strong class="${c.isLowerThanSystem ? 'text-red-600' : 'text-sky-700'}">${formatEGP(c.grandTotal)} ج.م</strong> (${(c.priceDelta || 0) > 0 ? '+' : ''}${formatEGP(c.priceDelta || 0)} ج.م)</span>
+              <span class="text-[10px] text-slate-400">داخلي فقط — لا يظهر للعميل</span>
             </div>
-            <p class="text-xs text-slate-500 mt-1">
-              ${c.clientPhone || "بدون رقم"} • ${c.clientAddress || "بدون عنوان"} • المسئول: ${c.salesRep} • التاريخ: ${c.contractDate}
-            </p>
+            ${c.priceChangeReason ? `<div class="text-ink-900 font-bold">💬 رسالة ${c.salesRep || "الموظف"}: <span class="font-medium">${c.priceChangeReason}</span></div>` : ""}
+            ${c.adminApprovalNote ? `<div class="text-emerald-800 font-bold">🛡️ رد الإدارة: <span class="font-medium">${c.adminApprovalNote}</span></div>` : ""}
+            ${(isPending || isRejected) ? `
+              <div class="pt-1.5 flex flex-wrap items-center gap-1.5">
+                <button type="button" data-approve-ctr="${c.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">✅ اعتماد التخفيض (PIN)</button>
+                <button type="button" data-reject-ctr="${c.id}" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold">❌ رفض مع رد</button>
+              </div>
+            ` : ""}
           </div>
-          <div class="flex items-center justify-between sm:justify-end gap-3">
-            <div class="text-left">
-              <div class="text-base font-black text-brand-600">${formatEGP(c.grandTotal)} ج.م</div>
-              <div class="text-[11px] text-slate-500 font-bold">${c.totalPhysicalUnits} وحدة ${c.discountPercent ? `• خصم ${c.discountPercent}%` : ""}</div>
+        ` : "";
+
+        return `
+        <div class="p-4 rounded-xl border ${cardBorder} hover:bg-white transition-all space-y-2">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <span class="text-sm font-extrabold text-ink-900">${c.clientName}</span>
+                <span class="text-[11px] font-mono font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${c.clientCode}</span>
+                <span class="text-[11px] font-bold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">${c.tierLabel || "أساسي"}</span>
+                ${statusPill}
+              </div>
+              <p class="text-xs text-slate-500 mt-1">
+                ${c.clientPhone || "بدون رقم"} • ${c.clientAddress || "بدون عنوان"} • المسئول: ${c.salesRep} • التاريخ: ${c.contractDate}
+              </p>
             </div>
-            <div class="flex items-center gap-1.5">
-              <button type="button" data-open-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">فتح PDF</button>
-              <button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
-              <button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>
+            <div class="flex items-center justify-between sm:justify-end gap-3">
+              <div class="text-left">
+                <div class="text-base font-black text-brand-600">${formatEGP(c.grandTotal)} ج.م</div>
+                <div class="text-[11px] text-slate-500 font-bold">${c.totalPhysicalUnits} وحدة ${c.discountPercent ? `• خصم ${c.discountPercent}%` : ""}</div>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button type="button" data-open-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">${isPending || isRejected ? "معاينة / اعتماد" : "فتح PDF"}</button>
+                <button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
+                <button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>
+              </div>
             </div>
           </div>
+          ${internalNoteBox}
         </div>
-      `).join("");
+      `;
+      }).join("");
+
+      list.querySelectorAll("[data-approve-ctr]").forEach(btn => {
+        btn.addEventListener("click", () => handleAdminContractDecision(btn.dataset.approveCtr, "approved"));
+      });
+      list.querySelectorAll("[data-reject-ctr]").forEach(btn => {
+        btn.addEventListener("click", () => handleAdminContractDecision(btn.dataset.rejectCtr, "rejected"));
+      });
 
       list.querySelectorAll("[data-open-ctr]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -4000,11 +4270,26 @@ notify pgrst, 'reload schema';</pre>
         return true;
       });
 
-      filtered.sort((a, b) => {
-        const ao = isLeadOverdue24h(a) ? 2 : (isLeadNotCalledByPhone(a) && !isLeadActionTaken(a) ? 1 : 0);
-        const bo = isLeadOverdue24h(b) ? 2 : (isLeadNotCalledByPhone(b) && !isLeadActionTaken(b) ? 1 : 0);
-        return bo - ao;
-      });
+      const getLeadLatestTs = (l) => {
+        const candidates = [
+          l.lastContactAt,
+          l.updatedAt,
+          l.createdAt,
+          l.date ? `${l.date}T00:00:00` : null
+        ];
+        let best = 0;
+        for (const c of candidates) {
+          if (!c) continue;
+          const ts = new Date(c).getTime();
+          if (Number.isFinite(ts) && ts > best) best = ts;
+        }
+        if (!best && typeof l.id === "string") {
+          const m = l.id.match(/(\d{10,13})/);
+          if (m) best = Number(m[1]);
+        }
+        return best;
+      };
+      filtered.sort((a, b) => getLeadLatestTs(b) - getLeadLatestTs(a));
 
       const listEl = document.getElementById("crm-leads-list");
       if (filtered.length === 0) {
@@ -6060,8 +6345,54 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-back-to-builder").addEventListener("click", () => switchTab("builder"));
       document.getElementById("btn-save-contract").addEventListener("click", saveCurrentContract);
       document.getElementById("btn-save-from-preview").addEventListener("click", saveCurrentContract);
-      document.getElementById("btn-print-contract").addEventListener("click", () => window.print());
-      document.getElementById("btn-download-pdf").addEventListener("click", downloadContractPDF);
+      const cpInputEl = document.getElementById("input-custom-price");
+      if (cpInputEl) {
+        cpInputEl.addEventListener("input", (e) => {
+          const v = Number(e.target.value);
+          const prev = Number(draft.customGrandTotal) || 0;
+          draft.customGrandTotal = (Number.isFinite(v) && v > 0) ? Math.round(v) : null;
+          if (draft.customGrandTotal !== prev && draft.approvalStatus === "approved") {
+            draft.approvalStatus = "pending";
+          }
+          if (draft.customGrandTotal !== prev && draft.approvalStatus === "rejected") {
+            draft.approvalStatus = "pending";
+          }
+          renderDiscountAndSummary();
+        });
+      }
+      const cpReasonEl = document.getElementById("input-price-reason");
+      if (cpReasonEl) {
+        cpReasonEl.addEventListener("input", (e) => {
+          draft.priceChangeReason = e.target.value;
+        });
+      }
+      const cpClearEl = document.getElementById("btn-clear-custom-price");
+      if (cpClearEl) {
+        cpClearEl.addEventListener("click", () => {
+          draft.customGrandTotal = null;
+          draft.priceChangeReason = "";
+          draft.approvalStatus = "not_required";
+          draft.adminApprovalNote = "";
+          renderDiscountAndSummary();
+        });
+      }
+
+      document.getElementById("btn-print-contract").addEventListener("click", () => {
+        const t = calculateDraftTotals();
+        if (t.needsAdminApproval) {
+          showToast("🔒 لا يمكن طباعة العقد قبل موافقة الإدارة على التخفيض", "error");
+          return;
+        }
+        window.print();
+      });
+      document.getElementById("btn-download-pdf").addEventListener("click", () => {
+        const t = calculateDraftTotals();
+        if (t.needsAdminApproval) {
+          showToast("🔒 لا يمكن تحميل الـ PDF قبل موافقة الإدارة على التخفيض", "error");
+          return;
+        }
+        downloadContractPDF();
+      });
 
       document.getElementById("archive-search").addEventListener("input", renderArchive);
       document.getElementById("btn-sync-now").addEventListener("click", () => cloudPullAll(false));
