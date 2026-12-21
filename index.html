@@ -1185,46 +1185,208 @@
       </div>
     </section>
 
-    <!-- ==================== VIEW DESIGNS: SMART VANITY CATALOG ==================== -->
+    <!-- ==================== VIEW DESIGNS: PARAMETRIC CAD UNIT DESIGNER ==================== -->
     <section id="view-designs" class="tab-view hidden space-y-5">
       <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
           <div class="flex items-center gap-2.5">
             <span class="w-9 h-9 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center shrink-0">
-              <i data-lucide="sparkles" class="w-5 h-5"></i>
+              <i data-lucide="drafting-compass" class="w-5 h-5"></i>
             </span>
             <div>
-              <h2 class="text-base font-extrabold text-ink-900">كتالوج ومطابق التصاميم الذكي (Nest Home)</h2>
-              <p class="text-xs text-slate-500">اكتب مواصفة الوحدة التي يطلبها العميل ليظهر لك أقرب تصميم جاهز للإرسال على واتساب فوراً</p>
+              <h2 class="text-base font-extrabold text-ink-900">مصمم الوحدات الهندسي بالمقاسات الفعلية (Nest Home)</h2>
+              <p class="text-xs text-slate-500">اكتب مواصفة العميل أو اختار الأبعاد والتقسيمة والألوان — السيستم يرسم الوحدة فورًا بالمقاسات بالسنتيمتر جاهزة للإرسال على واتساب</p>
             </div>
           </div>
-          <span id="designs-match-count" class="text-xs font-extrabold bg-brand-50 text-brand-700 px-3 py-1 rounded-full self-start sm:self-auto">10 تصاميم متاحة</span>
+          <span class="text-xs font-extrabold bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 rounded-full self-start sm:self-auto">مجاني وفوري 100%</span>
         </div>
 
-        <!-- Smart Spec Search Input -->
-        <div class="relative mb-3.5">
-          <i data-lucide="search" class="w-5 h-5 text-brand-500 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
-          <input type="text" id="designs-search-input" placeholder="اكتب المواصفة... مثال: وحدة 60 سم 2 درج، أو 80 سم درج وتحتيها رف ديكور، أو درجتين ورفين ديكور يمين، أو دولاب بمراية..." class="w-full pr-11 pl-4 py-3 rounded-xl border-2 border-brand-200 focus:border-brand-500 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500/20 bg-brand-50/20" />
+        <!-- Quick Spec Bar -->
+        <div class="flex flex-col sm:flex-row gap-2 mb-4">
+          <div class="relative flex-1">
+            <i data-lucide="wand-2" class="w-4 h-4 text-brand-500 absolute right-3.5 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="cad-quick-spec" placeholder="اكتب المواصفة بسرعة... مثال: وحدة 100 سم 2 درج ودرفة خشبي رخام أبيض بمرايا دائرية ليد" class="w-full pr-10 pl-3 py-2.5 rounded-xl border-2 border-brand-200 focus:border-brand-500 text-xs sm:text-sm font-bold focus:outline-none bg-brand-50/20" />
+          </div>
+          <button type="button" id="btn-cad-parse-spec" class="px-4 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm shrink-0">✨ تطبيق المواصفة تلقائياً</button>
         </div>
 
-        <!-- Quick Filter Chips -->
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-xs font-extrabold text-slate-500">فلاتر سريعة:</span>
-          <button type="button" data-dchip="" class="design-chip px-3 py-1.5 rounded-full text-xs font-extrabold bg-ink-900 text-white transition-all">الكل</button>
-          <button type="button" data-dchip="60" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-brand-100 hover:text-brand-800 transition-all">60 سم</button>
-          <button type="button" data-dchip="80" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-brand-100 hover:text-brand-800 transition-all">80 سم</button>
-          <button type="button" data-dchip="100" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-brand-100 hover:text-brand-800 transition-all">100 سم (متر)</button>
-          <button type="button" data-dchip="120" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-slate-100 text-slate-700 hover:bg-brand-100 hover:text-brand-800 transition-all">120 سم+</button>
-          <button type="button" data-dchip="درجتين" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">2 درج</button>
-          <button type="button" data-dchip="درفة" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">2 درج + درفة</button>
-          <button type="button" data-dchip="رف سفلي" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">درج + رف ديكور سفلي</button>
-          <button type="button" data-dchip="رفين ديكور" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">رفين ديكور جانبي</button>
-          <button type="button" data-dchip="دولاب" class="design-chip px-3 py-1.5 rounded-full text-xs font-bold bg-amber-50 text-amber-800 hover:bg-amber-100 transition-all">دولاب علوي / مراية</button>
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <!-- Controls Panel (5 cols) -->
+          <div class="lg:col-span-5 space-y-3.5 bg-slate-50/80 border border-slate-200 rounded-2xl p-3.5">
+            <!-- Unit Type & Client Name -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">نوع الوحدة</label>
+                <select id="cad-unit-type" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold">
+                  <option value="vanity">وحدة حوض (بورديوم)</option>
+                  <option value="cabinet">دولاب تخزين / معلق</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">اسم العميل (اختياري على الرسم)</label>
+                <input type="text" id="cad-client-name" placeholder="مثال: أ / كريم عادل" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+              </div>
+            </div>
+
+            <!-- Dimensions (W x H x D) -->
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[11px] font-extrabold text-slate-600">الأبعاد الفعلية (بالسنتيمتر)</label>
+                <div class="flex items-center gap-1 flex-wrap" id="cad-quick-widths">
+                  <button type="button" data-cad-w="60" class="px-2 py-0.5 rounded-md bg-white border border-slate-300 hover:bg-brand-50 text-[10px] font-extrabold">60</button>
+                  <button type="button" data-cad-w="80" class="px-2 py-0.5 rounded-md bg-white border border-slate-300 hover:bg-brand-50 text-[10px] font-extrabold">80</button>
+                  <button type="button" data-cad-w="100" class="px-2 py-0.5 rounded-md bg-white border border-slate-300 hover:bg-brand-50 text-[10px] font-extrabold">100</button>
+                  <button type="button" data-cad-w="120" class="px-2 py-0.5 rounded-md bg-white border border-slate-300 hover:bg-brand-50 text-[10px] font-extrabold">120</button>
+                  <button type="button" data-cad-w="150" class="px-2 py-0.5 rounded-md bg-white border border-slate-300 hover:bg-brand-50 text-[10px] font-extrabold">150</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-500 mb-0.5">العرض (سم)</span>
+                  <input type="number" id="cad-width" value="80" min="30" max="240" step="5" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-black text-center" />
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-500 mb-0.5">الارتفاع (سم)</span>
+                  <input type="number" id="cad-height" value="55" min="35" max="230" step="5" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-black text-center" />
+                </div>
+                <div>
+                  <span class="block text-[10px] font-bold text-slate-500 mb-0.5">العمق (سم)</span>
+                  <input type="number" id="cad-depth" value="48" min="18" max="65" step="1" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 bg-white text-xs font-black text-center" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Layout & Side Direction -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">التقسيمة الداخلية</label>
+                <select id="cad-layout" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold">
+                  <option value="2_drawers">2 درج</option>
+                  <option value="2_doors">2 درفة</option>
+                  <option value="2_drawers_1_door" selected>2 درج + درفة جانبية</option>
+                  <option value="2_drawers_2_doors">2 درج + 2 درفة جانبية</option>
+                  <option value="1_drawer_shelf">درج + رف ديكور سفلي</option>
+                  <option value="2_drawers_side_shelves">2 درج + رفين ديكور جانبي</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">جهة الدرفة / الرفوف</label>
+                <select id="cad-side" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-extrabold">
+                  <option value="right">يمين</option>
+                  <option value="left">يسار</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Vanity-specific Options -->
+            <div id="cad-vanity-options" class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">نوع الحوض</label>
+                <select id="cad-basin" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  <option value="countertop">حوض فوق الرخام (كاونتر)</option>
+                  <option value="undermount">حوض ساقط مدمج</option>
+                  <option value="double">حوضين مزدوج (120 سم+)</option>
+                  <option value="none">بدون حوض</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">سطح الرخام / التوب</label>
+                <select id="cad-marble" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  <option value="white_carrara">رخام أبيض كرارة</option>
+                  <option value="black_marquina">رخام أسود ماركينا</option>
+                  <option value="beige_cream">رخام بيج كريم</option>
+                  <option value="wood_top">توب خشب معالج</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">المرايا العلوية</label>
+                <select id="cad-mirror" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  <option value="round_led">مرايا دائرية LED</option>
+                  <option value="rect_led">مرايا مستطيلة LED</option>
+                  <option value="capsule_led">مرايا كبسولة (بيضاوية) LED</option>
+                  <option value="mirror_cabinet">دولاب مرايا علوي</option>
+                  <option value="none">بدون مرايا</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">التثبيت والمقابض</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <select id="cad-mount" class="px-1.5 py-2 rounded-xl border border-slate-300 bg-white text-[11px] font-bold">
+                    <option value="wall">معلّق</option>
+                    <option value="legs">بأرجل</option>
+                  </select>
+                  <select id="cad-handle" class="px-1.5 py-2 rounded-xl border border-slate-300 bg-white text-[11px] font-bold">
+                    <option value="groove">حفر مخفي</option>
+                    <option value="black">مقبض أسود</option>
+                    <option value="gold">مقبض ذهبي</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Colors -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">لون الجسم / التجليد</label>
+                <select id="cad-body-color" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  <option value="oak" selected>خشب أوك دافئ (Warm Oak)</option>
+                  <option value="walnut">جوزي داكن (Walnut)</option>
+                  <option value="white">أبيض مطفي (Matte White)</option>
+                  <option value="grey">رمادي مات (Matte Grey)</option>
+                  <option value="beige">بيج رملي / كشمير</option>
+                  <option value="charcoal">أسود فحمي (Charcoal)</option>
+                  <option value="sage">أخضر سيج (Sage Green)</option>
+                  <option value="navy">كحلي داكن (Navy)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] font-extrabold text-slate-600 mb-1">لون الواجهة / الأدراج</label>
+                <select id="cad-front-color" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold">
+                  <option value="white" selected>أبيض مطفي (Matte White)</option>
+                  <option value="oak">خشب أوك دافئ (Warm Oak)</option>
+                  <option value="walnut">جوزي داكن (Walnut)</option>
+                  <option value="grey">رمادي مات (Matte Grey)</option>
+                  <option value="beige">بيج رملي / كشمير</option>
+                  <option value="charcoal">أسود فحمي (Charcoal)</option>
+                  <option value="sage">أخضر سيج (Sage Green)</option>
+                  <option value="navy">كحلي داكن (Navy)</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Extra Note on Drawing -->
+            <div>
+              <label class="block text-[11px] font-extrabold text-slate-600 mb-1">ملاحظة فنية إضافية على الرسم (اختياري)</label>
+              <input type="text" id="cad-note" placeholder="مثال: فتحة صرف يمين — إضاءة ليد دافئة تحت الوحدة" class="w-full px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-xs font-bold" />
+            </div>
+          </div>
+
+          <!-- Live Architectural Canvas Preview (7 cols) -->
+          <div class="lg:col-span-7 space-y-3">
+            <div class="bg-slate-900/5 border-2 border-slate-200 rounded-2xl p-2 sm:p-3 overflow-hidden">
+              <canvas id="cad-canvas" width="1400" height="980" class="w-full h-auto rounded-xl bg-white shadow-sm block"></canvas>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="flex flex-wrap items-center gap-2 justify-between">
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-cad-download" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">
+                  <i data-lucide="download" class="w-4 h-4"></i>
+                  <span>تحميل التصميم صورة (PNG)</span>
+                </button>
+                <button type="button" id="btn-cad-copy-wa" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-extrabold">
+                  <i data-lucide="copy" class="w-4 h-4"></i>
+                  <span>نسخ المواصفات لواتساب</span>
+                </button>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" id="btn-cad-to-quote" class="px-3.5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">📄 تحويل لعرض سعر</button>
+                <button type="button" id="btn-cad-to-contract" class="px-3.5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">📝 تحويل لعقد</button>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
-
-      <!-- Designs Cards Grid -->
-      <div id="designs-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
     </section>
 
     <!-- Lightbox Modal for Design Preview -->
@@ -5640,248 +5802,622 @@ notify pgrst, 'reload schema';</pre>
     // =========================================================================
     // 7C. SMART DESIGNS CATALOG & VISUAL SPEC MATCHER
     // =========================================================================
-    const DESIGN_CATALOG = [
-      {
-        id: "D01",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_01.jpg",
-        title: "وحدة 100 / 120 سم — 2 درج أبيض + رفين ديكور يمين + دولاب مراية علوي",
-        defaultSize: "100",
-        defaultVariant: "2_drawers",
-        badges: ["100 / 120 سم", "2 درج", "رفين ديكور يمين", "دولاب بمراية"],
-        keywords: "100 120 متر متر وعشرين 2 درج درجتين اتنين درج رفين ديكور يمين ناحية اليمين دولاب فوق الوحدة بمراية مراية ابيض خشابي"
-      },
-      {
-        id: "D02",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_02.jpg",
-        title: "وحدة 100 / 120 سم — 2 درج + درفة جانبية يمين خشابي + دولاب علوي بجانب المراية",
-        defaultSize: "120",
-        defaultVariant: "2_drawers_1_door",
-        badges: ["100 / 120 سم", "2 درج + درفة", "دولاب علوي ومراية"],
-        keywords: "80 100 120 متر متر وعشرين 2 درج درجتين اتنين درج درفة رفة ضرفة جانبية يمين دولاب فوق الوحدة بمراية مراية خشابي"
-      },
-      {
-        id: "D03",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_03.jpg",
-        title: "وحدة 60 / 80 سم — 2 درج خشابي غامق + دولاب طولي جانبي + مراية",
-        defaultSize: "60",
-        defaultVariant: "2_drawers",
-        badges: ["60 / 80 سم", "2 درج", "دولاب جانبي", "مراية"],
-        keywords: "60 80 ستين تمانين 2 درج درجتين اتنين درج دولاب طولي جانبي مراية خشابي غامق جوزي"
-      },
-      {
-        id: "D04",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_04.jpg",
-        title: "وحدة 80 / 100 سم — 2 درج + رفين ديكور جانبي + مراية برفوف علوية",
-        defaultSize: "80",
-        defaultVariant: "2_drawers",
-        badges: ["80 / 100 سم", "2 درج", "رفين ديكور جانبي", "مراية برفوف"],
-        keywords: "80 100 تمانين متر 2 درج درجتين اتنين درج رفين ديكور جانبي شمال يمين مراية دولاب فوق الوحدة رفوف خشابي"
-      },
-      {
-        id: "D05",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_05.jpg",
-        title: "وحدة 60 / 80 / 100 سم — درج كامل علوي وتحتيه رف ديكور مفتوح",
-        defaultSize: "80",
-        defaultVariant: "2_drawers",
-        badges: ["60 / 80 / 100 سم", "درج كامل فوق", "رف ديكور سفلي"],
-        keywords: "60 80 100 ستين تمانين متر درج درج كامل فوق وتحتيها تحتيه رف ديكور سفلي مفتوح ابيض بيج مراية مودرن"
-      },
-      {
-        id: "D06",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_06.jpg",
-        title: "وحدة 100 / 120 سم — 2 درج + رفين ديكور متقابلين + دولاب طولي رمادي خشابي",
-        defaultSize: "100",
-        defaultVariant: "2_drawers",
-        badges: ["100 / 120 سم", "2 درج", "رفين ديكور", "دولاب جانبي"],
-        keywords: "100 120 متر متر وعشرين 2 درج درجتين اتنين درج رفين ديكور يمين شمال دولاب طولي مراية رمادي خشابي"
-      },
-      {
-        id: "D07",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_07.jpg",
-        title: "وحدة 60 / 80 سم — 2 درج خشابي بسطح رمادي + دولاب مراية ووحدة تخزين جانبية",
-        defaultSize: "60",
-        defaultVariant: "2_drawers",
-        badges: ["60 / 80 سم", "2 درج", "سطح لون مختلف", "دولاب بمراية"],
-        keywords: "60 80 ستين تمانين 2 درج درجتين اتنين درج خشابي سطح رمادي اسود دولاب فوق الوحدة بمراية مراية وحدة جانبية"
-      },
-      {
-        id: "D08",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_08.jpg",
-        title: "وحدة 80 / 100 / 120 سم — 2 درج + درفة يمين خشابي جوزي + دولاب طولي",
-        defaultSize: "80",
-        defaultVariant: "2_drawers",
-        badges: ["80 / 100 / 120 سم", "2 درج + درفة", "خشابي جوزي"],
-        keywords: "80 100 120 تمانين متر متر وعشرين 2 درج درجتين اتنين درج درفة رفة ضرفة يمين دولاب طولي مراية خشابي جوزي"
-      },
-      {
-        id: "D09",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_09.jpg",
-        title: "وحدة 100 / 120 سم — درفة شمال + 2 درج يمين + مراية ليد ورفوف ديكور علوية",
-        defaultSize: "100",
-        defaultVariant: "2_drawers",
-        badges: ["100 / 120 سم", "2 درج + درفة", "مراية ليد + رفوف"],
-        keywords: "80 100 120 تمانين متر متر وعشرين 2 درج درجتين اتنين درج درفة رفة ضرفة شمال مراية ليد رفوف ديكور علوية دولاب خشابي"
-      },
-      {
-        id: "D10",
-        img: "artifacts/file_generation/ttl=63d/intermediate/designs/design_10.jpg",
-        title: "وحدة 120 / 140 سم — 4 درج مودرن خشابي + مراية دائرية بإضاءة ليد",
-        defaultSize: "120",
-        defaultVariant: "2_drawers_1_door",
-        badges: ["120 / 140 سم", "4 درج", "مراية دائرية ليد"],
-        keywords: "120 140 160 متر وعشرين 4 درج اربع ادراج درجتين 2 درج خشابي مودرن مراية دائرية ليد مقاس خاص"
+    // ==================== PARAMETRIC CAD UNIT DESIGNER (NEST HOME) ====================
+    const CAD_PALETTE = {
+      oak:      { name: "خشب أوك دافئ",    fill: "#C89D6C", grain: "#A97B48", stroke: "#7C552B", dark: false },
+      walnut:   { name: "جوزي داكن",       fill: "#5D4037", grain: "#432C25", stroke: "#2E1C17", dark: true  },
+      white:    { name: "أبيض مطفي",       fill: "#F4F6F8", grain: null,      stroke: "#CBD5E1", dark: false },
+      grey:     { name: "رمادي مات",       fill: "#64748B", grain: null,      stroke: "#475569", dark: true  },
+      beige:    { name: "بيج رملي / كشمير",fill: "#D8C8B4", grain: null,      stroke: "#A89680", dark: false },
+      charcoal: { name: "أسود فحمي",       fill: "#262B32", grain: null,      stroke: "#111827", dark: true  },
+      sage:     { name: "أخضر سيج",        fill: "#7D9284", grain: null,      stroke: "#566B5D", dark: true  },
+      navy:     { name: "كحلي داكن",       fill: "#1E3A5F", grain: null,      stroke: "#132640", dark: true  }
+    };
+
+    const CAD_MARBLES = {
+      white_carrara:  { name: "رخام أبيض كرارة",  base: "#F8FAFC", vein: "#CBD5E1", border: "#94A3B8" },
+      black_marquina: { name: "رخام أسود ماركينا", base: "#1E2228", vein: "#64748B", border: "#0F172A" },
+      beige_cream:    { name: "رخام بيج كريم",     base: "#EFE6D5", vein: "#CBBBA0", border: "#B2A085" },
+      wood_top:       { name: "توب خشب معالج",    base: "#B98B58", vein: "#8E6337", border: "#6E4B26" }
+    };
+
+    const CAD_LAYOUT_OPTIONS = {
+      vanity: [
+        { v: "2_drawers", label: "2 درج" },
+        { v: "2_doors", label: "2 درفة" },
+        { v: "2_drawers_1_door", label: "2 درج + درفة جانبية" },
+        { v: "2_drawers_2_doors", label: "2 درج + 2 درفة جانبية" },
+        { v: "1_drawer_shelf", label: "درج + رف ديكور سفلي مفتوح" },
+        { v: "2_drawers_side_shelves", label: "2 درج + رفين ديكور جانبي" }
+      ],
+      cabinet: [
+        { v: "1_door", label: "درفة واحدة" },
+        { v: "2_doors", label: "2 درفة" },
+        { v: "door_shelves", label: "درفة + رفوف ديكور مفتوحة" },
+        { v: "tall_2_sections", label: "دولاب طويل قسمين (علوي + سفلي)" }
+      ]
+    };
+
+    function syncCadLayoutDropdown() {
+      const typeEl = document.getElementById("cad-unit-type");
+      const layoutEl = document.getElementById("cad-layout");
+      const vanityOpts = document.getElementById("cad-vanity-options");
+      if (!typeEl || !layoutEl) return;
+      const type = typeEl.value;
+      const opts = CAD_LAYOUT_OPTIONS[type] || CAD_LAYOUT_OPTIONS.vanity;
+      const cur = layoutEl.value;
+      layoutEl.innerHTML = opts.map(o => `<option value="${o.v}">${o.label}</option>`).join("");
+      if (opts.some(o => o.v === cur)) layoutEl.value = cur;
+      else layoutEl.value = type === "vanity" ? "2_drawers_1_door" : "2_doors";
+      if (vanityOpts) vanityOpts.classList.toggle("hidden", type !== "vanity");
+
+      const hEl = document.getElementById("cad-height");
+      const dEl = document.getElementById("cad-depth");
+      const wEl = document.getElementById("cad-width");
+      if (type === "cabinet" && Number(hEl.value) < 70) {
+        wEl.value = 50; hEl.value = 160; dEl.value = 35;
+      } else if (type === "vanity" && Number(hEl.value) > 95) {
+        wEl.value = 80; hEl.value = 55; dEl.value = 48;
       }
-    ];
+    }
 
-    let activeLightboxDesign = null;
+    function getCadState() {
+      const unitType = document.getElementById("cad-unit-type")?.value || "vanity";
+      const width = Math.max(30, Math.min(240, Number(document.getElementById("cad-width")?.value) || 80));
+      const height = Math.max(35, Math.min(230, Number(document.getElementById("cad-height")?.value) || (unitType === "cabinet" ? 160 : 55)));
+      const depth = Math.max(18, Math.min(65, Number(document.getElementById("cad-depth")?.value) || (unitType === "cabinet" ? 35 : 48)));
+      const layout = document.getElementById("cad-layout")?.value || (unitType === "vanity" ? "2_drawers_1_door" : "2_doors");
+      const side = document.getElementById("cad-side")?.value || "right";
+      const basin = document.getElementById("cad-basin")?.value || "countertop";
+      const marble = document.getElementById("cad-marble")?.value || "white_carrara";
+      const mirror = document.getElementById("cad-mirror")?.value || "round_led";
+      const mount = document.getElementById("cad-mount")?.value || "wall";
+      const handle = document.getElementById("cad-handle")?.value || "groove";
+      const bodyColor = document.getElementById("cad-body-color")?.value || "oak";
+      const frontColor = document.getElementById("cad-front-color")?.value || "white";
+      const clientName = (document.getElementById("cad-client-name")?.value || "").trim();
+      const note = (document.getElementById("cad-note")?.value || "").trim();
+      const layoutLabel = (CAD_LAYOUT_OPTIONS[unitType] || []).find(o => o.v === layout)?.label || layout;
+      return { unitType, width, height, depth, layout, layoutLabel, side, basin, marble, mirror, mount, handle, bodyColor, frontColor, clientName, note };
+    }
 
-    function normalizeArabicQuery(str) {
-      return (str || "")
-        .toLowerCase()
-        .replace(/[أإآ]/g, "ا")
-        .replace(/ة/g, "ه")
-        .replace(/ى/g, "ي")
-        .replace(/درجتين|اتنين درج|اثنين درج/g, "2 درج درجتين")
-        .replace(/رفة|ضرفة|درفه/g, "درفة")
-        .replace(/رفين/g, "رفين ديكور")
-        .replace(/تحتيها|تحتيه|تحتها|سفلي/g, "سفلي رف ديكور")
-        .replace(/متر و20|متر وعشرين/g, "120")
-        .replace(/مرايا|مرايه/g, "مراية")
-        .replace(/سم/g, "")
-        .trim();
+    function drawWoodTexture(ctx, x, y, w, h, pal) {
+      ctx.fillStyle = pal.fill;
+      ctx.fillRect(x, y, w, h);
+      if (pal.grain) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x, y, w, h);
+        ctx.clip();
+        ctx.strokeStyle = pal.grain;
+        ctx.globalAlpha = 0.22;
+        ctx.lineWidth = 1.2;
+        for (let gy = y + 6; gy < y + h; gy += 9) {
+          ctx.beginPath();
+          ctx.moveTo(x, gy);
+          ctx.bezierCurveTo(x + w * 0.33, gy + ((gy % 18) - 9) * 0.35, x + w * 0.66, gy - ((gy % 18) - 9) * 0.35, x + w, gy);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+      ctx.strokeStyle = pal.stroke;
+      ctx.lineWidth = 1.6;
+      ctx.strokeRect(x, y, w, h);
+    }
+
+    function drawHandle(ctx, x, y, w, h, isDrawer, handleType, isDark) {
+      if (handleType === "groove") {
+        ctx.fillStyle = isDark ? "rgba(255,255,255,0.22)" : "rgba(15,23,42,0.22)";
+        if (isDrawer) {
+          ctx.fillRect(x + w * 0.25, y + 6, w * 0.5, 5);
+        } else {
+          ctx.fillRect(x + w - 11, y + h * 0.35, 5, h * 0.3);
+        }
+      } else {
+        ctx.fillStyle = handleType === "gold" ? "#D4AF37" : "#111827";
+        ctx.strokeStyle = handleType === "gold" ? "#9A7B1C" : "#000000";
+        ctx.lineWidth = 1;
+        if (isDrawer) {
+          const hw = Math.min(86, w * 0.36);
+          const hx = x + (w - hw) / 2;
+          const hy = y + 14;
+          ctx.fillRect(hx, hy, hw, 6);
+          ctx.strokeRect(hx, hy, hw, 6);
+        } else {
+          const hh = Math.min(72, h * 0.28);
+          const hx = x + w - 16;
+          const hy = y + (h - hh) / 2;
+          ctx.fillRect(hx, hy, 6, hh);
+          ctx.strokeRect(hx, hy, 6, hh);
+        }
+      }
+    }
+
+    function drawDimLine(ctx, x1, y1, x2, y2, label, color = "#0F172A") {
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x2, y2);
+      ctx.stroke();
+
+      const angle = Math.atan2(y2 - y1, x2 - x1);
+      const tick = 7;
+      // Start arrow/tick
+      ctx.beginPath();
+      ctx.moveTo(x1 + Math.cos(angle + 2.5) * tick, y1 + Math.sin(angle + 2.5) * tick);
+      ctx.lineTo(x1, y1);
+      ctx.lineTo(x1 + Math.cos(angle - 2.5) * tick, y1 + Math.sin(angle - 2.5) * tick);
+      ctx.stroke();
+      // End arrow/tick
+      ctx.beginPath();
+      ctx.moveTo(x2 - Math.cos(angle + 2.5) * tick, y2 - Math.sin(angle + 2.5) * tick);
+      ctx.lineTo(x2, y2);
+      ctx.lineTo(x2 - Math.cos(angle - 2.5) * tick, y2 - Math.sin(angle - 2.5) * tick);
+      ctx.stroke();
+
+      const mx = (x1 + x2) / 2;
+      const my = (y1 + y2) / 2;
+      ctx.font = "800 18px Cairo, sans-serif";
+      const tw = ctx.measureText(label).width + 18;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(mx - tw / 2, my - 13, tw, 26);
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mx - tw / 2, my - 13, tw, 26);
+      ctx.fillStyle = color;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, mx, my + 1);
+      ctx.restore();
+    }
+
+    function renderCadDesigner() {
+      const canvas = document.getElementById("cad-canvas");
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      const W = canvas.width;
+      const H = canvas.height;
+      const st = getCadState();
+      const bodyPal = CAD_PALETTE[st.bodyColor] || CAD_PALETTE.oak;
+      const frontPal = CAD_PALETTE[st.frontColor] || CAD_PALETTE.white;
+      const marblePal = CAD_MARBLES[st.marble] || CAD_MARBLES.white_carrara;
+
+      // Background studio sheet
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, W, H);
+
+      // Top Brand Header Bar
+      ctx.fillStyle = "#0F172A";
+      ctx.fillRect(0, 0, W, 86);
+      ctx.fillStyle = "#D97706";
+      ctx.fillRect(0, 86, W, 5);
+
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textAlign = "right";
+      ctx.textBaseline = "middle";
+      ctx.font = "900 28px Cairo, sans-serif";
+      ctx.fillText("NEST HOME — تصميم هندسي مبدئي بالمقاسات الفعلية", W - 36, 36);
+      ctx.font = "700 16px Cairo, sans-serif";
+      ctx.fillStyle = "#CBD5E1";
+      const subTitle = `${st.unitType === "vanity" ? "وحدة حوض بورديوم" : "دولاب تخزين"} • ${st.width} × ${st.height} × عمق ${st.depth} سم${st.clientName ? ` • العميل: ${st.clientName}` : ""}`;
+      ctx.fillText(subTitle, W - 36, 65);
+
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#F59E0B";
+      ctx.font = "800 18px Cairo, sans-serif";
+      ctx.fillText("واتساب: 01025211075", 36, 38);
+      ctx.fillStyle = "#94A3B8";
+      ctx.font = "700 14px Cairo, sans-serif";
+      ctx.fillText(`التاريخ: ${formatDateISO(new Date())}`, 36, 64);
+
+      // Studio Wall Area with subtle ceramic tile grid
+      const wallX = 36, wallY = 108, wallW = W - 72, wallH = 695;
+      ctx.fillStyle = "#F8FAFC";
+      ctx.fillRect(wallX, wallY, wallW, wallH);
+      ctx.strokeStyle = "#E2E8F0";
+      ctx.lineWidth = 1;
+      for (let gx = wallX; gx <= wallX + wallW; gx += 64) {
+        ctx.beginPath(); ctx.moveTo(gx, wallY); ctx.lineTo(gx, wallY + wallH); ctx.stroke();
+      }
+      for (let gy = wallY; gy <= wallY + wallH; gy += 64) {
+        ctx.beginPath(); ctx.moveTo(wallX, gy); ctx.lineTo(wallX + wallW, gy); ctx.stroke();
+      }
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(wallX, wallY, wallW, wallH);
+
+      // Scale calculation (cm -> px)
+      const isVanity = st.unitType === "vanity";
+      const totalCmH = isVanity ? (st.height + (st.mirror !== "none" ? 95 : 28) + (st.mount === "legs" ? 18 : 22)) : (st.height + 24);
+      const pxPerCm = Math.min(5.2, Math.min(760 / st.width, 520 / totalCmH));
+      const unitW = st.width * pxPerCm;
+      const unitH = st.height * pxPerCm;
+      const unitX = Math.round((W - unitW) / 2);
+      const floorY = wallY + wallH - 58;
+      const legH = isVanity ? (st.mount === "legs" ? Math.max(24, 15 * pxPerCm) : Math.max(46, 22 * pxPerCm)) : 28;
+      const unitY = Math.round(floorY - legH - unitH);
+
+      // Floor line
+      ctx.strokeStyle = "#94A3B8";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(wallX + 20, floorY);
+      ctx.lineTo(wallX + wallW - 20, floorY);
+      ctx.stroke();
+
+      // Mirror (for Vanity)
+      if (isVanity && st.mirror !== "none") {
+        const mirW = Math.min(unitW * 0.92, Math.max(180, unitW * 0.8));
+        const mirH = Math.min(230, Math.max(150, 72 * pxPerCm));
+        const mirX = Math.round(unitX + (unitW - mirW) / 2);
+        const mirY = Math.max(wallY + 28, unitY - mirH - 68);
+
+        ctx.save();
+        // Warm LED backlight glow
+        if (st.mirror !== "mirror_cabinet") {
+          ctx.shadowColor = "rgba(251, 191, 36, 0.55)";
+          ctx.shadowBlur = 28;
+        }
+        const grad = ctx.createLinearGradient(mirX, mirY, mirX + mirW, mirY + mirH);
+        grad.addColorStop(0, "#E0F2FE");
+        grad.addColorStop(0.5, "#F8FAFC");
+        grad.addColorStop(1, "#CBD5E1");
+        ctx.fillStyle = grad;
+        ctx.strokeStyle = st.mirror === "mirror_cabinet" ? bodyPal.stroke : "#F59E0B";
+        ctx.lineWidth = st.mirror === "mirror_cabinet" ? 4 : 3.5;
+
+        if (st.mirror === "round_led") {
+          const r = Math.min(mirW, mirH) * 0.48;
+          const cx = unitX + unitW / 2;
+          const cy = mirY + mirH / 2;
+          ctx.beginPath();
+          ctx.arc(cx, cy, r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        } else if (st.mirror === "capsule_led") {
+          const r = Math.min(mirW * 0.25, mirH * 0.46);
+          ctx.beginPath();
+          ctx.roundRect(mirX, mirY, mirW, mirH, r);
+          ctx.fill();
+          ctx.stroke();
+        } else {
+          ctx.beginPath();
+          ctx.roundRect(mirX, mirY, mirW, mirH, 10);
+          ctx.fill();
+          ctx.stroke();
+          if (st.mirror === "mirror_cabinet") {
+            ctx.shadowBlur = 0;
+            ctx.strokeStyle = "#94A3B8";
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(mirX + mirW / 2, mirY);
+            ctx.lineTo(mirX + mirW / 2, mirY + mirH);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // Shadow under wall-mounted unit or legs
+      if (isVanity && st.mount === "legs") {
+        ctx.fillStyle = "#1E293B";
+        const lx1 = unitX + 18;
+        const lx2 = unitX + unitW - 28;
+        ctx.fillRect(lx1, unitY + unitH, 10, legH);
+        ctx.fillRect(lx2, unitY + unitH, 10, legH);
+      } else {
+        ctx.save();
+        ctx.fillStyle = "rgba(15, 23, 42, 0.10)";
+        ctx.beginPath();
+        ctx.ellipse(unitX + unitW / 2, floorY - 4, unitW * 0.46, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Main Carcass Body (outer shell)
+      ctx.save();
+      ctx.shadowColor = "rgba(15,23,42,0.16)";
+      ctx.shadowBlur = 18;
+      ctx.shadowOffsetY = 8;
+      drawWoodTexture(ctx, unitX, unitY, unitW, unitH, bodyPal);
+      ctx.restore();
+
+      const pad = 7;
+      const inX = unitX + pad;
+      const inY = unitY + pad;
+      const inW = unitW - pad * 2;
+      const inH = unitH - pad * 2;
+      const gap = 5;
+
+      // Helper to draw a stack of drawers
+      const drawDrawerStack = (x, y, w, h, count) => {
+        const dh = (h - gap * (count - 1)) / count;
+        for (let i = 0; i < count; i++) {
+          const dy = y + i * (dh + gap);
+          drawWoodTexture(ctx, x, dy, w, dh, frontPal);
+          drawHandle(ctx, x, dy, w, dh, true, st.handle, frontPal.dark);
+        }
+      };
+
+      // Helper to draw doors
+      const drawDoors = (x, y, w, h, count) => {
+        const dw = (w - gap * (count - 1)) / count;
+        for (let i = 0; i < count; i++) {
+          const dx = x + i * (dw + gap);
+          drawWoodTexture(ctx, dx, y, dw, h, frontPal);
+          drawHandle(ctx, dx, y, dw, h, false, st.handle, frontPal.dark);
+        }
+      };
+
+      // Helper to draw open decor shelves
+      const drawOpenShelves = (x, y, w, h, shelfCount = 2) => {
+        ctx.fillStyle = bodyPal.dark ? "#1E293B" : "#E5D5C0";
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = bodyPal.stroke;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(x, y, w, h);
+        const sh = h / shelfCount;
+        for (let i = 1; i < shelfCount; i++) {
+          const sy = y + i * sh;
+          drawWoodTexture(ctx, x, sy - 4, w, 8, bodyPal);
+        }
+        // Subtle decor towel roll / bottle hint
+        ctx.fillStyle = "rgba(255,255,255,0.72)";
+        ctx.beginPath();
+        ctx.roundRect(x + w * 0.2, y + sh - 22, w * 0.6, 14, 6);
+        ctx.fill();
+      };
+
+      // Partition Layout Drawing
+      if (isVanity) {
+        if (st.layout === "2_drawers") {
+          drawDrawerStack(inX, inY, inW, inH, 2);
+        } else if (st.layout === "2_doors") {
+          drawDoors(inX, inY, inW, inH, 2);
+        } else if (st.layout === "1_drawer_shelf") {
+          const topH = inH * 0.56;
+          const botH = inH - topH - gap;
+          drawDrawerStack(inX, inY, inW, topH, 1);
+          drawOpenShelves(inX, inY + topH + gap, inW, botH, 1);
+        } else if (st.layout === "2_drawers_1_door" || st.layout === "2_drawers_side_shelves") {
+          const sideW = Math.round(inW * 0.34);
+          const mainW = inW - sideW - gap;
+          const sideOnRight = st.side === "right";
+          const mainX = sideOnRight ? inX : inX + sideW + gap;
+          const sideX = sideOnRight ? inX + mainW + gap : inX;
+          drawDrawerStack(mainX, inY, mainW, inH, 2);
+          if (st.layout === "2_drawers_1_door") drawDoors(sideX, inY, sideW, inH, 1);
+          else drawOpenShelves(sideX, inY, sideW, inH, 2);
+        } else if (st.layout === "2_drawers_2_doors") {
+          const sideW = Math.round(inW * 0.24);
+          const midW = inW - sideW * 2 - gap * 2;
+          drawDoors(inX, inY, sideW, inH, 1);
+          drawDrawerStack(inX + sideW + gap, inY, midW, inH, 2);
+          drawDoors(inX + sideW + gap + midW + gap, inY, sideW, inH, 1);
+        }
+
+        // Countertop Marble Slab
+        const topH = 16;
+        const topX = unitX - 6;
+        const topY = unitY - topH;
+        const topW = unitW + 12;
+        ctx.fillStyle = marblePal.base;
+        ctx.fillRect(topX, topY, topW, topH);
+        ctx.strokeStyle = marblePal.vein;
+        ctx.lineWidth = 1.2;
+        for (let vx = topX + 20; vx < topX + topW - 20; vx += 75) {
+          ctx.beginPath(); ctx.moveTo(vx, topY + 2); ctx.lineTo(vx + 22, topY + topH - 2); ctx.stroke();
+        }
+        ctx.strokeStyle = marblePal.border;
+        ctx.lineWidth = 1.8;
+        ctx.strokeRect(topX, topY, topW, topH);
+
+        // Basin(s) + Faucet
+        const drawBasinAt = (cx) => {
+          const bw = Math.min(130, Math.max(76, unitW * 0.32));
+          if (st.basin === "countertop" || st.basin === "double") {
+            const bh = 36;
+            ctx.fillStyle = "#FFFFFF";
+            ctx.strokeStyle = "#94A3B8";
+            ctx.lineWidth = 2.2;
+            ctx.beginPath();
+            ctx.roundRect(cx - bw / 2, topY - bh, bw, bh, [6, 6, 18, 18]);
+            ctx.fill();
+            ctx.stroke();
+          } else if (st.basin === "undermount") {
+            ctx.fillStyle = "#E2E8F0";
+            ctx.fillRect(cx - bw / 2, topY + 2, bw, 5);
+          }
+          // Sleek faucet
+          ctx.strokeStyle = st.handle === "gold" ? "#C9A227" : "#334155";
+          ctx.lineWidth = 5;
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(cx, topY - (st.basin === "undermount" ? 2 : 36));
+          ctx.lineTo(cx, topY - (st.basin === "undermount" ? 42 : 66));
+          ctx.quadraticCurveTo(cx, topY - (st.basin === "undermount" ? 56 : 78), cx + 18, topY - (st.basin === "undermount" ? 44 : 66));
+          ctx.stroke();
+        };
+
+        if (st.basin === "double") {
+          drawBasinAt(unitX + unitW * 0.28);
+          drawBasinAt(unitX + unitW * 0.72);
+        } else if (st.basin !== "none") {
+          drawBasinAt(unitX + unitW / 2);
+        }
+      } else {
+        // Storage Cabinet Layouts
+        if (st.layout === "1_door") {
+          drawDoors(inX, inY, inW, inH, 1);
+        } else if (st.layout === "2_doors") {
+          drawDoors(inX, inY, inW, inH, 2);
+        } else if (st.layout === "door_shelves") {
+          const shW = Math.round(inW * 0.36);
+          const drW = inW - shW - gap;
+          const onRight = st.side === "right";
+          drawDoors(onRight ? inX : inX + shW + gap, inY, drW, inH, 1);
+          drawOpenShelves(onRight ? inX + drW + gap : inX, inY, shW, inH, 4);
+        } else if (st.layout === "tall_2_sections") {
+          const topH = Math.round(inH * 0.52);
+          const botH = inH - topH - gap;
+          drawDoors(inX, inY, inW, topH, st.width >= 60 ? 2 : 1);
+          drawDoors(inX, inY + topH + gap, inW, botH, st.width >= 60 ? 2 : 1);
+        }
+      }
+
+      // CAD Dimension Lines
+      drawDimLine(ctx, unitX, floorY + 26, unitX + unitW, floorY + 26, `العرض الكلي: ${st.width} سم`, "#B45309");
+      const dimRightX = Math.min(wallX + wallW - 85, unitX + unitW + 58);
+      drawDimLine(ctx, dimRightX, unitY, dimRightX, unitY + unitH, `${st.height} سم`, "#0F172A");
+
+      // Depth Badge Callout (top-left of wall)
+      ctx.fillStyle = "#FFFFFF";
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(wallX + 20, wallY + 20, 235, 86, 12);
+      ctx.fill();
+      ctx.stroke();
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "900 16px Cairo, sans-serif";
+      ctx.fillText("ملخص الأبعاد الفعلية:", wallX + 238, wallY + 44);
+      ctx.fillStyle = "#475569";
+      ctx.font = "700 15px Cairo, sans-serif";
+      ctx.fillText(`العرض: ${st.width} سم  |  الارتفاع: ${st.height} سم`, wallX + 238, wallY + 70);
+      ctx.fillText(`العمق: ${st.depth} سم  (${st.mount === "legs" ? "أرجل" : "معلّق"})`, wallX + 238, wallY + 93);
+
+      // Bottom Specification Strip
+      const footY = wallY + wallH + 16;
+      ctx.fillStyle = "#F8FAFC";
+      ctx.strokeStyle = "#CBD5E1";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.roundRect(36, footY, W - 72, 140, 14);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#0F172A";
+      ctx.font = "900 19px Cairo, sans-serif";
+      ctx.fillText(`المواصفات المعتمدة: ${st.layoutLabel}`, W - 56, footY + 32);
+
+      ctx.fillStyle = "#334155";
+      ctx.font = "700 16px Cairo, sans-serif";
+      const specLine1 = `لون الجسم: ${bodyPal.name}  •  لون الواجهة: ${frontPal.name}${isVanity ? `  •  السطح: ${marblePal.name}` : ""}`;
+      ctx.fillText(specLine1, W - 56, footY + 64);
+
+      const mirrorNames = { round_led: "مرايا دائرية LED", rect_led: "مرايا مستطيلة LED", capsule_led: "مرايا كبسولة LED", mirror_cabinet: "دولاب مرايا علوي", none: "بدون مرايا" };
+      const basinNames = { countertop: "حوض فوق الرخام", undermount: "حوض ساقط مدمج", double: "حوضين مزدوج", none: "بدون حوض" };
+      const specLine2 = isVanity
+        ? `الحوض: ${basinNames[st.basin] || ""}  •  المرايا: ${mirrorNames[st.mirror] || ""}${st.note ? `  •  ملاحظة: ${st.note}` : ""}`
+        : `${st.note ? `ملاحظة فنية: ${st.note}` : "دولاب تخزين بورديوم مقاوم للمياه والرطوبة — تنفيذ Nest Home"}`;
+      ctx.fillText(specLine2, W - 56, footY + 94);
+
+      ctx.fillStyle = "#64748B";
+      ctx.font = "700 13px Cairo, sans-serif";
+      ctx.fillText("ملحوظة: هذا رسم هندسي توضيحي بالأبعاد المطلوبة — تُعتمد المقاسات النهائية والتركيب بعد المعاينة على الطبيعة.", W - 56, footY + 123);
+    }
+
+    function parseQuickCadSpec() {
+      const raw = (document.getElementById("cad-quick-spec")?.value || "").trim().toLowerCase();
+      if (!raw) return;
+      const typeEl = document.getElementById("cad-unit-type");
+      if (/دولاب/.test(raw) && !/مرايا/.test(raw)) {
+        typeEl.value = "cabinet";
+      } else {
+        typeEl.value = "vanity";
+      }
+      syncCadLayoutDropdown();
+
+      const wMatch = raw.match(/\b(45|50|60|70|75|80|90|100|110|120|130|140|150|160|180|200)\b/);
+      if (wMatch) document.getElementById("cad-width").value = wMatch[1];
+      else if (/متر\s*ونص|150/.test(raw)) document.getElementById("cad-width").value = "150";
+      else if (/متر/.test(raw)) document.getElementById("cad-width").value = "100";
+
+      const layoutEl = document.getElementById("cad-layout");
+      if (typeEl.value === "vanity") {
+        if (/رفين|رف\s*جانبي/.test(raw)) layoutEl.value = "2_drawers_side_shelves";
+        else if (/رف\s*سفلي|تحت.*رف|رف\s*ديكور/.test(raw)) layoutEl.value = "1_drawer_shelf";
+        else if (/درفتين|2\s*درف|ضلف/.test(raw) && /درج/.test(raw)) layoutEl.value = "2_drawers_2_doors";
+        else if (/درف|ضلف/.test(raw) && /درج/.test(raw)) layoutEl.value = "2_drawers_1_door";
+        else if (/درف|ضلف/.test(raw)) layoutEl.value = "2_doors";
+        else if (/درج/.test(raw)) layoutEl.value = "2_drawers";
+      }
+      if (/يسار|شمال/.test(raw)) document.getElementById("cad-side").value = "left";
+      else if (/يمين/.test(raw)) document.getElementById("cad-side").value = "right";
+
+      if (/أوك|خشبي|خشب/.test(raw)) document.getElementById("cad-body-color").value = "oak";
+      if (/جوزي|بني/.test(raw)) document.getElementById("cad-body-color").value = "walnut";
+      if (/رمادي|جراي/.test(raw)) document.getElementById("cad-front-color").value = "grey";
+      if (/أبيض|ابيض/.test(raw)) document.getElementById("cad-front-color").value = "white";
+      if (/أسود|اسود|فحمي/.test(raw)) document.getElementById("cad-front-color").value = "charcoal";
+      if (/بيج|كشمير/.test(raw)) document.getElementById("cad-front-color").value = "beige";
+      if (/أخضر|اخضر|سيج/.test(raw)) document.getElementById("cad-front-color").value = "sage";
+      if (/كحلي/.test(raw)) document.getElementById("cad-front-color").value = "navy";
+
+      if (/رخام\s*أسود|رخام\s*اسود|ماركينا/.test(raw)) document.getElementById("cad-marble").value = "black_marquina";
+      else if (/رخام\s*بيج/.test(raw)) document.getElementById("cad-marble").value = "beige_cream";
+      else if (/رخام\s*أبيض|رخام\s*ابيض|كرارة/.test(raw)) document.getElementById("cad-marble").value = "white_carrara";
+
+      if (/حوضين|مزدوج/.test(raw)) document.getElementById("cad-basin").value = "double";
+      else if (/ساقط|مدمج/.test(raw)) document.getElementById("cad-basin").value = "undermount";
+      else if (/فوق|كاونتر/.test(raw)) document.getElementById("cad-basin").value = "countertop";
+
+      if (/دولاب\s*مرايا/.test(raw)) document.getElementById("cad-mirror").value = "mirror_cabinet";
+      else if (/كبسول|بيضاوي/.test(raw)) document.getElementById("cad-mirror").value = "capsule_led";
+      else if (/مستطيل/.test(raw)) document.getElementById("cad-mirror").value = "rect_led";
+      else if (/دائري|مدور/.test(raw)) document.getElementById("cad-mirror").value = "round_led";
+      else if (/بدون\s*مرايا/.test(raw)) document.getElementById("cad-mirror").value = "none";
+
+      if (/أرجل|ارجل|أرضي|ارضي/.test(raw)) document.getElementById("cad-mount").value = "legs";
+      else if (/معلق|معلّق/.test(raw)) document.getElementById("cad-mount").value = "wall";
+
+      renderCadDesigner();
+      showToast("تم تطبيق المواصفة وتحديث الرسم الهندسي فورًا ✓");
+    }
+
+    function downloadCadPng() {
+      const canvas = document.getElementById("cad-canvas");
+      if (!canvas) return;
+      renderCadDesigner();
+      const st = getCadState();
+      const link = document.createElement("a");
+      link.download = `NestHome_Design_${st.unitType}_${st.width}x${st.height}cm.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+      showToast("تم تحميل صورة التصميم الهندسي عالية الجودة جاهزة للإرسال على واتساب ✓");
+    }
+
+    function copyCadSpecWhatsApp() {
+      const st = getCadState();
+      const bodyName = (CAD_PALETTE[st.bodyColor] || CAD_PALETTE.oak).name;
+      const frontName = (CAD_PALETTE[st.frontColor] || CAD_PALETTE.white).name;
+      const marbleName = (CAD_MARBLES[st.marble] || CAD_MARBLES.white_carrara).name;
+      const msg =
+        `✨ تصميم مبدئي مقترح من شركة Nest Home\n` +
+        (st.clientName ? `👤 العميل: ${st.clientName}\n` : "") +
+        `📐 النوع: ${st.unitType === "vanity" ? "وحدة حوض بورديوم" : "دولاب تخزين"}\n` +
+        `📏 المقاس: عرض ${st.width} سم × ارتفاع ${st.height} سم × عمق ${st.depth} سم\n` +
+        `🧩 التقسيمة: ${st.layoutLabel}\n` +
+        `🎨 الألوان: الجسم (${bodyName}) + الواجهة (${frontName})\n` +
+        (st.unitType === "vanity" ? `🪨 السطح: ${marbleName}\n` : "") +
+        (st.note ? `📝 ملاحظة: ${st.note}\n` : "") +
+        `📞 للتأكيد أو التعديل: 01025211075`;
+      navigator.clipboard?.writeText(msg).then(() => {
+        showToast("تم نسخ مواصفات التصميم لواتساب ✓");
+      }).catch(() => {
+        showToast("تم تجهيز المواصفات", "info");
+      });
     }
 
     function renderDesignsCatalog() {
-      const rawQ = document.getElementById("designs-search-input").value || "";
-      const normQ = normalizeArabicQuery(rawQ);
-      const tokens = normQ.split(/\s+/).filter(Boolean);
-
-      let scored = DESIGN_CATALOG.map(d => {
-        if (!tokens.length) return { ...d, score: 1 };
-        const hay = normalizeArabicQuery(`${d.title} ${d.keywords} ${d.badges.join(" ")}`);
-        let hits = 0;
-        tokens.forEach(tok => {
-          if (hay.includes(tok)) hits += 1;
-        });
-        return { ...d, score: hits / tokens.length };
-      });
-
-      if (tokens.length) {
-        scored = scored.filter(d => d.score > 0).sort((a, b) => b.score - a.score);
-      }
-
-      document.getElementById("designs-match-count").textContent = `${scored.length} تصميم مطابق`;
-      const grid = document.getElementById("designs-grid");
-
-      if (scored.length === 0) {
-        grid.innerHTML = `
-          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-10 text-center">
-            <p class="text-sm font-extrabold text-slate-700">لم يتم العثور على تصميم مطابق تماماً لهذه الكلمات</p>
-            <p class="text-xs text-slate-500 mt-1">جرب كلمات أقصر مثل: "60 2 درج" أو "درفة" أو "رف ديكور" أو اضغط "الكل"</p>
-          </div>
-        `;
-        return;
-      }
-
-      grid.innerHTML = scored.map(d => {
-        const matchPct = tokens.length ? Math.round(d.score * 100) : null;
-        return `
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md transition-all flex flex-col">
-            <div class="relative aspect-[4/3] bg-slate-100 overflow-hidden cursor-pointer" data-open-lightbox="${d.id}">
-              <img src="${d.img}" alt="${d.title}" class="w-full h-full object-cover hover:scale-105 transition-transform duration-300" />
-              ${matchPct ? `<span class="absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full bg-emerald-600 text-white text-[11px] font-black shadow">تطابق ${matchPct}%</span>` : ""}
-              <span class="absolute bottom-2.5 left-2.5 px-2 py-0.5 rounded-md bg-black/60 text-white text-[10px] font-bold">اضغط للتكبير</span>
-            </div>
-            <div class="p-4 flex-1 flex flex-col justify-between gap-3">
-              <div>
-                <h3 class="text-sm font-extrabold text-ink-900 leading-snug mb-2">${d.title}</h3>
-                <div class="flex flex-wrap gap-1.5">
-                  ${d.badges.map(b => `<span class="px-2 py-0.5 rounded-md bg-brand-50 text-brand-700 text-[11px] font-bold">${b}</span>`).join("")}
-                </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100">
-                <button type="button" data-dl-design="${d.id}" class="py-2 px-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold transition-colors">تحميل للعميل</button>
-                <button type="button" data-share-design="${d.id}" class="py-2 px-2.5 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold transition-colors">مشاركة واتساب</button>
-                <button type="button" data-use-design="${d.id}" class="col-span-2 py-2 px-3 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 border border-brand-200 text-xs font-extrabold transition-colors">استخدام التصميم في عقد جديد</button>
-              </div>
-            </div>
-          </div>
-        `;
-      }).join("");
-
-      grid.querySelectorAll("[data-open-lightbox]").forEach(el => {
-        el.addEventListener("click", () => {
-          const d = DESIGN_CATALOG.find(x => x.id === el.dataset.openLightbox);
-          if (!d) return;
-          activeLightboxDesign = d;
-          document.getElementById("lightbox-title").textContent = d.title;
-          document.getElementById("lightbox-img").src = d.img;
-          document.getElementById("lightbox-specs").textContent = d.badges.join(" • ");
-          document.getElementById("design-lightbox").classList.remove("hidden");
-        });
-      });
-
-      grid.querySelectorAll("[data-dl-design]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const d = DESIGN_CATALOG.find(x => x.id === btn.dataset.dlDesign);
-          if (d) downloadDesignImage(d);
-        });
-      });
-
-      grid.querySelectorAll("[data-share-design]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const d = DESIGN_CATALOG.find(x => x.id === btn.dataset.shareDesign);
-          if (d) shareDesignToClient(d);
-        });
-      });
-
-      grid.querySelectorAll("[data-use-design]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const d = DESIGN_CATALOG.find(x => x.id === btn.dataset.useDesign);
-          if (!d) return;
-          if (config.units[d.defaultSize]) {
-            builderUnit.size = d.defaultSize;
-            const vKeys = Object.keys(config.units[d.defaultSize].variants);
-            builderUnit.variant = vKeys.includes(d.defaultVariant) ? d.defaultVariant : vKeys[0];
-          }
-          builderUnit.notes = `مطابق لتصميم ${d.id}: ${d.title}`;
-          document.getElementById("input-unit-notes").value = builderUnit.notes;
-          switchTab("builder");
-          showToast(`تم تجهيز مواصفات التصميم (${d.id}) في شاشة العقد`);
-        });
-      });
+      renderCadDesigner();
     }
 
-    function downloadDesignImage(design) {
-      const a = document.createElement("a");
-      a.href = design.img;
-      a.download = `Nest_Home_Design_${design.id}.jpg`;
-      a.click();
-      showToast("تم تحميل صورة التصميم — جاهزة للإرسال للعميل");
-    }
-
-    async function shareDesignToClient(design) {
-      const text = `تصميم مقترح من شركة Nest Home:\n${design.title}\nللتواصل والاستفسار: ${config.companyPhone || "01025211075"}`;
-      try {
-        if (navigator.share && design.img.startsWith("data:")) {
-          const res = await fetch(design.img);
-          const blob = await res.blob();
-          const file = new File([blob], `Nest_Home_${design.id}.jpg`, { type: "image/jpeg" });
-          if (navigator.canShare && navigator.canShare({ files: [file] })) {
-            await navigator.share({ title: "تصميم Nest Home", text, files: [file] });
-            return;
-          }
-        }
-      } catch (e) {
-        // Fallback to download + WhatsApp text
-      }
-      downloadDesignImage(design);
-      window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
-    }
-
-    // =========================================================================
-    // 8. SUPERCHARGED ADMIN PANEL (OFFERS, UNITS, ADDONS, COLORS, FIELDS, CLOUD)
-    // =========================================================================
     function updateRoleBadge() {
       const badge = document.getElementById("role-status-badge");
       if (isAdminUnlocked) {
@@ -7223,22 +7759,52 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-quote-whatsapp")?.addEventListener("click", shareQuoteWhatsApp);
 
 
-      // Designs Catalog Events
-      document.getElementById("designs-search-input").addEventListener("input", renderDesignsCatalog);
-      document.querySelectorAll(".design-chip").forEach(chip => {
-        chip.addEventListener("click", () => {
-          document.getElementById("designs-search-input").value = chip.dataset.dchip;
-          renderDesignsCatalog();
+      // Parametric CAD Designer Events
+      const cadInputs = [
+        "cad-client-name", "cad-width", "cad-height", "cad-depth",
+        "cad-layout", "cad-side", "cad-basin", "cad-marble", "cad-mirror",
+        "cad-mount", "cad-handle", "cad-body-color", "cad-front-color", "cad-note"
+      ];
+      document.getElementById("cad-unit-type")?.addEventListener("change", () => {
+        syncCadLayoutDropdown();
+        renderCadDesigner();
+      });
+      cadInputs.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener("input", renderCadDesigner);
+        el.addEventListener("change", renderCadDesigner);
+      });
+      document.querySelectorAll("[data-cad-w]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const wEl = document.getElementById("cad-width");
+          if (wEl) wEl.value = btn.dataset.cadW;
+          renderCadDesigner();
         });
       });
-      document.getElementById("btn-close-lightbox").addEventListener("click", () => {
-        document.getElementById("design-lightbox").classList.add("hidden");
+      document.getElementById("btn-cad-parse-spec")?.addEventListener("click", parseQuickCadSpec);
+      document.getElementById("cad-quick-spec")?.addEventListener("keydown", (e) => {
+        if (e.key === "Enter") { e.preventDefault(); parseQuickCadSpec(); }
       });
-      document.getElementById("design-lightbox").addEventListener("click", e => {
-        if (e.target.id === "design-lightbox") document.getElementById("design-lightbox").classList.add("hidden");
+      document.getElementById("btn-cad-download")?.addEventListener("click", downloadCadPng);
+      document.getElementById("btn-cad-copy-wa")?.addEventListener("click", copyCadSpecWhatsApp);
+      document.getElementById("btn-cad-to-quote")?.addEventListener("click", () => {
+        const st = getCadState();
+        if (st.clientName) quoteDraft.clientName = st.clientName;
+        switchTab("quote");
+        showToast("تم الانتقال لشاشة عرض السعر — أضف الوحدة بالمقاس المختار");
       });
-      document.getElementById("btn-lightbox-download").addEventListener("click", () => {
-        if (activeLightboxDesign) downloadDesignImage(activeLightboxDesign);
+      document.getElementById("btn-cad-to-contract")?.addEventListener("click", () => {
+        const st = getCadState();
+        if (st.clientName) draft.clientName = st.clientName;
+        switchTab("builder");
+        showToast("تم الانتقال لشاشة إنشاء العقد");
+      });
+      document.getElementById("btn-close-lightbox")?.addEventListener("click", () => {
+        document.getElementById("design-lightbox")?.classList.add("hidden");
+      });
+      document.getElementById("design-lightbox")?.addEventListener("click", e => {
+        if (e.target.id === "design-lightbox") document.getElementById("design-lightbox")?.classList.add("hidden");
       });
 
       // Confirm Modal
