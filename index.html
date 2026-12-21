@@ -3396,7 +3396,12 @@ notify pgrst, 'reload schema';</pre>
           l.date === todayStr &&
           !isLeadNotCalledByPhone(l)
         ).length;
-        return { rep, callsToday };
+        const chatOnlyPending = crmLeads.filter(l =>
+          l.salesRep === rep &&
+          isLeadNotCalledByPhone(l) &&
+          !isLeadActionTaken(l)
+        ).length;
+        return { rep, callsToday, chatOnlyPending };
       });
 
       const activeRepRow = selectedRep !== "all"
@@ -3406,6 +3411,14 @@ notify pgrst, 'reload schema';</pre>
       const totalCallsToday = crmLeads.filter(l => l.date === todayStr && !isLeadNotCalledByPhone(l)).length;
       const overdueCount = crmLeads.filter(isLeadOverdue24h).length;
       const ragabPending = crmLeads.filter(l => getLeadFollowupRule(l).isRagabTurn).length;
+
+      const scopedChatOnlyLeads = crmLeads.filter(l =>
+        isLeadNotCalledByPhone(l) &&
+        !isLeadActionTaken(l) &&
+        (selectedRep === "all" || l.salesRep === selectedRep)
+      );
+      const chatOnlyPendingCount = scopedChatOnlyLeads.length;
+      const chatOnlyTodayCount = scopedChatOnlyLeads.filter(l => l.date === todayStr).length;
 
       const checkCount = activeRepRow ? activeRepRow.callsToday : totalCallsToday;
       const subjectLabel = activeRepRow ? `الموظف (${activeRepRow.rep})` : "فريق المبيعات اليوم";
@@ -3449,6 +3462,21 @@ notify pgrst, 'reload schema';</pre>
         `;
       }
 
+      const chatOnlyBannerHtml = chatOnlyPendingCount > 0 ? `
+        <div class="p-4 rounded-2xl bg-orange-600 text-white shadow-md border-2 border-orange-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-start gap-3">
+            <span class="text-2xl leading-none">💬</span>
+            <div>
+              <p class="text-sm font-black">إنذار متابعة شات فقط: تم متابعة ${chatOnlyPendingCount} عميل شات فقط${chatOnlyTodayCount > 0 ? ` (منهم ${chatOnlyTodayCount} عميل اليوم)` : ""} — إلزامي التواصل معهم تليفونياً اليوم!</p>
+              <p class="text-xs text-orange-100 mt-0.5 font-semibold">الشات لا يُحتسب ضمن تارجت المكالمات اليومي؛ يجب الاتصال بكل عميل شات وتأكيد المكالمة على السيستم.</p>
+            </div>
+          </div>
+          <button type="button" id="btn-filter-chat-only" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 hover:bg-orange-50 text-xs font-black shrink-0 self-start sm:self-center shadow-sm">
+            عرض عملاء الشات فقط (${chatOnlyPendingCount})
+          </button>
+        </div>
+      ` : "";
+
       const scoreboardHtml = `
         <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
@@ -3458,17 +3486,31 @@ notify pgrst, 'reload schema';</pre>
                 ? "bg-red-100 text-red-800 border-red-300"
                 : (r.callsToday < DAILY_CALL_TARGET ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-emerald-100 text-emerald-800 border-emerald-300");
               const icon = r.callsToday === 0 ? "🚨" : (r.callsToday < DAILY_CALL_TARGET ? "⚠️" : "✅");
-              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}</span>`;
+              const chatBadge = r.chatOnlyPending > 0
+                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[10px] font-black">💬 ${r.chatOnlyPending} شات</span>`
+                : "";
+              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${chatBadge}</span>`;
             }).join("")}
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            ${chatOnlyPendingCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 text-white">💬 ${chatOnlyPendingCount} شات فقط — إلزامي الاتصال اليوم</span>` : ""}
             ${overdueCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-red-600 text-white animate-pulse">🚨 ${overdueCount} إنذار متابعة متأخر</span>` : ""}
             ${ragabPending > 0 ? `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300">👤 ${ragabPending} عميل في مرحلة رجب (72 ساعة)</span>` : ""}
           </div>
         </div>
       `;
 
-      box.innerHTML = bannerHtml + scoreboardHtml;
+      box.innerHTML = bannerHtml + chatOnlyBannerHtml + scoreboardHtml;
+
+      const filterChatBtn = document.getElementById("btn-filter-chat-only");
+      if (filterChatBtn) {
+        filterChatBtn.addEventListener("click", () => {
+          const stSel = document.getElementById("crm-filter-status");
+          if (stSel) stSel.value = "not_called";
+          renderCrmView();
+          document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+        });
+      }
     }
 
     function renderCrmView() {
@@ -3521,7 +3563,11 @@ notify pgrst, 'reload schema';</pre>
         return true;
       });
 
-      filtered.sort((a, b) => (isLeadOverdue24h(b) ? 1 : 0) - (isLeadOverdue24h(a) ? 1 : 0));
+      filtered.sort((a, b) => {
+        const ao = isLeadOverdue24h(a) ? 2 : (isLeadNotCalledByPhone(a) && !isLeadActionTaken(a) ? 1 : 0);
+        const bo = isLeadOverdue24h(b) ? 2 : (isLeadNotCalledByPhone(b) && !isLeadActionTaken(b) ? 1 : 0);
+        return bo - ao;
+      });
 
       const listEl = document.getElementById("crm-leads-list");
       if (filtered.length === 0) {
@@ -3544,7 +3590,9 @@ notify pgrst, 'reload schema';</pre>
 
         const cardBorder = rule.overdue
           ? "border-2 border-red-500 bg-red-50/40 shadow-sm"
-          : (rule.isRagabTurn ? "border-2 border-purple-300 bg-purple-50/30" : "border border-slate-200 bg-slate-50/60 hover:bg-white");
+          : (isChatOnly && !rule.closed
+              ? "border-2 border-orange-400 bg-orange-50/40 shadow-sm"
+              : (rule.isRagabTurn ? "border-2 border-purple-300 bg-purple-50/30" : "border border-slate-200 bg-slate-50/60 hover:bg-white"));
 
         const nextActionBtnLabel = rule.isRagabTurn
           ? "📞 تسجيل مكالمة رجب (المرة 3)"
@@ -3554,6 +3602,12 @@ notify pgrst, 'reload schema';</pre>
 
         return `
           <div class="p-4 rounded-xl transition-all space-y-2.5 ${cardBorder}">
+            ${isChatOnly && !rule.closed ? `
+              <div class="px-3 py-2 rounded-lg bg-orange-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>⚠️ تم التواصل شات فقط — يجب التواصل تليفونياً معه اليوم!</span>
+                <button type="button" data-mark-called="${l.id}" class="px-3 py-1.5 rounded-md bg-white text-orange-700 hover:bg-orange-50 text-[11px] font-black shrink-0 self-start sm:self-center">📞 تم الاتصال تليفونياً ✓</button>
+              </div>
+            ` : ""}
             ${rule.overdue ? `
               <div class="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>${rule.alarmText}</span>
@@ -3570,7 +3624,7 @@ notify pgrst, 'reload schema';</pre>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-sm font-extrabold text-ink-900">${l.name || "عميل بدون اسم"}</span>
                 <span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${l.phone}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isChatOnly ? "bg-sky-100 text-sky-800" : "bg-emerald-100 text-emerald-800"}">${isChatOnly ? "💬 شات" : "📞 مكالمة"}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isChatOnly ? "bg-orange-100 text-orange-900 border border-orange-300" : "bg-emerald-100 text-emerald-800"}">${isChatOnly ? (!rule.closed ? "💬 شات فقط — يجب التواصل تليفونياً معه" : "💬 شات") : "📞 مكالمة"}</span>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>
                 <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
                 ${rule.isRagabTurn ? `<span class="text-[11px] font-black bg-purple-600 text-white px-2.5 py-0.5 rounded-full">👤 دور رجب (المتابعة 3)</span>` : `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">تواصل رقم ${contactCount}</span>`}
@@ -3600,6 +3654,24 @@ notify pgrst, 'reload schema';</pre>
           </div>
         `;
       }).join("");
+
+      // 1-click button to mark a chat-only lead as contacted by phone today
+      listEl.querySelectorAll("[data-mark-called]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = crmLeads.find(x => x.id === btn.dataset.markCalled);
+          if (!item) return;
+          const nowIso = new Date().toISOString();
+          item.channel = "call";
+          item.contactedByPhone = true;
+          item.date = formatDateISO(new Date());
+          item.lastContactAt = nowIso;
+          item.updatedAt = nowIso;
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          cloudPushCrm();
+          renderCrmView();
+          showToast("تم تسجيل التواصل التليفوني مع العميل وإضافته لتارجت اليوم ✓");
+        });
+      });
 
       // Stage advancement button (handles 24h -> 48h -> 72h handoff to Ragab!)
       listEl.querySelectorAll("[data-advance-stage]").forEach(btn => {
