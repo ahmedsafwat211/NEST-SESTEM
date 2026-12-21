@@ -1042,10 +1042,21 @@
           </div>
         </div>
 
+        <div class="flex flex-wrap items-center gap-2 mb-3 bg-slate-50 border border-slate-200 rounded-xl p-2">
+          <span class="text-xs font-extrabold text-slate-600 px-1">طريقة تعريف العميل:</span>
+          <button type="button" id="btn-crm-mode-phone" data-crm-id-mode="phone" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-brand-500 text-white shadow-sm transition-all">📱 برقم موبايل</button>
+          <button type="button" id="btn-crm-mode-username" data-crm-id-mode="username" class="px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-700 border border-slate-300 hover:bg-indigo-50 transition-all">👤 بيوزر واتساب (بدون رقم)</button>
+          <span class="text-[11px] text-slate-500 font-bold mr-auto hidden sm:inline">لو الرقم مش ظاهر في واتساب، اختار «يوزر واتساب» وتقدر تضيف رقمه الحقيقي لاحقاً في نفس الكارت</span>
+        </div>
+
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-          <div>
-            <label class="block text-xs font-bold text-slate-700 mb-1">رقم التليفون / واتساب <span class="text-red-500">*</span></label>
+          <div id="crm-phone-wrap">
+            <label class="block text-xs font-bold text-slate-700 mb-1">رقم التليفون / واتساب <span id="crm-phone-req" class="text-red-500">*</span></label>
             <input type="tel" id="crm-phone" dir="ltr" placeholder="010XXXXXXXX" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div id="crm-username-wrap" class="hidden">
+            <label class="block text-xs font-bold text-indigo-800 mb-1">يوزر الواتساب (@username) <span id="crm-username-req" class="text-red-500">*</span></label>
+            <input type="text" id="crm-username" dir="ltr" placeholder="@username أو اسم المستخدم" class="w-full px-3 py-2.5 rounded-xl border border-indigo-300 bg-indigo-50/40 text-sm font-bold text-right focus:outline-none focus:ring-2 focus:ring-indigo-500" />
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل</label>
@@ -1124,7 +1135,7 @@
           <div class="flex flex-wrap items-center gap-2">
             <div class="relative flex-1 sm:w-52">
               <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2"></i>
-              <input type="text" id="crm-search" placeholder="بحث بالرقم أو الاسم أو الملاحظات..." class="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input type="text" id="crm-search" placeholder="بحث بالرقم أو اليوزر أو الاسم أو الملاحظات..." class="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <select id="crm-filter-status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
               <option value="all">كل الحالات والمراحل</option>
@@ -1132,6 +1143,7 @@
               <option value="ragab_stage3">👤 دور رجب (المتابعة الثالثة - 72 ساعة)</option>
               <option value="nabhan_stage">👤 مهام نبهان (المرحلة 1 و 2)</option>
               <option value="not_called">💬 شات فقط (لم يتم الاتصال تليفونياً)</option>
+              <option value="no_phone">👤 يوزر واتساب فقط (بدون رقم حقيقي)</option>
               <option value="new">جديد</option>
               <option value="followup">جاري المتابعة</option>
               <option value="quoted">تم تقديم عرض سعر</option>
@@ -3794,9 +3806,99 @@ notify pgrst, 'reload schema';</pre>
       return getLeadFollowupRule(lead).overdue;
     }
 
+    let crmIdMode = "phone";
+
+    function setCrmIdMode(mode, keepUsernameVisible = false) {
+      crmIdMode = mode === "username" ? "username" : "phone";
+      const btnPhone = document.getElementById("btn-crm-mode-phone");
+      const btnUser = document.getElementById("btn-crm-mode-username");
+      const userWrap = document.getElementById("crm-username-wrap");
+      const userInput = document.getElementById("crm-username");
+      const phoneReq = document.getElementById("crm-phone-req");
+      const phoneInput = document.getElementById("crm-phone");
+      const userReq = document.getElementById("crm-username-req");
+
+      if (btnPhone && btnUser) {
+        if (crmIdMode === "phone") {
+          btnPhone.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-brand-500 text-white shadow-sm transition-all";
+          btnUser.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-700 border border-slate-300 hover:bg-indigo-50 transition-all";
+        } else {
+          btnUser.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-indigo-600 text-white shadow-sm transition-all";
+          btnPhone.className = "px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-slate-700 border border-slate-300 hover:bg-slate-100 transition-all";
+        }
+      }
+
+      if (userWrap) {
+        const hasSavedUsername = userInput && userInput.value.trim().length > 0;
+        if (crmIdMode === "username" || keepUsernameVisible || hasSavedUsername) {
+          userWrap.classList.remove("hidden");
+        } else {
+          userWrap.classList.add("hidden");
+        }
+      }
+
+      if (phoneReq && phoneInput) {
+        if (crmIdMode === "username") {
+          phoneReq.textContent = "(اختياري الآن)";
+          phoneReq.className = "text-[11px] font-bold text-slate-400";
+          phoneInput.placeholder = "اختياري — يُضاف عند استلام الرقم";
+        } else {
+          phoneReq.textContent = "*";
+          phoneReq.className = "text-red-500";
+          phoneInput.placeholder = "010XXXXXXXX";
+        }
+      }
+
+      if (userReq) {
+        if (crmIdMode === "username") {
+          userReq.textContent = "*";
+          userReq.className = "text-red-500";
+        } else {
+          userReq.textContent = "(مرجع محفوظ)";
+          userReq.className = "text-[11px] font-bold text-indigo-500";
+        }
+      }
+
+      checkCrmPhoneDuplicateUI();
+    }
+
+    function populateCrmFormForEdit(lead, focusPhone = false) {
+      if (!lead) return;
+      editingLeadId = lead.id;
+      const phoneInput = document.getElementById("crm-phone");
+      const userInput = document.getElementById("crm-username");
+      const clearDummy = focusPhone && isDummyPhone(lead.phone);
+      if (phoneInput) phoneInput.value = clearDummy ? "" : (lead.phone || "");
+      if (userInput) userInput.value = lead.waUsername || "";
+      document.getElementById("crm-name").value = lead.name || "";
+      document.getElementById("crm-channel").value = lead.channel || (lead.contactedByPhone === false ? "chat" : "call");
+      document.getElementById("crm-replied").value = lead.replied === false ? "no" : "yes";
+      document.getElementById("crm-source").value = lead.source || "فيسبوك";
+      document.getElementById("crm-rep").value = lead.salesRep || config.salesReps[0];
+      document.getElementById("crm-date").value = lead.date || formatDateISO(new Date());
+      document.getElementById("crm-status").value = lead.status || "followup";
+      document.getElementById("crm-notes").value = lead.notes || "";
+
+      const useUsernameMode = !focusPhone && !hasRealPhone(lead) && Boolean((lead.waUsername || "").trim());
+      setCrmIdMode(useUsernameMode ? "username" : "phone", Boolean((lead.waUsername || "").trim()));
+
+      document.getElementById("crm-form-title").textContent = focusPhone
+        ? "إضافة رقم الموبايل الحقيقي للعميل (مع الاحتفاظ باليوزر وسجل المتابعة)"
+        : "تعديل بيانات ومتابعة العميل";
+      document.getElementById("crm-save-btn-text").textContent = focusPhone ? "حفظ الرقم وتحديث الكارت" : "حفظ التعديلات";
+      document.getElementById("btn-crm-cancel-edit").classList.remove("hidden");
+      checkCrmPhoneDuplicateUI();
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (focusPhone && phoneInput) {
+        setTimeout(() => phoneInput.focus(), 250);
+      }
+    }
+
     function resetCrmForm() {
       editingLeadId = null;
       document.getElementById("crm-phone").value = "";
+      const userInput = document.getElementById("crm-username");
+      if (userInput) userInput.value = "";
       document.getElementById("crm-name").value = "";
       document.getElementById("crm-channel").value = "call";
       document.getElementById("crm-replied").value = "yes";
@@ -3808,7 +3910,7 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-form-title").textContent = "تسجيل عميل جديد (مكالمة أو شات — يبدأ عند نبهان)";
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
-      checkCrmPhoneDuplicateUI();
+      setCrmIdMode("phone", false);
     }
 
     function renderStrictDailyMonitor(selectedRep) {
@@ -4160,10 +4262,36 @@ notify pgrst, 'reload schema';</pre>
       return d.length >= 10 ? d.slice(-10) : d;
     }
 
+    function normalizeWaUsername(u) {
+      return String(u || "").trim().replace(/^@+/, "").toLowerCase();
+    }
+
+    function isDummyPhone(rawPhone) {
+      const norm = normalizeWaPhone(rawPhone);
+      if (!norm) return false;
+      if (/^(\d)\1+$/.test(norm)) return true;
+      if (/^0?1[0125]0{6,}$/.test(norm)) return true;
+      if (/0{6,}$/.test(norm)) return true;
+      if (/(\d)\1{6,}/.test(norm)) return true;
+      return false;
+    }
+
+    function hasRealPhone(lead) {
+      if (!lead || !lead.phone) return false;
+      const norm = normalizeWaPhone(lead.phone);
+      return norm.length >= 8 && !isDummyPhone(lead.phone);
+    }
+
     function findDuplicateLeadsByPhone(rawPhone, excludeLeadId = null) {
       const norm = normalizeWaPhone(rawPhone);
-      if (!norm || norm.length < 8) return [];
-      return crmLeads.filter(l => l.id !== excludeLeadId && normalizeWaPhone(l.phone) === norm);
+      if (!norm || norm.length < 8 || isDummyPhone(rawPhone)) return [];
+      return crmLeads.filter(l => l.id !== excludeLeadId && hasRealPhone(l) && normalizeWaPhone(l.phone) === norm);
+    }
+
+    function findDuplicateLeadsByUsername(rawUsername, excludeLeadId = null) {
+      const normU = normalizeWaUsername(rawUsername);
+      if (!normU || normU.length < 2) return [];
+      return crmLeads.filter(l => l.id !== excludeLeadId && normalizeWaUsername(l.waUsername) === normU);
     }
 
     function jumpToExistingLead(leadId) {
@@ -4174,73 +4302,134 @@ notify pgrst, 'reload schema';</pre>
       const repEl = document.getElementById("crm-filter-rep");
       if (statusEl) statusEl.value = "all";
       if (repEl) repEl.value = "all";
-      if (searchEl) searchEl.value = target.phone || target.name || "";
-      renderCrm();
-      const listEl = document.getElementById("crm-list");
+      if (searchEl) searchEl.value = (hasRealPhone(target) ? target.phone : "") || target.waUsername || target.name || "";
+      renderCrmView();
+      const listEl = document.getElementById("crm-leads-list");
       if (listEl) listEl.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function checkCrmPhoneDuplicateUI() {
-      const input = document.getElementById("crm-phone");
+      const phoneInput = document.getElementById("crm-phone");
+      const userInput = document.getElementById("crm-username");
       const alertBox = document.getElementById("crm-phone-dup-alert");
-      if (!input || !alertBox) return [];
-      const dups = findDuplicateLeadsByPhone(input.value, editingLeadId);
-      if (!dups.length) {
-        alertBox.classList.add("hidden");
-        alertBox.innerHTML = "";
-        input.classList.remove("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
-        return [];
-      }
-      input.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
-      const first = dups[0];
-      const stMeta = CRM_STATUS_META[first.status] || CRM_STATUS_META.followup;
-      alertBox.classList.remove("hidden");
-      alertBox.innerHTML = `
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div class="space-y-1">
-            <div class="font-black text-red-700 text-sm">⚠️ تنبيه: الرقم ده مسجّل بالفعل في النظام! (ممنوع التكرار)</div>
-            <div class="font-bold text-red-900">
-              العميل: <span class="underline">${first.name || "بدون اسم"}</span> •
-              الموظف المسئول: <span class="bg-red-600 text-white px-2 py-0.5 rounded-md font-black">${first.salesRep || "غير محدد"}</span> •
-              الحالة: <span class="font-extrabold">${stMeta.label}</span> •
-              بتاريخ: <span dir="ltr">${first.date || "-"}</span>
-              ${dups.length > 1 ? `<span class="text-red-700 font-black"> (+ ${dups.length - 1} سجل آخر)</span>` : ""}
+      const res = { blocked: false, kind: "", dups: [] };
+      if (!phoneInput || !alertBox) return res;
+
+      const rawPhone = phoneInput.value.trim();
+      const rawUser = userInput ? userInput.value.trim() : "";
+      const existingLead = editingLeadId ? crmLeads.find(x => x.id === editingLeadId) : null;
+      const phoneUnchanged = Boolean(existingLead && normalizeWaPhone(rawPhone) === normalizeWaPhone(existingLead.phone));
+      const userUnchanged = Boolean(existingLead && normalizeWaUsername(rawUser) === normalizeWaUsername(existingLead.waUsername));
+
+      phoneInput.classList.remove("border-red-500", "bg-red-50", "ring-2", "ring-red-300", "border-amber-500", "bg-amber-50");
+      if (userInput) userInput.classList.remove("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+      alertBox.className = "hidden mt-3 p-3.5 rounded-xl bg-red-50 border-2 border-red-400 text-xs text-red-900 space-y-2";
+      alertBox.innerHTML = "";
+
+      // 1. Dummy phone check (e.g. 01000000000)
+      if (rawPhone && isDummyPhone(rawPhone)) {
+        if (!phoneUnchanged) {
+          phoneInput.classList.add("border-amber-500", "bg-amber-50");
+          alertBox.className = "mt-3 p-3.5 rounded-xl bg-amber-50 border-2 border-amber-400 text-xs text-amber-950 space-y-2";
+          alertBox.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-1">
+                <div class="font-black text-amber-800 text-sm">⚠️ ممنوع تسجيل رقم وهمي (${rawPhone})!</div>
+                <div class="font-bold text-amber-900">لو رقم العميل مش ظاهر في واتساب، اختار <strong>«👤 بيوزر واتساب (بدون رقم)»</strong> واكتب اليوزر بتاعه — وتقدر تضيف رقمه الحقيقي لاحقاً في نفس الكارت.</div>
+              </div>
+              <button type="button" id="btn-switch-to-username" class="px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs shrink-0">👤 التحويل ليوزر واتساب</button>
             </div>
-            ${first.notes ? `<div class="text-[11px] text-red-800 bg-white/80 rounded-lg px-2.5 py-1 border border-red-200">آخر ملاحظة: ${first.notes}</div>` : ""}
+          `;
+          document.getElementById("btn-switch-to-username")?.addEventListener("click", () => {
+            phoneInput.value = "";
+            setCrmIdMode("username", true);
+            userInput?.focus();
+          });
+          return { blocked: true, kind: "dummy", dups: [] };
+        } else {
+          // Legacy record already saved with dummy phone -> allow editing/saving without blocking!
+          alertBox.className = "mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900";
+          alertBox.innerHTML = `💡 <strong>ملحوظة (سجل قديم برقم وهمي):</strong> تقدر تحفظ تعديلاتك عادي دلوقتي، أو تمسح الرقم الوهمي وتكتب الرقم الحقيقي للعميل أو يوزر الواتساب بتاعه.`;
+        }
+      }
+
+      // 2. Real phone duplicate check
+      const phoneDups = findDuplicateLeadsByPhone(rawPhone, editingLeadId);
+      if (phoneDups.length > 0) {
+        const first = phoneDups[0];
+        const stMeta = CRM_STATUS_META[first.status] || CRM_STATUS_META.followup;
+        if (!phoneUnchanged) {
+          phoneInput.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+          alertBox.classList.remove("hidden");
+          alertBox.innerHTML = `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="space-y-1">
+                <div class="font-black text-red-700 text-sm">⚠️ تنبيه: الرقم ده مسجّل بالفعل في النظام! (ممنوع التكرار)</div>
+                <div class="font-bold text-red-900">
+                  العميل: <span class="underline">${first.name || "بدون اسم"}</span> •
+                  الموظف المسئول: <span class="bg-red-600 text-white px-2 py-0.5 rounded-md font-black">${first.salesRep || "غير محدد"}</span> •
+                  الحالة: <span class="font-extrabold">${stMeta.label}</span> •
+                  بتاريخ: <span dir="ltr">${first.date || "-"}</span>
+                  ${phoneDups.length > 1 ? `<span class="text-red-700 font-black"> (+ ${phoneDups.length - 1} سجل آخر)</span>` : ""}
+                </div>
+                ${first.notes ? `<div class="text-[11px] text-red-800 bg-white/80 rounded-lg px-2.5 py-1 border border-red-200">آخر ملاحظة: ${first.notes}</div>` : ""}
+              </div>
+              <div class="flex items-center gap-2 shrink-0">
+                <button type="button" id="btn-dup-view" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs">عرض كارت العميل</button>
+                <button type="button" id="btn-dup-edit" class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-100 text-red-800 border border-red-300 font-extrabold text-xs">فتح للتعديل</button>
+              </div>
+            </div>
+          `;
+          document.getElementById("btn-dup-view")?.addEventListener("click", () => jumpToExistingLead(first.id));
+          document.getElementById("btn-dup-edit")?.addEventListener("click", () => {
+            populateCrmFormForEdit(first, false);
+            showToast("تم فتح كارت العميل الموجود للتعديل بدلاً من التكرار");
+          });
+          return { blocked: true, kind: "phone_dup", dups: phoneDups };
+        } else {
+          alertBox.className = "mt-3 p-3 rounded-xl bg-amber-50 border border-amber-300 text-xs text-amber-900";
+          alertBox.innerHTML = `💡 <strong>ملحوظة:</strong> الرقم ده موجود في سجل قديم آخر عند <strong>${first.salesRep || "موظف آخر"}</strong>، لكن تقدر تحفظ تعديلاتك على الكارت ده عادي لأن الرقم لم يتغير.`;
+        }
+      }
+
+      // 3. WhatsApp username duplicate check
+      const userDups = findDuplicateLeadsByUsername(rawUser, editingLeadId);
+      if (userDups.length > 0 && !userUnchanged) {
+        const first = userDups[0];
+        const stMeta = CRM_STATUS_META[first.status] || CRM_STATUS_META.followup;
+        if (userInput) userInput.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+        alertBox.classList.remove("hidden");
+        alertBox.innerHTML = `
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-1">
+              <div class="font-black text-red-700 text-sm">⚠️ تنبيه: يوزر الواتساب (@${normalizeWaUsername(rawUser)}) مسجّل بالفعل! (ممنوع التكرار)</div>
+              <div class="font-bold text-red-900">
+                العميل: <span class="underline">${first.name || "بدون اسم"}</span> •
+                الموظف المسئول: <span class="bg-red-600 text-white px-2 py-0.5 rounded-md font-black">${first.salesRep || "غير محدد"}</span> •
+                الحالة: <span class="font-extrabold">${stMeta.label}</span> •
+                بتاريخ: <span dir="ltr">${first.date || "-"}</span>
+              </div>
+              ${first.notes ? `<div class="text-[11px] text-red-800 bg-white/80 rounded-lg px-2.5 py-1 border border-red-200">آخر ملاحظة: ${first.notes}</div>` : ""}
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" id="btn-dup-view" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs">عرض كارت العميل</button>
+              <button type="button" id="btn-dup-edit" class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-100 text-red-800 border border-red-300 font-extrabold text-xs">فتح للتعديل</button>
+            </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button type="button" id="btn-dup-view" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs">عرض كارت العميل</button>
-            <button type="button" id="btn-dup-edit" class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-100 text-red-800 border border-red-300 font-extrabold text-xs">فتح للتعديل</button>
-          </div>
-        </div>
-      `;
-      const viewBtn = document.getElementById("btn-dup-view");
-      if (viewBtn) viewBtn.addEventListener("click", () => jumpToExistingLead(first.id));
-      const editBtn = document.getElementById("btn-dup-edit");
-      if (editBtn) {
-        editBtn.addEventListener("click", () => {
-          editingLeadId = first.id;
-          document.getElementById("crm-phone").value = first.phone || "";
-          document.getElementById("crm-name").value = first.name || "";
-          document.getElementById("crm-channel").value = first.channel || (first.contactedByPhone === false ? "chat" : "call");
-          document.getElementById("crm-replied").value = first.replied === false ? "no" : "yes";
-          document.getElementById("crm-source").value = first.source || "فيسبوك";
-          document.getElementById("crm-rep").value = first.salesRep || config.salesReps[0];
-          document.getElementById("crm-date").value = first.date || formatDateISO(new Date());
-          document.getElementById("crm-status").value = first.status || "followup";
-          document.getElementById("crm-notes").value = first.notes || "";
-          document.getElementById("crm-form-title").textContent = "تعديل بيانات ومتابعة العميل الموجود";
-          document.getElementById("crm-save-btn-text").textContent = "حفظ التعديلات";
-          document.getElementById("btn-crm-cancel-edit").classList.remove("hidden");
-          checkCrmPhoneDuplicateUI();
+        `;
+        document.getElementById("btn-dup-view")?.addEventListener("click", () => jumpToExistingLead(first.id));
+        document.getElementById("btn-dup-edit")?.addEventListener("click", () => {
+          populateCrmFormForEdit(first, false);
           showToast("تم فتح كارت العميل الموجود للتعديل بدلاً من التكرار");
         });
+        return { blocked: true, kind: "username_dup", dups: userDups };
       }
-      return dups;
+
+      return res;
     }
 
     function getWaInsightForLead(lead) {
-      const norm = normalizeWaPhone(lead.phone);
+      const norm = hasRealPhone(lead) ? normalizeWaPhone(lead.phone) : "";
       if (norm && waInsights && typeof waInsights === "object") {
         for (const [k, val] of Object.entries(waInsights)) {
           if (normalizeWaPhone(k) === norm && val && typeof val === "object") {
@@ -4335,11 +4524,12 @@ notify pgrst, 'reload schema';</pre>
         else if (fStatus === "ragab_stage3" && !rule.isRagabTurn) return false;
         else if (fStatus === "nabhan_stage" && (rule.closed || rule.isRagabTurn)) return false;
         else if (fStatus === "not_called" && !isLeadNotCalledByPhone(l)) return false;
-        else if (!["all", "overdue", "ragab_stage3", "nabhan_stage", "not_called"].includes(fStatus) && l.status !== fStatus) return false;
+        else if (fStatus === "no_phone" && hasRealPhone(l)) return false;
+        else if (!["all", "overdue", "ragab_stage3", "nabhan_stage", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
 
         if (fRep !== "all" && l.salesRep !== fRep) return false;
         if (q) {
-          const hay = `${l.name || ""} ${l.phone || ""} ${l.notes || ""} ${l.source || ""} ${l.salesRep || ""}`.toLowerCase();
+          const hay = `${l.name || ""} ${l.phone || ""} ${l.waUsername || ""} ${l.notes || ""} ${l.source || ""} ${l.salesRep || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -4378,15 +4568,24 @@ notify pgrst, 'reload schema';</pre>
       }
 
       const phoneDupCounts = {};
+      const userDupCounts = {};
       crmLeads.forEach(item => {
-        const n = normalizeWaPhone(item.phone);
-        if (n && n.length >= 8) phoneDupCounts[n] = (phoneDupCounts[n] || 0) + 1;
+        if (hasRealPhone(item)) {
+          const n = normalizeWaPhone(item.phone);
+          if (n && n.length >= 8) phoneDupCounts[n] = (phoneDupCounts[n] || 0) + 1;
+        }
+        const u = normalizeWaUsername(item.waUsername);
+        if (u && u.length >= 2) userDupCounts[u] = (userDupCounts[u] || 0) + 1;
       });
       listEl.innerHTML = filtered.map(l => {
         const meta = CRM_STATUS_META[l.status] || CRM_STATUS_META.followup;
         const rule = getLeadFollowupRule(l);
-        const cleanDigits = (l.phone || "").replace(/[^0-9]/g, "");
-        const waPhone = cleanDigits.startsWith("0") ? `2${cleanDigits}` : cleanDigits;
+        const leadHasRealPhone = hasRealPhone(l);
+        const leadIsDummyPhone = Boolean(l.phone && isDummyPhone(l.phone));
+        const cleanDigits = leadHasRealPhone ? (l.phone || "").replace(/[^0-9]/g, "") : "";
+        const waPhone = cleanDigits ? (cleanDigits.startsWith("0") ? `2${cleanDigits}` : cleanDigits) : "";
+        const normUser = normalizeWaUsername(l.waUsername);
+        const displayUser = normUser ? `@${normUser}` : "";
         const isChatOnly = isLeadNotCalledByPhone(l);
         const contactCount = Number(l.contactCount) || 1;
 
@@ -4425,12 +4624,15 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
                 <span class="text-sm font-extrabold text-ink-900">${l.name || "عميل بدون اسم"}</span>
-                <span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${l.phone}</span>
+                ${leadHasRealPhone ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${l.phone}</span>` : ""}
+                ${displayUser ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 rounded">${displayUser}</span>` : ""}
+                ${!leadHasRealPhone ? (leadIsDummyPhone ? `<span class="text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">⚠️ رقم وهمي (${l.phone}) — أضف الرقم أو اليوزر</span>` : `<span class="text-[11px] font-black bg-indigo-600 text-white px-2 py-0.5 rounded-full">👤 بدون رقم (يوزر فقط)</span>`) : ""}
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isChatOnly ? "bg-orange-100 text-orange-900 border border-orange-300" : "bg-emerald-100 text-emerald-800"}">${isChatOnly ? (!rule.closed ? "💬 شات فقط — يجب التواصل تليفونياً معه" : "💬 شات") : "📞 مكالمة"}</span>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>
                 <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
                 ${rule.isRagabTurn ? `<span class="text-[11px] font-black bg-purple-600 text-white px-2.5 py-0.5 rounded-full">👤 دور رجب (المتابعة 3)</span>` : `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">تواصل رقم ${contactCount}</span>`}
-                ${(phoneDupCounts[normalizeWaPhone(l.phone)] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ رقم مكرر (${phoneDupCounts[normalizeWaPhone(l.phone)]} مرات)</span>` : ""}
+                ${leadHasRealPhone && (phoneDupCounts[normalizeWaPhone(l.phone)] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ رقم مكرر (${phoneDupCounts[normalizeWaPhone(l.phone)]} مرات)</span>` : ""}
+                ${normUser && (userDupCounts[normUser] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ يوزر مكرر (${userDupCounts[normUser]} مرات)</span>` : ""}
                 ${l.auditStatus === "verified" ? `<span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ تمت المراجعة</span>` : ""}
                 ${l.auditStatus === "flagged" ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ لم يتصل به</span>` : ""}
               </div>
@@ -4450,6 +4652,7 @@ notify pgrst, 'reload schema';</pre>
                 </select>
                 ${waPhone ? `<a href="https://wa.me/${waPhone}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">واتساب</a>` : ""}
                 ${cleanDigits ? `<a href="tel:${cleanDigits}" class="px-3 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 text-white text-xs font-bold">اتصال 📞</a>` : ""}
+                ${!leadHasRealPhone ? `<button type="button" data-add-phone="${l.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">📱 إضافة رقم الموبايل</button>` : ""}
               </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" data-quote-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">عرض سعر</button>
@@ -4626,22 +4829,14 @@ notify pgrst, 'reload schema';</pre>
       listEl.querySelectorAll("[data-edit-lead]").forEach(btn => {
         btn.addEventListener("click", () => {
           const lead = crmLeads.find(x => x.id === btn.dataset.editLead);
-          if (lead) {
-            editingLeadId = lead.id;
-            document.getElementById("crm-phone").value = lead.phone || "";
-            document.getElementById("crm-name").value = lead.name || "";
-            document.getElementById("crm-channel").value = lead.channel || (lead.contactedByPhone === false ? "chat" : "call");
-            document.getElementById("crm-replied").value = lead.replied === false ? "no" : "yes";
-            document.getElementById("crm-source").value = lead.source || "فيسبوك";
-            document.getElementById("crm-rep").value = lead.salesRep || config.salesReps[0];
-            document.getElementById("crm-date").value = lead.date || formatDateISO(new Date());
-            document.getElementById("crm-status").value = lead.status || "followup";
-            document.getElementById("crm-notes").value = lead.notes || "";
-            document.getElementById("crm-form-title").textContent = "تعديل بيانات ومتابعة العميل";
-            document.getElementById("crm-save-btn-text").textContent = "حفظ التعديلات";
-            document.getElementById("btn-crm-cancel-edit").classList.remove("hidden");
-            window.scrollTo({ top: 0, behavior: "smooth" });
-          }
+          if (lead) populateCrmFormForEdit(lead, false);
+        });
+      });
+
+      listEl.querySelectorAll("[data-add-phone]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lead = crmLeads.find(x => x.id === btn.dataset.addPhone);
+          if (lead) populateCrmFormForEdit(lead, true);
         });
       });
 
@@ -4745,7 +4940,7 @@ notify pgrst, 'reload schema';</pre>
         return [
           idx + 1,
           l.name || "بدون اسم",
-          String(l.phone || ""),
+          String([hasRealPhone(l) ? l.phone : "", l.waUsername || ""].filter(Boolean).join(" / ") || l.phone || ""),
           l.source || "سوشيال ميديا",
           l.salesRep || "",
           isChat ? "شات / رسائل" : "مكالمة تليفونية",
@@ -6690,31 +6885,55 @@ notify pgrst, 'reload schema';</pre>
         crmPhoneInput.addEventListener("input", checkCrmPhoneDuplicateUI);
         crmPhoneInput.addEventListener("change", checkCrmPhoneDuplicateUI);
       }
+      const crmUsernameInput = document.getElementById("crm-username");
+      if (crmUsernameInput) {
+        crmUsernameInput.addEventListener("input", checkCrmPhoneDuplicateUI);
+        crmUsernameInput.addEventListener("change", checkCrmPhoneDuplicateUI);
+      }
+      document.getElementById("btn-crm-mode-phone")?.addEventListener("click", () => setCrmIdMode("phone"));
+      document.getElementById("btn-crm-mode-username")?.addEventListener("click", () => setCrmIdMode("username", true));
 
       document.getElementById("btn-crm-save").addEventListener("click", () => {
         const phone = document.getElementById("crm-phone").value.trim();
-        if (!phone) {
-          showToast("يرجى إدخال رقم تليفون العميل أولاً", "error");
+        const rawUserInput = document.getElementById("crm-username")?.value.trim() || "";
+        const cleanUser = normalizeWaUsername(rawUserInput);
+        const waUsername = cleanUser ? `@${cleanUser}` : "";
+
+        if (crmIdMode === "phone" && !phone && !waUsername) {
+          showToast("يرجى إدخال رقم تليفون العميل أو التحويل لوضع يوزر واتساب", "error");
           document.getElementById("crm-phone").focus();
           return;
         }
-        const duplicateLeads = checkCrmPhoneDuplicateUI();
-        if (duplicateLeads.length > 0) {
-          const dup = duplicateLeads[0];
+        if (crmIdMode === "username" && !waUsername && !phone) {
+          showToast("يرجى إدخال يوزر الواتساب (@username) أولاً", "error");
+          document.getElementById("crm-username")?.focus();
+          return;
+        }
+
+        const dupCheck = checkCrmPhoneDuplicateUI();
+        if (dupCheck.blocked) {
+          if (dupCheck.kind === "dummy") {
+            showToast("⚠️ ممنوع تسجيل رقم وهمي — اختار «يوزر واتساب» واكتب اليوزر بدلاً منه", "error");
+            document.getElementById("crm-phone").focus();
+            return;
+          }
+          const dup = dupCheck.dups[0];
           const stLabel = (CRM_STATUS_META[dup.status] || CRM_STATUS_META.followup).label;
-          showToast(`⚠️ الرقم مسجّل بالفعل عند ${dup.salesRep || "موظف آخر"} — ممنوع التكرار`, "error");
+          const labelWord = dupCheck.kind === "username_dup" ? `يوزر الواتساب (${waUsername})` : `الرقم (${phone})`;
+          showToast(`⚠️ ${labelWord} مسجّل بالفعل عند ${dup.salesRep || "موظف آخر"} — ممنوع التكرار`, "error");
           const wantView = confirm(
-            `⚠️ تنبيه: الرقم (${phone}) مسجّل بالفعل في النظام!\n\n` +
+            `⚠️ تنبيه: ${labelWord} مسجّل بالفعل في النظام!\n\n` +
             `• اسم العميل: ${dup.name || "بدون اسم"}\n` +
             `• الموظف المسئول: ${dup.salesRep || "غير محدد"}\n` +
             `• الحالة: ${stLabel}\n` +
             `• تاريخ التواصل: ${dup.date || "-"}\n\n` +
-            `لا يمكن تكرار الرقم حتى لا يتداخل شغل الموظفين.\n` +
+            `لا يمكن التكرار حتى لا يتداخل شغل الموظفين.\n` +
             `اضغط (OK / موافق) لعرض كارت العميل الموجود الآن.`
           );
           if (wantView) jumpToExistingLead(dup.id);
           return;
         }
+
         const existingLead = editingLeadId ? crmLeads.find(x => x.id === editingLeadId) : null;
         const channelVal = document.getElementById("crm-channel").value;
         const repliedVal = document.getElementById("crm-replied").value === "yes";
@@ -6724,8 +6943,10 @@ notify pgrst, 'reload schema';</pre>
         }
         const notesVal = document.getElementById("crm-notes").value.trim();
         const entry = {
+          ...(existingLead || {}),
           id: editingLeadId || `LEAD-${Date.now()}`,
           phone,
+          waUsername,
           name: document.getElementById("crm-name").value.trim(),
           channel: channelVal,
           contactedByPhone: channelVal === "call",
