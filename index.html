@@ -1081,6 +1081,8 @@
           </div>
         </div>
 
+        <div id="crm-phone-dup-alert" class="hidden mt-3 p-3.5 rounded-xl bg-red-50 border-2 border-red-400 text-xs text-red-900 space-y-2"></div>
+
         <div class="mt-3.5 flex justify-end">
           <button type="button" id="btn-crm-save" class="flex items-center gap-2 px-6 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-sm font-extrabold shadow-md shadow-brand-500/20 transition-all">
             <i data-lucide="save" class="w-4 h-4"></i>
@@ -1139,8 +1141,13 @@
                 <span>تصدير Excel (.xlsx)</span>
               </button>
             </div>
+            <button type="button" id="btn-crm-spot-audit" class="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-sm">
+              <span>🔍 مراجعة عشوائية (5 عملاء)</span>
+            </button>
           </div>
         </div>
+
+        <div id="crm-spot-audit-panel" class="hidden mb-4"></div>
 
         <div id="crm-leads-list" class="space-y-3"></div>
       </div>
@@ -1800,7 +1807,8 @@ notify pgrst, 'reload schema';</pre>
     const STORAGE_KEYS = {
       CONFIG: "nest_home_config_v2",
       ARCHIVE: "nest_home_archive_v2",
-      CRM: "nest_home_crm_v2"
+      CRM: "nest_home_crm_v2",
+      WA_INSIGHTS: "nest_home_wa_insights_v1"
     };
 
     function safeLoad(key, fallback) {
@@ -1854,6 +1862,7 @@ notify pgrst, 'reload schema';</pre>
     config.supabaseUrl = cleanSupabaseUrl(config.supabaseUrl);
     let archive = safeLoad(STORAGE_KEYS.ARCHIVE, []);
     let crmLeads = safeLoad(STORAGE_KEYS.CRM, []);
+    let waInsights = safeLoad(STORAGE_KEYS.WA_INSIGHTS, {});
     let editingLeadId = null;
     let isAdminUnlocked = false;
     let activeTab = "builder";
@@ -2128,6 +2137,53 @@ notify pgrst, 'reload schema';</pre>
           safeSave(STORAGE_KEYS.CRM, crmLeads);
         } else if (!map.crm_leads && crmLeads.length > 0) {
           await cloudUpsertRow("crm_leads", crmLeads);
+        }
+
+        {
+          let mergedWa = (map.wa_insights && typeof map.wa_insights === "object" && !Array.isArray(map.wa_insights))
+            ? { ...map.wa_insights }
+            : (waInsights && typeof waInsights === "object" ? { ...waInsights } : {});
+          Object.keys(map).forEach(k => {
+            if (!k.startsWith("wa_insight_")) return;
+            const rawPhone = k.slice("wa_insight_".length);
+            const norm = normalizeWaPhone(rawPhone);
+            if (!norm) return;
+            const entry = map[k];
+            if (!entry || typeof entry !== "object") return;
+            let parsedAi = {};
+            let rawAiText = "";
+            if (typeof entry.aiB64 === "string" && entry.aiB64.trim()) {
+              try {
+                const binStr = atob(entry.aiB64.trim());
+                const bytes = Uint8Array.from(binStr, c => c.charCodeAt(0));
+                rawAiText = new TextDecoder("utf-8").decode(bytes);
+              } catch (e) {}
+            } else if (typeof entry.aiRaw === "string" && entry.aiRaw.trim()) {
+              rawAiText = entry.aiRaw;
+            }
+            if (rawAiText) {
+              try {
+                const cleaned = rawAiText.replace(/```json/gi, "").replace(/```/g, "").trim();
+                const match = cleaned.match(/\{[\s\S]*\}/);
+                if (match) parsedAi = JSON.parse(match[0]);
+              } catch (e) {}
+            }
+            const nextObj = {
+              lastMessage: parsedAi.lastMessage || entry.lastMessage || "",
+              lastSender: entry.lastSender || (entry.sender_type === "contact" || entry.sender_type === "user" || entry.event === "message.received" ? "client" : "agent"),
+              lastMessageAt: entry.lastMessageAt || entry.updatedAt || "",
+              aiTag: parsedAi.aiTag || entry.aiTag || "",
+              aiSummary: parsedAi.aiSummary || entry.aiSummary || "",
+              aiNextStep: parsedAi.aiNextStep || entry.aiNextStep || ""
+            };
+            const prevTs = new Date(mergedWa[norm]?.lastMessageAt || 0).getTime();
+            const nextTs = new Date(nextObj.lastMessageAt || 0).getTime();
+            if (!mergedWa[norm] || nextTs >= prevTs) {
+              mergedWa[norm] = { ...(mergedWa[norm] || {}), ...nextObj };
+            }
+          });
+          waInsights = mergedWa;
+          safeSave(STORAGE_KEYS.WA_INSIGHTS, waInsights);
         }
 
         if (map.ad_conversations && typeof map.ad_conversations === "object" && !isPushingConfig) {
@@ -3407,6 +3463,7 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-form-title").textContent = "تسجيل عميل جديد (مكالمة أو شات — يبدأ عند نبهان)";
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
+      checkCrmPhoneDuplicateUI();
     }
 
     function renderStrictDailyMonitor(selectedRep) {
@@ -3653,6 +3710,245 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    function runSpotAudit() {
+      const panel = document.getElementById("crm-spot-audit-panel");
+      if (!panel) return;
+      const fRep = document.getElementById("crm-filter-rep")?.value || "all";
+      const pool = crmLeads.filter(l =>
+        !isLeadNotCalledByPhone(l) &&
+        (fRep === "all" || l.salesRep === fRep) &&
+        (l.phone || "").trim().length >= 8
+      );
+      if (pool.length === 0) {
+        panel.classList.remove("hidden");
+        panel.innerHTML = `
+          <div class="p-4 rounded-2xl bg-indigo-50 border border-indigo-200 text-indigo-900 flex items-center justify-between gap-2">
+            <span class="text-xs font-extrabold">لا توجد مكالمات تليفونية مسجلة حالياً لإجراء مراجعة عشوائية عليها.</span>
+            <button type="button" id="btn-close-spot-audit" class="text-xs font-bold text-indigo-700 hover:underline">إغلاق</button>
+          </div>
+        `;
+        document.getElementById("btn-close-spot-audit")?.addEventListener("click", () => panel.classList.add("hidden"));
+        return;
+      }
+
+      // Shuffle and pick up to 5
+      const shuffled = [...pool].sort(() => Math.random() - 0.5);
+      const sample = shuffled.slice(0, 5);
+
+      panel.classList.remove("hidden");
+      panel.innerHTML = `
+        <div class="p-4 rounded-2xl bg-indigo-50 border-2 border-indigo-300 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-sm font-black text-indigo-950">🔍 قرعة المراجعة العشوائية (${sample.length} عملاء)</h4>
+              <p class="text-[11px] font-bold text-indigo-700">ابعت رسالة تأكيد لطيفة من رقم الشركة أو اتصل للتأكد إن الموظف تواصل فعلاً مع العميل.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button type="button" id="btn-reshuffle-audit" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">قرعة جديدة</button>
+              <button type="button" id="btn-close-spot-audit" class="px-2.5 py-1.5 rounded-lg bg-white border border-indigo-200 text-indigo-800 text-xs font-bold">إغلاق</button>
+            </div>
+          </div>
+          <div class="space-y-2">
+            ${sample.map(l => {
+              const cleanDigits = (l.phone || "").replace(/[^0-9]/g, "");
+              const waPhone = cleanDigits.startsWith("0") ? `2${cleanDigits}` : cleanDigits;
+              const msg = `أهلاً بحضرتك يا فندم، معاك إدارة نست هوم، بنتابع مع حضرتك بخصوص مكالمة ${l.salesRep || "فريق المبيعات"} — هل وصلت لحضرتك كل التفاصيل؟`;
+              const statusBadge = l.auditStatus === "verified"
+                ? `<span class="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ تمت المراجعة</span>`
+                : (l.auditStatus === "flagged" ? `<span class="text-[10px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ لم يتصل به</span>` : "");
+              return `
+                <div class="p-3 rounded-xl bg-white border border-indigo-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-xs font-extrabold text-ink-900">${l.name || "عميل بدون اسم"}</span>
+                    <span dir="ltr" class="text-xs font-mono font-bold bg-slate-100 px-2 py-0.5 rounded">${l.phone}</span>
+                    <span class="text-[11px] font-bold text-slate-600">المسئول: <strong class="text-ink-900">${l.salesRep}</strong></span>
+                    <span dir="ltr" class="text-[11px] text-slate-400 font-bold">${l.date || ""}</span>
+                    ${statusBadge}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${waPhone ? `<a href="https://wa.me/${waPhone}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">رسالة تأكيد واتساب</a>` : ""}
+                    ${cleanDigits ? `<a href="tel:${cleanDigits}" class="px-2.5 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-bold">اتصال</a>` : ""}
+                    <button type="button" data-audit-mark="${l.id}|verified" class="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-800 hover:bg-emerald-100 text-[11px] font-extrabold">✓ اتصل فعلاً</button>
+                    <button type="button" data-audit-mark="${l.id}|flagged" class="px-2.5 py-1.5 rounded-lg bg-red-50 border border-red-300 text-red-700 hover:bg-red-100 text-[11px] font-extrabold">⚠️ لم يتصل</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btn-reshuffle-audit")?.addEventListener("click", runSpotAudit);
+      document.getElementById("btn-close-spot-audit")?.addEventListener("click", () => panel.classList.add("hidden"));
+      panel.querySelectorAll("[data-audit-mark]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const [leadId, st] = btn.dataset.auditMark.split("|");
+          const item = crmLeads.find(x => x.id === leadId);
+          if (!item) return;
+          item.auditStatus = st;
+          item.auditedAt = new Date().toISOString();
+          item.updatedAt = item.auditedAt;
+          if (st === "flagged") {
+            item.channel = "chat";
+            item.contactedByPhone = false;
+          }
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          cloudPushCrm();
+          renderCrmView();
+          btn.closest("div.p-3")?.classList.add(st === "verified" ? "bg-emerald-50" : "bg-red-50");
+          showToast(st === "verified" ? "تم توثيق المراجعة: مكالمة حقيقية ✓" : "تم تسجيل تنبيه: الموظف لم يتصل به وتحويله لشات فقط ⚠️");
+        });
+      });
+    }
+
+    const WA_AI_TAG_META = {
+      hot:        { label: "🔥 عميل جاد جداً",     cls: "bg-emerald-600 text-white" },
+      thinking:   { label: "⏳ بيفكر / متردد",      cls: "bg-amber-500 text-white" },
+      price_only: { label: "💸 سأل عن السعر وسكت", cls: "bg-orange-500 text-white" },
+      issue:      { label: "⚠️ خطأ / تأخر في الرد", cls: "bg-red-600 text-white" },
+      lost:       { label: "غير مهتم",             cls: "bg-slate-500 text-white" }
+    };
+
+    function normalizeWaPhone(p) {
+      const ascii = String(p || "").replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+      const d = ascii.replace(/[^0-9]/g, "");
+      return d.length >= 10 ? d.slice(-10) : d;
+    }
+
+    function findDuplicateLeadsByPhone(rawPhone, excludeLeadId = null) {
+      const norm = normalizeWaPhone(rawPhone);
+      if (!norm || norm.length < 8) return [];
+      return crmLeads.filter(l => l.id !== excludeLeadId && normalizeWaPhone(l.phone) === norm);
+    }
+
+    function jumpToExistingLead(leadId) {
+      const target = crmLeads.find(x => x.id === leadId);
+      if (!target) return;
+      const searchEl = document.getElementById("crm-search");
+      const statusEl = document.getElementById("crm-filter-status");
+      const repEl = document.getElementById("crm-filter-rep");
+      if (statusEl) statusEl.value = "all";
+      if (repEl) repEl.value = "all";
+      if (searchEl) searchEl.value = target.phone || target.name || "";
+      renderCrm();
+      const listEl = document.getElementById("crm-list");
+      if (listEl) listEl.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+
+    function checkCrmPhoneDuplicateUI() {
+      const input = document.getElementById("crm-phone");
+      const alertBox = document.getElementById("crm-phone-dup-alert");
+      if (!input || !alertBox) return [];
+      const dups = findDuplicateLeadsByPhone(input.value, editingLeadId);
+      if (!dups.length) {
+        alertBox.classList.add("hidden");
+        alertBox.innerHTML = "";
+        input.classList.remove("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+        return [];
+      }
+      input.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+      const first = dups[0];
+      const stMeta = CRM_STATUS_META[first.status] || CRM_STATUS_META.followup;
+      alertBox.classList.remove("hidden");
+      alertBox.innerHTML = `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="space-y-1">
+            <div class="font-black text-red-700 text-sm">⚠️ تنبيه: الرقم ده مسجّل بالفعل في النظام! (ممنوع التكرار)</div>
+            <div class="font-bold text-red-900">
+              العميل: <span class="underline">${first.name || "بدون اسم"}</span> •
+              الموظف المسئول: <span class="bg-red-600 text-white px-2 py-0.5 rounded-md font-black">${first.salesRep || "غير محدد"}</span> •
+              الحالة: <span class="font-extrabold">${stMeta.label}</span> •
+              بتاريخ: <span dir="ltr">${first.date || "-"}</span>
+              ${dups.length > 1 ? `<span class="text-red-700 font-black"> (+ ${dups.length - 1} سجل آخر)</span>` : ""}
+            </div>
+            ${first.notes ? `<div class="text-[11px] text-red-800 bg-white/80 rounded-lg px-2.5 py-1 border border-red-200">آخر ملاحظة: ${first.notes}</div>` : ""}
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <button type="button" id="btn-dup-view" class="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-extrabold text-xs">عرض كارت العميل</button>
+            <button type="button" id="btn-dup-edit" class="px-3 py-1.5 rounded-lg bg-white hover:bg-red-100 text-red-800 border border-red-300 font-extrabold text-xs">فتح للتعديل</button>
+          </div>
+        </div>
+      `;
+      const viewBtn = document.getElementById("btn-dup-view");
+      if (viewBtn) viewBtn.addEventListener("click", () => jumpToExistingLead(first.id));
+      const editBtn = document.getElementById("btn-dup-edit");
+      if (editBtn) {
+        editBtn.addEventListener("click", () => {
+          editingLeadId = first.id;
+          document.getElementById("crm-phone").value = first.phone || "";
+          document.getElementById("crm-name").value = first.name || "";
+          document.getElementById("crm-channel").value = first.channel || (first.contactedByPhone === false ? "chat" : "call");
+          document.getElementById("crm-replied").value = first.replied === false ? "no" : "yes";
+          document.getElementById("crm-source").value = first.source || "فيسبوك";
+          document.getElementById("crm-rep").value = first.salesRep || config.salesReps[0];
+          document.getElementById("crm-date").value = first.date || formatDateISO(new Date());
+          document.getElementById("crm-status").value = first.status || "followup";
+          document.getElementById("crm-notes").value = first.notes || "";
+          document.getElementById("crm-form-title").textContent = "تعديل بيانات ومتابعة العميل الموجود";
+          document.getElementById("crm-save-btn-text").textContent = "حفظ التعديلات";
+          document.getElementById("btn-crm-cancel-edit").classList.remove("hidden");
+          checkCrmPhoneDuplicateUI();
+          showToast("تم فتح كارت العميل الموجود للتعديل بدلاً من التكرار");
+        });
+      }
+      return dups;
+    }
+
+    function getWaInsightForLead(lead) {
+      const norm = normalizeWaPhone(lead.phone);
+      if (norm && waInsights && typeof waInsights === "object") {
+        for (const [k, val] of Object.entries(waInsights)) {
+          if (normalizeWaPhone(k) === norm && val && typeof val === "object") {
+            return val;
+          }
+        }
+      }
+      if (lead.lastWaMessage || lead.aiSummary) {
+        return {
+          lastMessage: lead.lastWaMessage || "",
+          lastSender: lead.lastWaSender || "client",
+          lastMessageAt: lead.lastWaAt || "",
+          aiTag: lead.aiTag || "",
+          aiSummary: lead.aiSummary || "",
+          aiNextStep: lead.aiNextStep || ""
+        };
+      }
+      return null;
+    }
+
+    function renderWaInsightBox(lead) {
+      const ins = getWaInsightForLead(lead);
+      if (!ins || (!ins.lastMessage && !ins.aiSummary)) {
+        return `
+          <div class="flex justify-end">
+            <button type="button" data-open-wa-note="${lead.id}" class="text-[11px] font-bold text-teal-700 hover:bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">+ تسجيل آخر رسالة واتساب / ملاحظة AI</button>
+          </div>
+          <div id="wa-edit-${lead.id}" class="hidden p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2"></div>
+        `;
+      }
+      const tagMeta = WA_AI_TAG_META[ins.aiTag] || null;
+      const isClientLast = ins.lastSender !== "agent";
+      const timeStr = ins.lastMessageAt ? new Date(ins.lastMessageAt).toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
+      return `
+        <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-1.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="text-[11px] font-extrabold ${isClientLast ? "text-amber-800" : "text-teal-800"}">
+                ${isClientLast ? "💬 آخر رسالة من العميل:" : "↩️ آخر رد من الموظف:"}
+              </span>
+              ${tagMeta ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${tagMeta.cls}">${tagMeta.label}</span>` : ""}
+              ${timeStr ? `<span class="text-[10px] font-bold text-slate-500">${timeStr}</span>` : ""}
+            </div>
+            <button type="button" data-open-wa-note="${lead.id}" class="text-[10px] font-bold text-teal-700 hover:underline">تحديث الرسالة</button>
+          </div>
+          ${ins.lastMessage ? `<p class="text-xs font-bold text-ink-900 bg-white border border-teal-100 rounded-lg px-2.5 py-1.5 leading-relaxed">"${ins.lastMessage.replace(/</g, '&lt;')}"</p>` : ""}
+          ${ins.aiSummary ? `<p class="text-[11px] font-bold text-slate-700 leading-relaxed">🤖 <strong>تحليل الـ AI:</strong> ${ins.aiSummary.replace(/</g, '&lt;')}</p>` : ""}
+          ${ins.aiNextStep ? `<p class="text-[11px] font-extrabold text-indigo-800">👉 <strong>الخطوة الجاية:</strong> ${ins.aiNextStep.replace(/</g, '&lt;')}</p>` : ""}
+          <div id="wa-edit-${lead.id}" class="hidden pt-2 border-t border-teal-200 space-y-2"></div>
+        </div>
+      `;
+    }
+
     function renderCrmView() {
       const repSel = document.getElementById("crm-rep");
       const prevRep = repSel.value;
@@ -3721,6 +4017,11 @@ notify pgrst, 'reload schema';</pre>
         return;
       }
 
+      const phoneDupCounts = {};
+      crmLeads.forEach(item => {
+        const n = normalizeWaPhone(item.phone);
+        if (n && n.length >= 8) phoneDupCounts[n] = (phoneDupCounts[n] || 0) + 1;
+      });
       listEl.innerHTML = filtered.map(l => {
         const meta = CRM_STATUS_META[l.status] || CRM_STATUS_META.followup;
         const rule = getLeadFollowupRule(l);
@@ -3769,6 +4070,9 @@ notify pgrst, 'reload schema';</pre>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>
                 <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
                 ${rule.isRagabTurn ? `<span class="text-[11px] font-black bg-purple-600 text-white px-2.5 py-0.5 rounded-full">👤 دور رجب (المتابعة 3)</span>` : `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">تواصل رقم ${contactCount}</span>`}
+                ${(phoneDupCounts[normalizeWaPhone(l.phone)] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ رقم مكرر (${phoneDupCounts[normalizeWaPhone(l.phone)]} مرات)</span>` : ""}
+                ${l.auditStatus === "verified" ? `<span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ تمت المراجعة</span>` : ""}
+                ${l.auditStatus === "flagged" ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ لم يتصل به</span>` : ""}
               </div>
               <div class="text-[11px] text-slate-500 font-bold">
                 المسئول: <span class="text-ink-900">${l.salesRep}</span> • ${l.source || "سوشيال"} • <span dir="ltr">${l.date || "-"}</span>
@@ -3776,6 +4080,8 @@ notify pgrst, 'reload schema';</pre>
             </div>
 
             ${l.notes ? `<p class="text-xs sm:text-sm text-slate-700 bg-white border border-slate-100 rounded-lg p-2.5 leading-relaxed">${l.notes}</p>` : ""}
+
+            ${renderWaInsightBox(l)}
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div class="flex items-center gap-1.5">
@@ -3795,6 +4101,71 @@ notify pgrst, 'reload schema';</pre>
           </div>
         `;
       }).join("");
+
+      // Quick inline editor for last WhatsApp message / manual AI note
+      listEl.querySelectorAll("[data-open-wa-note]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const leadId = btn.dataset.openWaNote;
+          const lead = crmLeads.find(x => x.id === leadId);
+          const box = document.getElementById(`wa-edit-${leadId}`);
+          if (!lead || !box) return;
+          if (!box.classList.contains("hidden")) {
+            box.classList.add("hidden");
+            return;
+          }
+          const cur = getWaInsightForLead(lead) || {};
+          box.classList.remove("hidden");
+          box.innerHTML = `
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <select data-wa-sender="${leadId}" class="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold">
+                <option value="client" ${cur.lastSender !== "agent" ? "selected" : ""}>آخر رسالة من: العميل</option>
+                <option value="agent" ${cur.lastSender === "agent" ? "selected" : ""}>آخر رسالة من: الموظف</option>
+              </select>
+              <select data-wa-tag="${leadId}" class="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold">
+                <option value="">تقييم المحادثة (اختياري)</option>
+                <option value="hot" ${cur.aiTag === "hot" ? "selected" : ""}>🔥 عميل جاد جداً</option>
+                <option value="thinking" ${cur.aiTag === "thinking" ? "selected" : ""}>⏳ بيفكر / متردد</option>
+                <option value="price_only" ${cur.aiTag === "price_only" ? "selected" : ""}>💸 سأل عن السعر وسكت</option>
+                <option value="issue" ${cur.aiTag === "issue" ? "selected" : ""}>⚠️ خطأ / تأخر في الرد</option>
+                <option value="lost" ${cur.aiTag === "lost" ? "selected" : ""}>غير مهتم</option>
+              </select>
+            </div>
+            <input type="text" data-wa-msg="${leadId}" value="${(cur.lastMessage || "").replace(/"/g, '&quot;')}" placeholder="آخر رسالة واتساب بين الموظف والعميل..." class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold" />
+            <input type="text" data-wa-sum="${leadId}" value="${(cur.aiSummary || "").replace(/"/g, '&quot;')}" placeholder="ملاحظة سريعة / تقييم الـ AI (اختياري)..." class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-medium" />
+            <div class="flex items-center justify-end gap-1.5">
+              <button type="button" data-wa-cancel="${leadId}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold">إلغاء</button>
+              <button type="button" data-wa-save="${leadId}" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold">حفظ ومزامنة ✓</button>
+            </div>
+          `;
+          box.querySelector(`[data-wa-cancel="${leadId}"]`)?.addEventListener("click", () => box.classList.add("hidden"));
+          box.querySelector(`[data-wa-save="${leadId}"]`)?.addEventListener("click", async () => {
+            const norm = normalizeWaPhone(lead.phone);
+            const entry = {
+              lastMessage: box.querySelector(`[data-wa-msg="${leadId}"]`).value.trim(),
+              lastSender: box.querySelector(`[data-wa-sender="${leadId}"]`).value,
+              lastMessageAt: new Date().toISOString(),
+              aiTag: box.querySelector(`[data-wa-tag="${leadId}"]`).value,
+              aiSummary: box.querySelector(`[data-wa-sum="${leadId}"]`).value.trim(),
+              aiNextStep: cur.aiNextStep || ""
+            };
+            if (norm) {
+              waInsights[norm] = entry;
+              safeSave(STORAGE_KEYS.WA_INSIGHTS, waInsights);
+              await cloudUpsertRow("wa_insights", waInsights);
+            }
+            lead.lastWaMessage = entry.lastMessage;
+            lead.lastWaSender = entry.lastSender;
+            lead.lastWaAt = entry.lastMessageAt;
+            lead.aiTag = entry.aiTag;
+            lead.aiSummary = entry.aiSummary;
+            lead.updatedAt = entry.lastMessageAt;
+            safeSave(STORAGE_KEYS.CRM, crmLeads);
+            await cloudPushCrm();
+            renderCrmView();
+            showToast("تم حفظ آخر رسالة واتساب ومزامنتها للسحابة ✓");
+          });
+        });
+      });
 
       // 1-click button to mark a chat-only lead as contacted by phone today
       listEl.querySelectorAll("[data-mark-called]").forEach(btn => {
@@ -5902,11 +6273,34 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-download-deploy-html").addEventListener("click", downloadDeployableHtml);
 
       // CRM Events
+      const crmPhoneInput = document.getElementById("crm-phone");
+      if (crmPhoneInput) {
+        crmPhoneInput.addEventListener("input", checkCrmPhoneDuplicateUI);
+        crmPhoneInput.addEventListener("change", checkCrmPhoneDuplicateUI);
+      }
+
       document.getElementById("btn-crm-save").addEventListener("click", () => {
         const phone = document.getElementById("crm-phone").value.trim();
         if (!phone) {
           showToast("يرجى إدخال رقم تليفون العميل أولاً", "error");
           document.getElementById("crm-phone").focus();
+          return;
+        }
+        const duplicateLeads = checkCrmPhoneDuplicateUI();
+        if (duplicateLeads.length > 0) {
+          const dup = duplicateLeads[0];
+          const stLabel = (CRM_STATUS_META[dup.status] || CRM_STATUS_META.followup).label;
+          showToast(`⚠️ الرقم مسجّل بالفعل عند ${dup.salesRep || "موظف آخر"} — ممنوع التكرار`, "error");
+          const wantView = confirm(
+            `⚠️ تنبيه: الرقم (${phone}) مسجّل بالفعل في النظام!\n\n` +
+            `• اسم العميل: ${dup.name || "بدون اسم"}\n` +
+            `• الموظف المسئول: ${dup.salesRep || "غير محدد"}\n` +
+            `• الحالة: ${stLabel}\n` +
+            `• تاريخ التواصل: ${dup.date || "-"}\n\n` +
+            `لا يمكن تكرار الرقم حتى لا يتداخل شغل الموظفين.\n` +
+            `اضغط (OK / موافق) لعرض كارت العميل الموجود الآن.`
+          );
+          if (wantView) jumpToExistingLead(dup.id);
           return;
         }
         const existingLead = editingLeadId ? crmLeads.find(x => x.id === editingLeadId) : null;
@@ -5956,6 +6350,10 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-filter-status").addEventListener("change", renderCrmView);
       document.getElementById("crm-filter-rep").addEventListener("change", renderCrmView);
       document.getElementById("btn-crm-export-csv").addEventListener("click", exportCrmCsv);
+      document.getElementById("btn-crm-spot-audit")?.addEventListener("click", () => {
+        runSpotAudit();
+        document.getElementById("crm-spot-audit-panel")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
       // CRM Excel Export Period selector
       const crmExportPeriod = document.getElementById("crm-export-period");
       const crmCustomDates = document.getElementById("crm-export-custom-dates");
