@@ -515,6 +515,23 @@
               </div>
             </div>
 
+            <!-- Per-Unit Price Override (Normal Tier ONLY — Internal Reason Never Shown to Client) -->
+            <div id="unit-normal-price-override-box" class="mb-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-300 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <label for="input-unit-custom-price" class="text-xs font-extrabold text-amber-950">تعديل سعر هذه الوحدة (اختياري — بند النورمال فقط)</label>
+                <button type="button" id="btn-unit-reset-price" class="hidden text-[11px] font-extrabold text-brand-700 hover:underline">إرجاع لسعر السيستم</button>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <input type="number" min="0" step="50" id="input-unit-custom-price" dir="ltr" placeholder="اتركه فارغاً لسعر السيستم الرسمي" class="w-full px-3 py-2 rounded-lg bg-white border border-amber-300 text-ink-900 text-sm font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+                <div>
+                  <input type="text" id="input-unit-price-reason" placeholder="سبب التعديل / رسالة لأحمد صفوت (داخلي — لا يظهر للعميل)..." class="w-full px-3 py-2 rounded-lg bg-white border border-amber-300 text-ink-900 text-xs font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+              </div>
+              <div id="unit-price-diff-hint" class="hidden rounded-lg px-2.5 py-1.5 text-[11px] font-bold"></div>
+            </div>
+
             <!-- Live Unit Price Preview + Add Button -->
             <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 pt-3 border-t border-slate-100">
               <div>
@@ -634,16 +651,8 @@
               </div>
             </div>
 
-            <!-- Custom Price Override (Internal Only — Never Shown on Customer Contract) -->
-            <div class="mb-4 p-3 rounded-xl bg-white/5 border border-white/15 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <label for="input-custom-price" class="text-[11px] font-extrabold text-amber-300">تعديل السعر المتفق عليه (داخلي — لا يظهر للعميل)</label>
-                <button type="button" id="btn-clear-custom-price" class="hidden text-[10px] font-bold text-slate-300 hover:text-white underline">إرجاع لسعر السيستم</button>
-              </div>
-              <input type="number" min="0" step="50" id="input-custom-price" dir="ltr" placeholder="اتركه فارغاً لسعر السيستم الرسمي" class="w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 text-sm font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-amber-400" />
-              <textarea id="input-price-reason" rows="2" placeholder="سبب التعديل / رسالة داخلية لأحمد صفوت (مقاس خاص، خصم إضافي، إلخ — لا تُطبع في العقد)..." class="hidden w-full px-3 py-2 rounded-lg bg-white/10 border border-white/20 text-white placeholder-slate-400 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-amber-400"></textarea>
-              <div id="custom-price-status-box" class="hidden rounded-lg p-2.5 text-[11px] font-bold leading-relaxed"></div>
-            </div>
+            <!-- Per-Unit Price Override Status (Internal Only — Never Shown on Customer Contract) -->
+            <div id="custom-price-status-box" class="hidden mb-4 rounded-xl p-3 text-[11px] font-bold leading-relaxed"></div>
 
             <div class="flex items-baseline justify-between mb-4">
               <span class="text-sm font-bold text-slate-300">الإجمالي النهائي للعقد</span>
@@ -2364,17 +2373,39 @@ notify pgrst, 'reload schema';</pre>
       return total;
     }
 
+    function getEffectiveItemTotal(item, tierId) {
+      const official = calculateUnitBasePrice(item, tierId) + calculateAddonsTotal(item.selectedAddons);
+      if (tierId === "normal" && Number(item.customUnitTotal) > 0) {
+        return { official, effective: Math.round(Number(item.customUnitTotal)), overridden: Math.round(Number(item.customUnitTotal)) !== official };
+      }
+      return { official, effective: official, overridden: false };
+    }
+
     function calculateDraftTotals() {
+      let systemSubtotal = 0;
       let subtotal = 0;
       let totalPhysicalUnits = 0;
+      let hasCustomUnit = false;
+      let hasLowerUnit = false;
+      let hasHigherUnit = false;
+      const itemReasons = [];
       const tierObj = getTierObj(draft.pricingTier);
       const isBogo = tierObj && tierObj.type === "bogo";
 
       for (const item of draft.items) {
-        const base = calculateUnitBasePrice(item, draft.pricingTier);
-        const addonsTotal = calculateAddonsTotal(item.selectedAddons);
-        subtotal += base + addonsTotal;
+        const res = getEffectiveItemTotal(item, draft.pricingTier);
+        systemSubtotal += res.official;
+        subtotal += res.effective;
         totalPhysicalUnits += (isBogo ? 2 : 1);
+        if (res.overridden) {
+          hasCustomUnit = true;
+          if (res.effective < res.official) hasLowerUnit = true;
+          if (res.effective > res.official) hasHigherUnit = true;
+          const desc = getUnitDescriptionText(item).split("—")[0].trim();
+          const diff = res.effective - res.official;
+          const reasonPart = item.priceChangeReason ? ` (${item.priceChangeReason})` : "";
+          itemReasons.push(`${desc}: ${formatEGP(res.official)} ← ${formatEGP(res.effective)} ج.م [${diff > 0 ? "+" : ""}${formatEGP(diff)}]${reasonPart}`);
+        }
       }
 
       const discPct = Math.max(0, Math.min(5, Number(draft.discountPercent) || 0));
@@ -2383,19 +2414,24 @@ notify pgrst, 'reload schema';</pre>
         draft.freeInstall = false;
       }
 
+      const systemDiscount = Math.round(systemSubtotal * (discPct / 100));
       const discountAmount = Math.round(subtotal * (discPct / 100));
       const shippingCost = !draft.includeShipping ? 0 : (draft.freeShipping ? 0 : config.services.shipping);
       const installCost = !draft.includeInstall ? 0 : (draft.freeInstall ? 0 : config.services.installation);
-      const systemGrandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
+      const systemGrandTotal = Math.max(0, systemSubtotal - systemDiscount + shippingCost + installCost);
+      const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
 
-      const rawCustom = Number(draft.customGrandTotal);
-      const hasCustomPrice = Number.isFinite(rawCustom) && rawCustom > 0 && Math.round(rawCustom) !== systemGrandTotal;
-      const grandTotal = hasCustomPrice ? Math.round(rawCustom) : systemGrandTotal;
+      const hasCustomPrice = hasCustomUnit;
       const priceDelta = grandTotal - systemGrandTotal;
-      const isLowerThanSystem = hasCustomPrice && grandTotal < systemGrandTotal;
-      const isHigherThanSystem = hasCustomPrice && grandTotal > systemGrandTotal;
+      const isLowerThanSystem = hasLowerUnit || (hasCustomUnit && grandTotal < systemGrandTotal);
+      const isHigherThanSystem = hasHigherUnit && !isLowerThanSystem;
       const approvalStatus = !isLowerThanSystem ? "not_required" : (draft.approvalStatus || "pending");
       const needsAdminApproval = isLowerThanSystem && approvalStatus !== "approved";
+      if (itemReasons.length > 0) {
+        draft.priceChangeReason = itemReasons.join(" | ");
+      } else if (!hasCustomUnit) {
+        draft.priceChangeReason = "";
+      }
 
       const p1Pct = Number(config.paymentRatios?.p1) || 70;
       const p2Pct = Number(config.paymentRatios?.p2) || 25;
@@ -2744,9 +2780,52 @@ notify pgrst, 'reload schema';</pre>
         cabSel.value = builderUnit.cabinetId || cabs[0].id;
       }
 
+      updateBuilderUnitPriceUI();
+    }
+
+    function updateBuilderUnitPriceUI() {
       const liveBase = calculateUnitBasePrice(builderUnit, draft.pricingTier);
       const liveAddons = calculateAddonsTotal(builderUnit.selectedAddons);
-      document.getElementById("live-unit-price").textContent = formatEGP(liveBase + liveAddons);
+      const officialTotal = liveBase + liveAddons;
+      const isNormal = draft.pricingTier === "normal";
+
+      const box = document.getElementById("unit-normal-price-override-box");
+      const pInput = document.getElementById("input-unit-custom-price");
+      const rInput = document.getElementById("input-unit-price-reason");
+      const resetBtn = document.getElementById("btn-unit-reset-price");
+      const hint = document.getElementById("unit-price-diff-hint");
+
+      if (box) box.classList.toggle("hidden", !isNormal);
+      let displayTotal = officialTotal;
+
+      if (isNormal && pInput) {
+        pInput.placeholder = `السعر الرسمي: ${formatEGP(officialTotal)} ج.م (اتركه فارغاً أو عدّله)`;
+        const rawVal = Number(pInput.value);
+        const hasOverride = Number.isFinite(rawVal) && rawVal > 0 && Math.round(rawVal) !== officialTotal;
+        if (resetBtn) resetBtn.classList.toggle("hidden", !(Number.isFinite(rawVal) && rawVal > 0));
+        if (hasOverride) {
+          displayTotal = Math.round(rawVal);
+          const diff = displayTotal - officialTotal;
+          if (hint) {
+            hint.classList.remove("hidden");
+            if (diff > 0) {
+              hint.className = "rounded-lg px-2.5 py-1.5 text-[11px] font-bold bg-sky-100 text-sky-900 border border-sky-300";
+              hint.innerHTML = `📈 أعلى من سعر السيستم بـ <strong>+${formatEGP(diff)} ج.م</strong> — مسموح تلقائياً بدون حظر الطباعة (السبب داخلي لأحمد صفوت فقط).`;
+            } else {
+              hint.className = "rounded-lg px-2.5 py-1.5 text-[11px] font-bold bg-red-100 text-red-900 border border-red-300";
+              hint.innerHTML = `🔒 تخفيض عن سعر السيستم بـ <strong>${formatEGP(diff)} ج.م</strong> — يتطلب <strong>كتابة السبب</strong> وموافقة أحمد صفوت قبل تحميل الـ PDF أو الطباعة (لن يظهر للعميل).`;
+            }
+          }
+        } else if (hint) {
+          hint.classList.add("hidden");
+          hint.innerHTML = "";
+        }
+      } else if (hint) {
+        hint.classList.add("hidden");
+        hint.innerHTML = "";
+      }
+
+      document.getElementById("live-unit-price").textContent = formatEGP(displayTotal);
     }
 
     function getUnitDescriptionText(item) {
@@ -2788,8 +2867,12 @@ notify pgrst, 'reload schema';</pre>
       }
 
       list.innerHTML = draft.items.map((item, idx) => {
-        const base = calculateUnitBasePrice(item, draft.pricingTier);
+        const priceInfo = getEffectiveItemTotal(item, draft.pricingTier);
         const addonsTotal = calculateAddonsTotal(item.selectedAddons);
+        const unitDiff = priceInfo.effective - priceInfo.official;
+        const overrideBadge = priceInfo.overridden
+          ? `<div class="mt-1.5 text-[11px] font-bold px-2.5 py-1 rounded-lg border ${unitDiff < 0 ? 'bg-red-50 border-red-200 text-red-800' : 'bg-sky-50 border-sky-200 text-sky-900'}">${unitDiff < 0 ? '🔒 تخفيض وحدة' : '📈 زيادة وحدة'}: الرسمي ${formatEGP(priceInfo.official)} ← المتفق عليه <strong>${formatEGP(priceInfo.effective)} ج.م</strong> (${unitDiff > 0 ? '+' : ''}${formatEGP(unitDiff)})${item.priceChangeReason ? ` — 💬 ${item.priceChangeReason}` : ''} <span class="text-[10px] opacity-75">(داخلي فقط)</span></div>`
+          : "";
         const addonBadges = config.addons
           .filter(a => (item.selectedAddons[a.id] || 0) > 0)
           .map(a => {
@@ -2808,10 +2891,11 @@ notify pgrst, 'reload schema';</pre>
                 <p class="text-xs font-bold text-slate-600 mt-1">الخامة واللون: <span class="text-ink-900">بورديوم كود ${item.colorCode} (${item.colorName})</span></p>
                 ${item.notes ? `<p class="text-xs text-slate-500 mt-0.5">ملاحظات: ${item.notes}</p>` : ""}
                 ${addonBadges ? `<div class="flex flex-wrap gap-1.5 mt-2">${addonBadges}</div>` : ""}
+                ${overrideBadge}
                 ${totals.isBogo ? `<div class="mt-2 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-800 text-[11px] font-extrabold">+ وحدة ثانية مطابقة (مجاني - ${curTier.badge})</div>` : ""}
               </div>
               <div class="text-left shrink-0 flex flex-col items-end gap-2">
-                <span class="text-base font-black text-brand-600">${formatEGP(base + addonsTotal)} <span class="text-[11px]">ج</span></span>
+                <span class="text-base font-black text-brand-600">${formatEGP(priceInfo.effective)} <span class="text-[11px]">ج</span></span>
                 <button type="button" data-remove-item="${item.uid}" class="text-xs font-bold text-red-600 hover:text-red-700 hover:bg-red-50 px-2 py-1 rounded-lg transition-colors">حذف</button>
               </div>
             </div>
@@ -2922,19 +3006,8 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("pay-25").textContent = `${formatEGP(totals.pay2)} ج.م`;
       document.getElementById("pay-5").textContent = `${formatEGP(totals.pay3)} ج.م`;
 
-      // Custom price override UI (internal only)
-      const cpInput = document.getElementById("input-custom-price");
-      const cpReason = document.getElementById("input-price-reason");
-      const cpClear = document.getElementById("btn-clear-custom-price");
+      // Per-unit price override summary status (internal only)
       const cpStatus = document.getElementById("custom-price-status-box");
-      if (cpInput && document.activeElement !== cpInput) {
-        cpInput.value = (Number(draft.customGrandTotal) > 0) ? String(Math.round(Number(draft.customGrandTotal))) : "";
-      }
-      if (cpReason && document.activeElement !== cpReason) {
-        cpReason.value = draft.priceChangeReason || "";
-      }
-      if (cpClear) cpClear.classList.toggle("hidden", !(Number(draft.customGrandTotal) > 0));
-      if (cpReason) cpReason.classList.toggle("hidden", !totals.hasCustomPrice);
       if (cpStatus) {
         if (!totals.hasCustomPrice) {
           cpStatus.classList.add("hidden");
@@ -3146,7 +3219,9 @@ notify pgrst, 'reload schema';</pre>
         `;
       } else {
         draft.items.forEach(item => {
-          const basePrice = calculateUnitBasePrice(item, draft.pricingTier);
+          const itemTotals = getEffectiveItemTotal(item, draft.pricingTier);
+          const itemAddonsSum = calculateAddonsTotal(item.selectedAddons);
+          const basePrice = Math.max(0, itemTotals.effective - itemAddonsSum);
           const addonLines = [];
           const addonPrices = [];
           config.addons.forEach(a => {
@@ -6214,9 +6289,7 @@ notify pgrst, 'reload schema';</pre>
           builderUnit.customHeight = Number(document.getElementById("custom-height").value) || 50;
           builderUnit.customDrawers = Number(document.getElementById("custom-drawers").value) || 0;
           builderUnit.customDoors = Number(document.getElementById("custom-doors").value) || 0;
-          const liveBase = calculateUnitBasePrice(builderUnit, draft.pricingTier);
-          const liveAddons = calculateAddonsTotal(builderUnit.selectedAddons);
-          document.getElementById("live-unit-price").textContent = formatEGP(liveBase + liveAddons);
+          updateBuilderUnitPriceUI();
         });
       });
 
@@ -6309,12 +6382,37 @@ notify pgrst, 'reload schema';</pre>
           selectedAddons: { ...builderUnit.selectedAddons },
           notes: builderUnit.notes.trim()
         };
+        if (draft.pricingTier === "normal") {
+          const pInput = document.getElementById("input-unit-custom-price");
+          const rInput = document.getElementById("input-unit-price-reason");
+          const officialTotal = calculateUnitBasePrice(newItem, "normal") + calculateAddonsTotal(newItem.selectedAddons);
+          const customVal = Number(pInput?.value);
+          const reasonVal = (rInput?.value || "").trim();
+          if (Number.isFinite(customVal) && customVal > 0 && Math.round(customVal) !== officialTotal) {
+            const roundedCustom = Math.round(customVal);
+            if (roundedCustom < officialTotal && !reasonVal) {
+              showToast("يرجى كتابة سبب التخفيض لأحمد صفوت قبل إضافة الوحدة (لن يظهر للعميل)", "error");
+              if (rInput) rInput.focus();
+              return;
+            }
+            newItem.customUnitTotal = roundedCustom;
+            newItem.officialUnitTotal = officialTotal;
+            newItem.priceChangeReason = reasonVal;
+            if (roundedCustom < officialTotal) {
+              draft.approvalStatus = "pending";
+            }
+          }
+          if (pInput) pInput.value = "";
+          if (rInput) rInput.value = "";
+        }
         draft.items.push(newItem);
         builderUnit.selectedAddons = {};
         builderUnit.notes = "";
         document.getElementById("input-unit-notes").value = "";
         renderBuilderAll();
-        showToast("تمت إضافة الوحدة إلى العقد بنجاح");
+        showToast(newItem.customUnitTotal && newItem.customUnitTotal < newItem.officialUnitTotal
+          ? "تمت إضافة الوحدة بتخفيض — سيتطلب العقد موافقة أحمد صفوت قبل الطباعة ⏳"
+          : "تمت إضافة الوحدة إلى العقد بنجاح");
       });
 
       document.getElementById("chk-include-shipping").addEventListener("change", e => {
@@ -6345,35 +6443,18 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-back-to-builder").addEventListener("click", () => switchTab("builder"));
       document.getElementById("btn-save-contract").addEventListener("click", saveCurrentContract);
       document.getElementById("btn-save-from-preview").addEventListener("click", saveCurrentContract);
-      const cpInputEl = document.getElementById("input-custom-price");
-      if (cpInputEl) {
-        cpInputEl.addEventListener("input", (e) => {
-          const v = Number(e.target.value);
-          const prev = Number(draft.customGrandTotal) || 0;
-          draft.customGrandTotal = (Number.isFinite(v) && v > 0) ? Math.round(v) : null;
-          if (draft.customGrandTotal !== prev && draft.approvalStatus === "approved") {
-            draft.approvalStatus = "pending";
-          }
-          if (draft.customGrandTotal !== prev && draft.approvalStatus === "rejected") {
-            draft.approvalStatus = "pending";
-          }
-          renderDiscountAndSummary();
-        });
+      const unitCustomPriceEl = document.getElementById("input-unit-custom-price");
+      if (unitCustomPriceEl) {
+        unitCustomPriceEl.addEventListener("input", updateBuilderUnitPriceUI);
       }
-      const cpReasonEl = document.getElementById("input-price-reason");
-      if (cpReasonEl) {
-        cpReasonEl.addEventListener("input", (e) => {
-          draft.priceChangeReason = e.target.value;
-        });
-      }
-      const cpClearEl = document.getElementById("btn-clear-custom-price");
-      if (cpClearEl) {
-        cpClearEl.addEventListener("click", () => {
-          draft.customGrandTotal = null;
-          draft.priceChangeReason = "";
-          draft.approvalStatus = "not_required";
-          draft.adminApprovalNote = "";
-          renderDiscountAndSummary();
+      const unitResetPriceEl = document.getElementById("btn-unit-reset-price");
+      if (unitResetPriceEl) {
+        unitResetPriceEl.addEventListener("click", () => {
+          const pEl = document.getElementById("input-unit-custom-price");
+          const rEl = document.getElementById("input-unit-price-reason");
+          if (pEl) pEl.value = "";
+          if (rEl) rEl.value = "";
+          updateBuilderUnitPriceUI();
         });
       }
 
