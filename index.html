@@ -964,6 +964,9 @@
       <!-- Strict Daily Performance & 24h Alarm Monitor -->
       <div id="crm-strict-monitor" class="space-y-3"></div>
 
+      <!-- Ad Conversations vs Recorded Leads Comparison (Count Only — No Spend) -->
+      <div id="crm-ad-conversations-card"></div>
+
       <!-- CRM KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
         <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
@@ -1655,6 +1658,12 @@ notify pgrst, 'reload schema';</pre>
       supabaseUrl: PRECONFIGURED_SUPABASE_URL,
       supabaseKey: PRECONFIGURED_SUPABASE_KEY,
       paymentRatios: { p1: 70, p2: 25, p3: 5 },
+      adConversations: {
+        campaignName: "20-12-2026",
+        count: 115,
+        startDate: "2026-12-20",
+        updatedAt: ""
+      },
       tiers: [
         {
           id: "normal",
@@ -2119,6 +2128,20 @@ notify pgrst, 'reload schema';</pre>
           safeSave(STORAGE_KEYS.CRM, crmLeads);
         } else if (!map.crm_leads && crmLeads.length > 0) {
           await cloudUpsertRow("crm_leads", crmLeads);
+        }
+
+        if (map.ad_conversations && typeof map.ad_conversations === "object" && !isPushingConfig) {
+          const remoteTs = new Date(map.ad_conversations.updatedAt || 0).getTime();
+          const localTs = new Date(config.adConversations?.updatedAt || 0).getTime();
+          if (remoteTs >= localTs && typeof Number(map.ad_conversations.count) === "number") {
+            config.adConversations = {
+              campaignName: map.ad_conversations.campaignName || config.adConversations?.campaignName || "20-12-2026",
+              count: Math.max(0, Number(map.ad_conversations.count) || 0),
+              startDate: map.ad_conversations.startDate || config.adConversations?.startDate || "",
+              updatedAt: map.ad_conversations.updatedAt || ""
+            };
+            safeSave(STORAGE_KEYS.CONFIG, config);
+          }
         }
 
         updateArchiveBadges();
@@ -3513,6 +3536,123 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    function renderAdConversationsCard() {
+      const card = document.getElementById("crm-ad-conversations-card");
+      if (!card) return;
+      const ad = config.adConversations || { campaignName: "20-12-2026", count: 115, startDate: "2026-12-20", updatedAt: "" };
+      const adCount = Math.max(0, Number(ad.count) || 0);
+      const startDate = (ad.startDate || "").trim();
+
+      const recordedLeads = startDate
+        ? crmLeads.filter(l => (l.date || "") >= startDate)
+        : crmLeads;
+      const recordedCount = recordedLeads.length;
+      const calledCount = recordedLeads.filter(l => !isLeadNotCalledByPhone(l)).length;
+      const gapCount = Math.max(0, adCount - recordedCount);
+      const pct = adCount > 0 ? Math.min(100, Math.round((recordedCount / adCount) * 100)) : 100;
+
+      const barColor = pct >= 90 ? "bg-emerald-500" : (pct >= 60 ? "bg-amber-500" : "bg-red-500");
+      const gapBoxCls = gapCount > 0
+        ? "bg-red-50 border-red-200 text-red-900"
+        : "bg-emerald-50 border-emerald-200 text-emerald-900";
+
+      card.innerHTML = `
+        <div class="bg-white rounded-2xl border border-blue-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-black text-base">📢</span>
+              <div>
+                <h3 class="text-sm font-extrabold text-ink-900">مقارنة محادثات الإعلان مع المتابعة</h3>
+                <p class="text-[11px] font-bold text-slate-500">
+                  الحملة: <span class="text-ink-900">${ad.campaignName || "غير محددة"}</span>
+                  ${startDate ? ` • بداية العد من: <span dir="ltr" class="text-ink-900">${startDate}</span>` : ""}
+                </p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              ${isAdminUnlocked
+                ? `<button type="button" id="btn-toggle-ad-edit" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">تحديث عدد المحادثات</button>`
+                : `<button type="button" id="btn-open-admin-for-ad" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold">تعديل العدد (إدارة 🔒)</button>`
+              }
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+            <div class="p-3 rounded-xl bg-blue-50 border border-blue-200">
+              <p class="text-[11px] font-bold text-blue-800">محادثات الإعلان</p>
+              <p class="text-2xl font-black text-blue-900 mt-0.5">${adCount}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <p class="text-[11px] font-bold text-slate-600">المسجّل في المتابعة</p>
+              <p class="text-2xl font-black text-ink-900 mt-0.5">${recordedCount}</p>
+              <p class="text-[10px] font-bold text-slate-500 mt-0.5">منهم ${calledCount} مكالمة فعلية</p>
+            </div>
+            <div class="p-3 rounded-xl border ${gapBoxCls}">
+              <p class="text-[11px] font-extrabold">${gapCount > 0 ? "🚨 الفرق (لم يُسجَّل)" : "✅ الفرق"}</p>
+              <p class="text-2xl font-black mt-0.5">${gapCount}</p>
+              <p class="text-[10px] font-bold mt-0.5">${gapCount > 0 ? "محادثات ناقصة في المتابعة" : "تم تسجيل كل المحادثات"}</p>
+            </div>
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 flex flex-col justify-center">
+              <div class="flex items-center justify-between text-[11px] font-extrabold text-slate-700 mb-1.5">
+                <span>نسبة التغطية</span>
+                <span>${pct}%</span>
+              </div>
+              <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                <div class="h-full ${barColor} rounded-full transition-all" style="width:${pct}%"></div>
+              </div>
+            </div>
+          </div>
+
+          <div id="ad-conv-edit-panel" class="hidden pt-3 border-t border-slate-100 grid grid-cols-1 sm:grid-cols-4 gap-2.5 items-end">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">اسم الحملة</label>
+              <input type="text" id="adm-ad-campaign" value="${(ad.campaignName || "").replace(/"/g, '&quot;')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">عدد المحادثات من الإعلان</label>
+              <input type="number" min="0" id="adm-ad-count" value="${adCount}" class="w-full px-3 py-2 rounded-xl border-2 border-blue-400 bg-blue-50/40 text-xs font-black text-center" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-700 mb-1">حساب المسجّل من تاريخ</label>
+              <input type="date" id="adm-ad-start" value="${startDate}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+            </div>
+            <button type="button" id="btn-save-ad-conv" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">حفظ ومزامنة ✓</button>
+          </div>
+        </div>
+      `;
+
+      const toggleBtn = document.getElementById("btn-toggle-ad-edit");
+      if (toggleBtn) {
+        toggleBtn.addEventListener("click", () => {
+          document.getElementById("ad-conv-edit-panel")?.classList.toggle("hidden");
+        });
+      }
+
+      const openAdminBtn = document.getElementById("btn-open-admin-for-ad");
+      if (openAdminBtn) {
+        openAdminBtn.addEventListener("click", () => {
+          switchTab("admin");
+          showToast("أدخل الرقم السري للإدارة لتحديث عدد محادثات الإعلان");
+        });
+      }
+
+      const saveBtn = document.getElementById("btn-save-ad-conv");
+      if (saveBtn) {
+        saveBtn.addEventListener("click", async () => {
+          const campaignName = (document.getElementById("adm-ad-campaign").value || "").trim() || "حملة";
+          const count = Math.max(0, Number(document.getElementById("adm-ad-count").value) || 0);
+          const newStartDate = (document.getElementById("adm-ad-start").value || "").trim();
+          const nowIso = new Date().toISOString();
+          config.adConversations = { campaignName, count, startDate: newStartDate, updatedAt: nowIso };
+          safeSave(STORAGE_KEYS.CONFIG, config);
+          renderAdConversationsCard();
+          await cloudPushConfig();
+          await cloudUpsertRow("ad_conversations", config.adConversations);
+          showToast(`تم تحديث عدد محادثات الإعلان إلى ${count} ومزامنته للسحابة ✓`);
+        });
+      }
+    }
+
     function renderCrmView() {
       const repSel = document.getElementById("crm-rep");
       const prevRep = repSel.value;
@@ -3530,6 +3670,7 @@ notify pgrst, 'reload schema';</pre>
       }
 
       renderStrictDailyMonitor(filterRepSel.value);
+      renderAdConversationsCard();
 
       const total = crmLeads.length;
       const activeCount = crmLeads.filter(l => !isLeadActionTaken(l)).length;
