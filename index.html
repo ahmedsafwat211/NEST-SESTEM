@@ -1039,19 +1039,23 @@
           <button type="button" id="btn-crm-cancel-edit" class="hidden px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-slate-600 hover:bg-slate-100">إلغاء التعديل</button>
         </div>
 
-        <!-- 3-Stage Follow-up Rules Strip -->
-        <div class="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-2 text-[11px] font-bold">
+        <!-- Parallel Sales Follow-up Rules Strip (Nabhan & Ragab — 40 calls/day each) -->
+        <div class="mb-4 p-3 rounded-xl bg-slate-50 border border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px] font-bold">
           <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-orange-200 text-orange-900">
             <span class="w-6 h-6 rounded-full bg-orange-500 text-white flex items-center justify-center font-black shrink-0">24س</span>
-            <span><strong>لم يرد:</strong> إنذار بعد <strong>24 ساعة</strong> للمتابعة (نبهان)</span>
+            <span><strong>لم يرد / عرض سعر / شات:</strong> متابعة أو مكالمة خلال <strong>24 ساعة</strong></span>
           </div>
           <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-blue-200 text-blue-900">
             <span class="w-6 h-6 rounded-full bg-blue-600 text-white flex items-center justify-center font-black shrink-0">48س</span>
-            <span><strong>رد (المرة 1):</strong> إنذار بعد <strong>48 ساعة</strong> للمتابعة الثانية (نبهان)</span>
+            <span><strong>بيفكر / جاري المتابعة:</strong> إنذار متابعة بعد <strong>48 ساعة</strong> (أو ميعاد مخصص)</span>
           </div>
           <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-purple-200 text-purple-900">
-            <span class="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center font-black shrink-0">72س</span>
-            <span><strong>بعد المرة 2 بدون أكشن:</strong> إنذار بعد <strong>3 أيام</strong> → <strong>دور رجب</strong></span>
+            <span class="w-6 h-6 rounded-full bg-purple-600 text-white flex items-center justify-center font-black shrink-0">📋</span>
+            <span><strong>حجز معاينة:</strong> يقفل الإنذار ويُنبّه في <strong>يوم المعاينة</strong> لتحويله لعقد</span>
+          </div>
+          <div class="flex items-center gap-2 bg-white p-2 rounded-lg border border-amber-200 text-amber-900">
+            <span class="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center font-black shrink-0">3×</span>
+            <span><strong>3 محاولات بدون نتيجة:</strong> مقترح تحويل للموظف الآخر لفرصة تانية</span>
           </div>
         </div>
 
@@ -1119,6 +1123,16 @@
               <option value="lost">غير مهتم / ملغي</option>
             </select>
           </div>
+          <div>
+            <label class="block text-xs font-bold text-indigo-800 mb-1">ميعاد متابعة مخصص (اختياري)</label>
+            <input type="date" id="crm-next-followup" class="w-full px-3 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50/30 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <p class="text-[10px] text-slate-500 mt-0.5">لو العميل قال «كلمني يوم كذا» يتأجل الإنذار لليوم ده</p>
+          </div>
+          <div id="crm-inspection-date-wrap">
+            <label class="block text-xs font-bold text-purple-800 mb-1">تاريخ المعاينة (في حالة حجز معاينة) 📋</label>
+            <input type="date" id="crm-inspection-date" class="w-full px-3 py-2.5 rounded-xl border border-purple-200 bg-purple-50/30 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-purple-500" />
+            <p class="text-[10px] text-slate-500 mt-0.5">يظهر إنذار في يوم المعاينة للتأكد هل اتعملت وتحولت لعقد</p>
+          </div>
           <div class="sm:col-span-2 lg:col-span-4">
             <label class="block text-xs font-bold text-slate-700 mb-1">ملاحظات المكالمة وما تم الاتفاق عليه</label>
             <textarea id="crm-notes" rows="2" placeholder="اكتب ملخص كلام العميل: المقاس المطلوب، هل اتبعت له عرض سعر، سبب التأجيل، ملاحظات المعاينة..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-500"></textarea>
@@ -1154,8 +1168,8 @@
               <option value="all">كل الحالات والمراحل</option>
               <option value="overdue">🚨 متأخر الآن (مطلوب تواصل فوري)</option>
               <option value="inactive_48h">⏰ لم يتم المتابعة / التعديل منذ يومين+</option>
-              <option value="ragab_stage3">👤 دور رجب (المتابعة الثالثة - 72 ساعة)</option>
-              <option value="nabhan_stage">👤 مهام نبهان (المرحلة 1 و 2)</option>
+              <option value="inspection_due">📋 معاينات اليوم / تحتاج متابعة</option>
+              <option value="suggest_reassign">🔄 مقترح تحويل لموظف آخر (3+ محاولات)</option>
               <option value="not_called">💬 شات فقط (لم يتم الاتصال تليفونياً)</option>
               <option value="no_phone">👤 يوزر واتساب فقط (بدون رقم حقيقي)</option>
               <option value="new">جديد</option>
@@ -3720,9 +3734,27 @@ notify pgrst, 'reload schema';</pre>
       const bar = document.getElementById("global-alarms-bar");
       if (!bar) return;
       const inactiveLeads = crmLeads.filter(isLeadInactive48h);
+      const dueInspections = crmLeads.filter(l => {
+        if (l.status !== "inspection" || !l.inspectionDate) return false;
+        const d = getDaysUntilISODate(l.inspectionDate);
+        return d !== null && d <= 0;
+      });
       const { dueNow, upcoming2d } = getAllActivePaymentAlarms();
 
       const blocks = [];
+
+      if (dueInspections.length > 0) {
+        const names = dueInspections.slice(0, 2).map(x => `${x.name || x.phone || x.waUsername || "عميل"} (${x.inspectionDate})`).join(" • ");
+        blocks.push(`
+          <div class="px-4 py-3 rounded-2xl bg-purple-700 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div class="space-y-0.5">
+              <div class="text-xs sm:text-sm font-black">📋 تنبيه معاينة اليوم: يوجد ${dueInspections.length} عميل ميعاد معاينته النهارده أو فاتت — تأكد هل اتعملت واتحولت لعقد ولا لسه بيفكر!</div>
+              <div class="text-[11px] text-purple-100 font-bold">${names}${dueInspections.length > 2 ? ` (+ ${dueInspections.length - 2} آخرين)` : ""}</div>
+            </div>
+            <button type="button" id="btn-alarm-view-inspections" class="px-3.5 py-1.5 rounded-xl bg-white text-purple-800 hover:bg-purple-50 text-xs font-black shrink-0 self-start sm:self-center">عرض المعاينات (${dueInspections.length})</button>
+          </div>
+        `);
+      }
 
       if (inactiveLeads.length > 0) {
         blocks.push(`
@@ -3771,6 +3803,12 @@ notify pgrst, 'reload schema';</pre>
       bar.classList.remove("hidden");
       bar.innerHTML = blocks.join("");
 
+      document.getElementById("btn-alarm-view-inspections")?.addEventListener("click", () => {
+        switchTab("crm");
+        const stSel = document.getElementById("crm-filter-status");
+        if (stSel) stSel.value = "inspection_due";
+        renderCrmView();
+      });
       document.getElementById("btn-alarm-view-inactive")?.addEventListener("click", () => {
         switchTab("crm");
         const stSel = document.getElementById("crm-filter-status");
@@ -4102,16 +4140,107 @@ notify pgrst, 'reload schema';</pre>
       return Math.max(0, Math.floor(diffMs / 3600000));
     }
 
-    // Core 24h / 48h / 72h Rule Engine
-    function getLeadFollowupRule(lead) {
-      if (isLeadActionTaken(lead)) {
-        return { closed: true, thresholdHours: 0, overdue: false, stage: lead.stage || 1, ownerRole: lead.salesRep, reason: "" };
-      }
-      const hours = getLeadHoursSinceContact(lead);
-      const replied = lead.replied !== false && lead.status !== "no_answer";
-      const stage = Number(lead.stage) || 1;
+    // Core Parallel Sales Rule Engine (24h No-Reply / Quoted / Chat-Call, 48h Follow-up, Custom Date, Inspection-Day Alarm, 3-Attempt Reassign Suggestion)
+    function isLeadSuggestReassign(lead) {
+      if (!lead || isLeadActionTaken(lead)) return false;
+      return (Number(lead.contactCount) || 1) >= 3;
+    }
 
-      // Case 1: Did NOT reply -> 24 hours alarm (Nabhan)
+    function getOtherSalesRep(currentRep) {
+      const reps = Array.isArray(config.salesReps) && config.salesReps.length ? config.salesReps : ["م. محمد نبهان", "رجب"];
+      const other = reps.find(r => r !== currentRep);
+      return other || reps[0];
+    }
+
+    function getLeadFollowupRule(lead) {
+      const hours = getLeadHoursSinceContact(lead);
+      const suggestReassign = isLeadSuggestReassign(lead);
+
+      // Final closed states: Won or Lost -> completely closed
+      if (lead.status === "won" || lead.status === "lost") {
+        return { closed: true, thresholdHours: 0, overdue: false, stage: 1, isRagabTurn: false, suggestReassign: false, inspectionDue: false, ownerRole: lead.salesRep, badgeText: "", alarmText: "" };
+      }
+
+      // Inspection booked: closes normal follow-up alarm, but triggers alarm ON inspection day!
+      if (lead.status === "inspection") {
+        const inspDate = lead.inspectionDate || "";
+        const diff = inspDate ? getDaysUntilISODate(inspDate) : null;
+        if (diff !== null && diff <= 0) {
+          return {
+            closed: false,
+            thresholdHours: 0,
+            hoursPassed: hours,
+            remainingHours: 0,
+            overdue: true,
+            inspectionDue: true,
+            stage: 1,
+            isRagabTurn: false,
+            suggestReassign: false,
+            ownerRole: lead.salesRep,
+            badgeText: `📋 ميعاد المعاينة: ${inspDate}`,
+            alarmText: diff === 0
+              ? `📋 ميعاد المعاينة النهارده (${inspDate})! هل المعاينة اتعملت وهيتحول لعقد ولا لسه بيفكر؟`
+              : `📋 ميعاد المعاينة فات منذ ${Math.abs(diff)} يوم (${inspDate}) — تأكد هل اتعملت واتحولت لعقد ولا لسه بيفكر؟`
+          };
+        }
+        return {
+          closed: true,
+          thresholdHours: 0,
+          overdue: false,
+          inspectionDue: false,
+          stage: 1,
+          isRagabTurn: false,
+          suggestReassign: false,
+          ownerRole: lead.salesRep,
+          badgeText: inspDate ? `📅 حجز معاينة يوم ${inspDate}` : "حجز معاينة ✓",
+          alarmText: ""
+        };
+      }
+
+      // Custom Follow-up Date (e.g. client said "call me Thursday / next week")
+      if (lead.nextFollowupDate) {
+        const diff = getDaysUntilISODate(lead.nextFollowupDate);
+        if (diff !== null) {
+          if (diff <= 0) {
+            return {
+              closed: false,
+              thresholdHours: 0,
+              hoursPassed: hours,
+              remainingHours: 0,
+              overdue: true,
+              customDue: true,
+              stage: 1,
+              isRagabTurn: false,
+              suggestReassign,
+              ownerRole: lead.salesRep,
+              badgeText: `📅 ميعاد المتابعة المحدد: ${lead.nextFollowupDate}`,
+              alarmText: diff === 0
+                ? `🔔 حان ميعاد المتابعة المحدد مع العميل النهارده (${lead.nextFollowupDate}) — تواصل معه الآن!`
+                : `🚨 فات ميعاد المتابعة المحدد منذ ${Math.abs(diff)} يوم (${lead.nextFollowupDate}) — تواصل فوراً!`
+            };
+          }
+          return {
+            closed: false,
+            thresholdHours: diff * 24,
+            hoursPassed: 0,
+            remainingHours: diff * 24,
+            overdue: false,
+            customScheduled: true,
+            customDaysLeft: diff,
+            stage: 1,
+            isRagabTurn: false,
+            suggestReassign,
+            ownerRole: lead.salesRep,
+            badgeText: `📅 ميعاد متابعة مخصص يوم ${lead.nextFollowupDate} (بعد ${diff} يوم)`,
+            alarmText: ""
+          };
+        }
+      }
+
+      const replied = lead.replied !== false && lead.status !== "no_answer";
+      const isChatOnly = isLeadNotCalledByPhone(lead);
+
+      // Case 1: Did NOT reply -> 24h
       if (!replied) {
         return {
           closed: false,
@@ -4119,31 +4248,50 @@ notify pgrst, 'reload schema';</pre>
           hoursPassed: hours,
           remainingHours: Math.max(0, 24 - hours),
           overdue: hours >= 24,
-          stage,
+          stage: 1,
           isRagabTurn: false,
-          ownerRole: getRepByKeyword("نبهان", lead.salesRep),
-          badgeText: "لم يرد — متابعة خلال 24 ساعة (نبهان)",
-          alarmText: `🚨 مرّ ${hours} ساعة (العميل لم يرد) — يجب إعادة التواصل فوراً (دور نبهان)!`
+          suggestReassign,
+          ownerRole: lead.salesRep,
+          badgeText: "لم يرد — متابعة خلال 24 ساعة",
+          alarmText: `🚨 مرّ ${hours} ساعة (العميل لم يرد) — مطلوب إعادة المحاولة الآن!`
         };
       }
 
-      // Case 2: Replied & already contacted 2 times without action -> Stage 3 -> 72 hours (3 days) -> RAGAB!
-      if (stage >= 3) {
+      // Case 2: Quoted (تم تقديم عرض سعر) -> 24h
+      if (lead.status === "quoted") {
         return {
           closed: false,
-          thresholdHours: 72,
+          thresholdHours: 24,
           hoursPassed: hours,
-          remainingHours: Math.max(0, 72 - hours),
-          overdue: hours >= 72,
-          stage: 3,
-          isRagabTurn: true,
-          ownerRole: getRepByKeyword("رجب", "رجب"),
-          badgeText: "المتابعة الثالثة — بعد 72 ساعة / 3 أيام (دور رجب)",
-          alarmText: `🚨 دور رجب (المكالمة الثالثة): مرّ ${hours} ساعة (أكثر من 3 أيام) والعميل لم يأخذ أكشن — اتصل فوراً!`
+          remainingHours: Math.max(0, 24 - hours),
+          overdue: hours >= 24,
+          stage: 1,
+          isRagabTurn: false,
+          suggestReassign,
+          ownerRole: lead.salesRep,
+          badgeText: "تم تقديم عرض سعر — متابعة خلال 24 ساعة",
+          alarmText: `🚨 مرّ ${hours} ساعة على تقديم عرض السعر — تواصل مع العميل الآن قبل ما يبرد!`
         };
       }
 
-      // Case 3: Replied on 1st contact -> 48 hours alarm (Nabhan 2nd follow-up)
+      // Case 3: Chat only -> Mandatory phone call after 24h
+      if (isChatOnly) {
+        return {
+          closed: false,
+          thresholdHours: 24,
+          hoursPassed: hours,
+          remainingHours: Math.max(0, 24 - hours),
+          overdue: hours >= 24,
+          stage: 1,
+          isRagabTurn: false,
+          suggestReassign,
+          ownerRole: lead.salesRep,
+          badgeText: "شات فقط — لازم مكالمة تليفونية خلال 24 ساعة",
+          alarmText: `🚨 مرّ ${hours} ساعة على تواصل الشات — لازم تكلمه مكالمة تليفونية فوراً!`
+        };
+      }
+
+      // Case 4: Thinking / Follow-up -> 48h
       return {
         closed: false,
         thresholdHours: 48,
@@ -4152,9 +4300,10 @@ notify pgrst, 'reload schema';</pre>
         overdue: hours >= 48,
         stage: 1,
         isRagabTurn: false,
-        ownerRole: getRepByKeyword("نبهان", lead.salesRep),
-        badgeText: "رد العميل — متابعة ثانية بعد 48 ساعة (نبهان)",
-        alarmText: `🚨 مرّ ${hours} ساعة (أكثر من 48 ساعة) على العميل الذي رد — مطلوب المتابعة الثانية من نبهان!`
+        suggestReassign,
+        ownerRole: lead.salesRep,
+        badgeText: "بيفكر / جاري المتابعة — إنذار بعد 48 ساعة",
+        alarmText: `🚨 مرّ ${hours} ساعة (أكثر من 48 ساعة) — مطلوب متابعة العميل الآن!`
       };
     }
 
@@ -4233,6 +4382,10 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-rep").value = lead.salesRep || config.salesReps[0];
       document.getElementById("crm-date").value = lead.date || formatDateISO(new Date());
       document.getElementById("crm-status").value = lead.status || "followup";
+      const nfEl = document.getElementById("crm-next-followup");
+      const idEl = document.getElementById("crm-inspection-date");
+      if (nfEl) nfEl.value = lead.nextFollowupDate || "";
+      if (idEl) idEl.value = lead.inspectionDate || "";
       document.getElementById("crm-notes").value = lead.notes || "";
 
       const useUsernameMode = !focusPhone && !hasRealPhone(lead) && Boolean((lead.waUsername || "").trim());
@@ -4262,8 +4415,12 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-rep").value = getRepByKeyword("نبهان", config.salesReps[0]);
       document.getElementById("crm-date").value = formatDateISO(new Date());
       document.getElementById("crm-status").value = "followup";
+      const nfEl = document.getElementById("crm-next-followup");
+      const idEl = document.getElementById("crm-inspection-date");
+      if (nfEl) nfEl.value = "";
+      if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").textContent = "تسجيل عميل جديد (مكالمة أو شات — يبدأ عند نبهان)";
+      document.getElementById("crm-form-title").textContent = "تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب)";
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       setCrmIdMode("phone", false);
@@ -4293,7 +4450,7 @@ notify pgrst, 'reload schema';</pre>
 
       const totalCallsToday = crmLeads.filter(l => l.date === todayStr && !isLeadNotCalledByPhone(l)).length;
       const overdueCount = crmLeads.filter(isLeadOverdue24h).length;
-      const ragabPending = crmLeads.filter(l => getLeadFollowupRule(l).isRagabTurn).length;
+      const suggestReassignCount = crmLeads.filter(isLeadSuggestReassign).length;
 
       const scopedChatOnlyLeads = crmLeads.filter(l =>
         isLeadNotCalledByPhone(l) &&
@@ -4378,7 +4535,7 @@ notify pgrst, 'reload schema';</pre>
           <div class="flex flex-wrap items-center gap-2">
             ${chatOnlyPendingCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 text-white">💬 ${chatOnlyPendingCount} شات فقط — إلزامي الاتصال اليوم</span>` : ""}
             ${overdueCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-red-600 text-white animate-pulse">🚨 ${overdueCount} إنذار متابعة متأخر</span>` : ""}
-            ${ragabPending > 0 ? `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-purple-100 text-purple-900 border border-purple-300">👤 ${ragabPending} عميل في مرحلة رجب (72 ساعة)</span>` : ""}
+            ${suggestReassignCount > 0 ? `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">🔄 ${suggestReassignCount} عميل مقترح تحويله للموظف الآخر (3+ محاولات)</span>` : ""}
           </div>
         </div>
       `;
@@ -4823,11 +4980,11 @@ notify pgrst, 'reload schema';</pre>
         const rule = getLeadFollowupRule(l);
         if (fStatus === "overdue" && !rule.overdue) return false;
         else if (fStatus === "inactive_48h" && !isLeadInactive48h(l)) return false;
-        else if (fStatus === "ragab_stage3" && !rule.isRagabTurn) return false;
-        else if (fStatus === "nabhan_stage" && (rule.closed || rule.isRagabTurn)) return false;
+        else if (fStatus === "inspection_due" && !rule.inspectionDue) return false;
+        else if (fStatus === "suggest_reassign" && !rule.suggestReassign) return false;
         else if (fStatus === "not_called" && !isLeadNotCalledByPhone(l)) return false;
         else if (fStatus === "no_phone" && hasRealPhone(l)) return false;
-        else if (!["all", "overdue", "inactive_48h", "ragab_stage3", "nabhan_stage", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
+        else if (!["all", "overdue", "inactive_48h", "inspection_due", "suggest_reassign", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
 
         if (fRep !== "all" && l.salesRep !== fRep) return false;
         if (q) {
@@ -4891,37 +5048,48 @@ notify pgrst, 'reload schema';</pre>
         const isChatOnly = isLeadNotCalledByPhone(l);
         const contactCount = Number(l.contactCount) || 1;
 
-        const cardBorder = rule.overdue
-          ? "border-2 border-red-500 bg-red-50/40 shadow-sm"
-          : (isChatOnly && !rule.closed
-              ? "border-2 border-orange-400 bg-orange-50/40 shadow-sm"
-              : (rule.isRagabTurn ? "border-2 border-purple-300 bg-purple-50/30" : "border border-slate-200 bg-slate-50/60 hover:bg-white"));
+        const cardBorder = rule.inspectionDue
+          ? "border-2 border-purple-500 bg-purple-50/40 shadow-sm"
+          : (rule.overdue
+              ? "border-2 border-red-500 bg-red-50/40 shadow-sm"
+              : (isChatOnly && !rule.closed
+                  ? "border-2 border-orange-400 bg-orange-50/40 shadow-sm"
+                  : "border border-slate-200 bg-slate-50/60 hover:bg-white"));
 
-        const nextActionBtnLabel = rule.isRagabTurn
-          ? "📞 تسجيل مكالمة رجب (المرة 3)"
+        const nextActionBtnLabel = rule.inspectionDue
+          ? "✅ تأكيد المعاينة (تحويل لمتابعة)"
           : (l.replied === false || l.status === "no_answer"
-              ? "📞 إعادة التواصل (تم الرد الآن)"
-              : "✅ تسجيل المتابعة الثانية → تحويل لرجب (72س)");
+              ? "📞 تسجيل محاولة تواصل جديدة"
+              : "✅ تسجيل متابعة جديدة (تجديد العداد)");
+        const otherRep = getOtherSalesRep(l.salesRep);
 
         return `
           <div class="p-4 rounded-xl transition-all space-y-2.5 ${cardBorder}">
-            ${isChatOnly && !rule.closed ? `
+            ${isChatOnly && !rule.closed && !rule.inspectionDue ? `
               <div class="px-3 py-2 rounded-lg bg-orange-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <span>⚠️ تم التواصل شات فقط — يجب التواصل تليفونياً معه اليوم!</span>
+                <span>⚠️ تم التواصل شات فقط — لازم مكالمة تليفونية خلال 24 ساعة!</span>
                 <button type="button" data-mark-called="${l.id}" class="px-3 py-1.5 rounded-md bg-white text-orange-700 hover:bg-orange-50 text-[11px] font-black shrink-0 self-start sm:self-center">📞 تم الاتصال تليفونياً ✓</button>
               </div>
             ` : ""}
             ${rule.overdue ? `
-              <div class="px-3 py-2 rounded-lg bg-red-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="px-3 py-2 rounded-lg ${rule.inspectionDue ? "bg-purple-700" : "bg-red-600"} text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>${rule.alarmText}</span>
-                <button type="button" data-advance-stage="${l.id}" class="px-3 py-1.5 rounded-md bg-white text-red-700 hover:bg-red-50 text-[11px] font-black shrink-0 self-start sm:self-center">${nextActionBtnLabel}</button>
+                <button type="button" data-advance-stage="${l.id}" class="px-3 py-1.5 rounded-md bg-white ${rule.inspectionDue ? "text-purple-800 hover:bg-purple-50" : "text-red-700 hover:bg-red-50"} text-[11px] font-black shrink-0 self-start sm:self-center">${nextActionBtnLabel}</button>
               </div>
             ` : (!rule.closed ? `
-              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold ${rule.isRagabTurn ? "text-purple-800" : "text-slate-600"}">
-                <span>⏳ ${rule.badgeText} — متبقي <strong>${rule.remainingHours} ساعة</strong> (من ${rule.thresholdHours} ساعة)</span>
+              <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
+                <span>⏳ ${rule.badgeText}${!rule.customScheduled && rule.thresholdHours ? ` — متبقي <strong>${rule.remainingHours} ساعة</strong> (من ${rule.thresholdHours} ساعة)` : ""}</span>
                 <button type="button" data-advance-stage="${l.id}" class="text-brand-700 hover:underline font-extrabold">${nextActionBtnLabel}</button>
               </div>
-            ` : "")}
+            ` : (l.status === "inspection" && l.inspectionDate ? `
+              <div class="text-[11px] font-extrabold text-purple-800">📅 حجز معاينة محدد يوم <span dir="ltr">${l.inspectionDate}</span> (الإنذار مقفول حتى يوم المعاينة)</div>
+            ` : ""))}
+            ${rule.suggestReassign ? `
+              <div class="px-3 py-2 rounded-lg bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>🔄 مقترح تحويل للموظف الآخر: تمت <strong>${contactCount} محاولات</strong> مع العميل بدون نتيجة — جرّب تحويله لـ <strong>${otherRep}</strong> لفرصة تانية</span>
+                <button type="button" data-reassign-lead="${l.id}" class="px-3 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black shrink-0 self-start sm:self-center">🔄 تحويل إلى ${otherRep}</button>
+              </div>
+            ` : ""}
 
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div class="flex items-center gap-1.5 flex-wrap">
@@ -4932,7 +5100,7 @@ notify pgrst, 'reload schema';</pre>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isChatOnly ? "bg-orange-100 text-orange-900 border border-orange-300" : "bg-emerald-100 text-emerald-800"}">${isChatOnly ? (!rule.closed ? "💬 شات فقط — يجب التواصل تليفونياً معه" : "💬 شات") : "📞 مكالمة"}</span>
                 <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>
                 <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
-                ${rule.isRagabTurn ? `<span class="text-[11px] font-black bg-purple-600 text-white px-2.5 py-0.5 rounded-full">👤 دور رجب (المتابعة 3)</span>` : `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">تواصل رقم ${contactCount}</span>`}
+                <span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">محاولة رقم ${contactCount}</span>${l.nextFollowupDate && !rule.closed ? `<span class="text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">📅 متابعة: <span dir="ltr">${l.nextFollowupDate}</span></span>` : ""}${l.inspectionDate && l.status === "inspection" ? `<span class="text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">📋 معاينة: <span dir="ltr">${l.inspectionDate}</span></span>` : ""}
                 ${leadHasRealPhone && (phoneDupCounts[normalizeWaPhone(l.phone)] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ رقم مكرر (${phoneDupCounts[normalizeWaPhone(l.phone)]} مرات)</span>` : ""}
                 ${normUser && (userDupCounts[normUser] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ يوزر مكرر (${userDupCounts[normUser]} مرات)</span>` : ""}
                 ${l.auditStatus === "verified" ? `<span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">✓ تمت المراجعة</span>` : ""}
@@ -4986,7 +5154,7 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
-      // Stage advancement button (handles 24h -> 48h -> 72h handoff to Ragab!)
+      // Log new follow-up / contact attempt (parallel sales reps — increments contactCount, clears past custom due date)
       listEl.querySelectorAll("[data-advance-stage]").forEach(btn => {
         btn.addEventListener("click", () => {
           const item = crmLeads.find(x => x.id === btn.dataset.advanceStage);
@@ -4998,26 +5166,38 @@ notify pgrst, 'reload schema';</pre>
           item.channel = "call";
           item.contactedByPhone = true;
           item.contactCount = (Number(item.contactCount) || 1) + 1;
-
-          if (item.replied === false || item.status === "no_answer") {
-            // Re-contacted after 24h no-reply -> now replied -> 48h timer (Nabhan)
-            item.replied = true;
-            item.status = "followup";
-            item.stage = 1;
-            showToast("تم تسجيل رد العميل — سيظهر إنذار المتابعة الثانية بعد 48 ساعة ✓");
-          } else if ((Number(item.stage) || 1) < 3) {
-            // 2nd follow-up done without action -> Auto-assign to RAGAB with 72h (3 days) timer!
-            item.stage = 3;
-            item.salesRep = getRepByKeyword("رجب", "رجب");
-            showToast("تم تسجيل المتابعة الثانية وتحويل العميل تلقائياً إلى رجب (إنذار بعد 72 ساعة / 3 أيام) ✓");
-          } else {
-            // 3rd follow-up by Ragab logged
-            showToast("تم تسجيل مكالمة المتابعة الثالثة بواسطة رجب وتحديث العداد ✓");
+          if (item.nextFollowupDate && getDaysUntilISODate(item.nextFollowupDate) <= 0) {
+            item.nextFollowupDate = "";
           }
-
+          if (item.status === "inspection") {
+            item.status = "followup";
+            showToast("تم تحديث حالة المعاينة إلى جاري المتابعة (إنذار بعد 48 ساعة) ✓");
+          } else {
+            showToast(`تم تسجيل محاولة التواصل رقم ${item.contactCount} وتجديد العداد ✓`);
+          }
           safeSave(STORAGE_KEYS.CRM, crmLeads);
           cloudPushCrm();
+          updateArchiveBadges();
           renderCrmView();
+        });
+      });
+
+      // Suggested 1-click reassign to the other sales rep (after 3+ attempts without result)
+      listEl.querySelectorAll("[data-reassign-lead]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = crmLeads.find(x => x.id === btn.dataset.reassignLead);
+          if (!item) return;
+          const newRep = getOtherSalesRep(item.salesRep);
+          const nowIso = new Date().toISOString();
+          item.salesRep = newRep;
+          item.lastContactAt = nowIso;
+          item.updatedAt = nowIso;
+          item.notes = (item.notes ? item.notes + " | " : "") + `[تحويل إلى ${newRep} لفرصة تانية بتاريخ ${formatDateISO(new Date())}]`;
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          cloudPushCrm();
+          updateArchiveBadges();
+          renderCrmView();
+          showToast(`تم تحويل العميل إلى ${newRep} بنجاح ✓`);
         });
       });
 
@@ -5173,7 +5353,7 @@ notify pgrst, 'reload schema';</pre>
         const rule = getLeadFollowupRule(l);
         const isChat = isLeadNotCalledByPhone(l);
         const repliedTxt = (l.replied === false || l.status === "no_answer") ? "لم يرد" : "رد العميل";
-        const stageTxt = rule.isRagabTurn ? "المرحلة 3 — دور رجب (72 ساعة)" : `المرحلة ${rule.stage} (${rule.thresholdHours} ساعة)`;
+        const stageTxt = rule.inspectionDue ? "معاينة اليوم" : (rule.suggestReassign ? `مقترح تحويل (${l.contactCount || 1} محاولات)` : (rule.badgeText || "مغلق"));
         const alarmTxt = rule.closed ? "مكتمل / مغلق" : (rule.overdue ? `متأخر (${rule.hoursSince} ساعة)` : `في الموعد (متبقي ${rule.remainingHours}س)`);
         return [
           idx + 1,
@@ -7585,6 +7765,8 @@ notify pgrst, 'reload schema';</pre>
           salesRep: document.getElementById("crm-rep").value || getRepByKeyword("نبهان", config.salesReps[0]),
           date: document.getElementById("crm-date").value || formatDateISO(new Date()),
           status: statusVal,
+          nextFollowupDate: document.getElementById("crm-next-followup")?.value || "",
+          inspectionDate: document.getElementById("crm-inspection-date")?.value || "",
           notes: notesVal,
           lastContactAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
