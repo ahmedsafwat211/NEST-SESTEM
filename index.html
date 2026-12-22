@@ -1018,10 +1018,10 @@
           <p class="text-xs font-bold text-slate-500 mb-1">تم التعاقد ✓</p>
           <p id="crm-kpi-won" class="text-2xl font-black text-emerald-600">0</p>
         </div>
-        <div class="bg-red-50 rounded-2xl border border-red-200 p-4 shadow-sm col-span-2 sm:col-span-1">
-          <p class="text-xs font-extrabold text-red-700 mb-1">🚨 متأخر (+24 ساعة)</p>
+        <button type="button" id="btn-kpi-overdue-card" class="text-right bg-red-50 hover:bg-red-100 rounded-2xl border-2 border-red-200 hover:border-red-400 p-4 shadow-sm col-span-2 sm:col-span-1 transition-all cursor-pointer">
+          <p class="text-xs font-extrabold text-red-700 mb-1">🚨 متأخر (اضغط للعرض)</p>
           <p id="crm-kpi-overdue" class="text-2xl font-black text-red-600">0</p>
-        </div>
+        </button>
       </div>
 
       <!-- Add / Edit Lead Form -->
@@ -1032,7 +1032,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (سوشيال ميديا / متابعة)</h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -4533,24 +4533,161 @@ notify pgrst, 'reload schema';</pre>
             }).join("")}
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            ${chatOnlyPendingCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 text-white">💬 ${chatOnlyPendingCount} شات فقط — إلزامي الاتصال اليوم</span>` : ""}
-            ${overdueCount > 0 ? `<span class="text-xs font-black px-2.5 py-1 rounded-lg bg-red-600 text-white animate-pulse">🚨 ${overdueCount} إنذار متابعة متأخر</span>` : ""}
-            ${suggestReassignCount > 0 ? `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 text-amber-900 border border-amber-300">🔄 ${suggestReassignCount} عميل مقترح تحويله للموظف الآخر (3+ محاولات)</span>` : ""}
+            ${chatOnlyPendingCount > 0 ? `<button type="button" id="btn-pill-chat-only" class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white cursor-pointer transition-all shadow-sm">💬 ${chatOnlyPendingCount} شات فقط — اضغط للعرض</button>` : ""}
+            ${overdueCount > 0 ? `<button type="button" id="btn-pill-overdue" class="text-xs font-black px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white animate-pulse cursor-pointer transition-all shadow-sm">🚨 ${overdueCount} إنذار متابعة متأخر — اضغط للعرض</button>` : ""}
+            ${suggestReassignCount > 0 ? `<button type="button" id="btn-pill-reassign" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-all">🔄 ${suggestReassignCount} مقترح تحويل (3+ محاولات)</button>` : ""}
           </div>
         </div>
       `;
 
-      box.innerHTML = bannerHtml + chatOnlyBannerHtml + scoreboardHtml;
+      // Performance Evaluation Cards (out of 10) + 200,000 EGP Sales Target per Engineer
+      const repSalesTarget = Math.max(1000, Number(config.repSalesTarget) || 200000);
+      const repMatchesName = (val, repName) => {
+        const a = String(val || "").trim();
+        const b = String(repName || "").trim();
+        if (!a || !b) return false;
+        if (a === b) return true;
+        if (b.includes("نبهان") && a.includes("نبهان")) return true;
+        if (b.includes("رجب") && a.includes("رجب")) return true;
+        return false;
+      };
+      const formatEngName = (rep) => {
+        const r = String(rep || "").trim();
+        if (r.startsWith("م.") || r.startsWith("مهندس")) return r;
+        return `م. ${r}`;
+      };
 
-      const filterChatBtn = document.getElementById("btn-filter-chat-only");
-      if (filterChatBtn) {
-        filterChatBtn.addEventListener("click", () => {
-          const stSel = document.getElementById("crm-filter-status");
-          if (stSel) stSel.value = "not_called";
-          renderCrmView();
-          document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
-        });
-      }
+      const perfCardsHtml = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-ink-900">🏆 تقييم أداء المهندسين والتارجت الشهري (من 10)</h3>
+              <p class="text-[11px] font-bold text-slate-500">التقييم بيتحدث تلقائياً: 4 نقاط انضباط وتعديل المتابعات + 2 نقطة تارجت المكالمات (40/يوم) + 4 نقاط تارجت المبيعات (${formatEGP(repSalesTarget)} ج.م)</p>
+            </div>
+            <button type="button" id="btn-edit-rep-sales-target" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold border border-slate-300">⚙️ تعديل التارجت (${formatEGP(repSalesTarget)} ج.م)</button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${repStats.map(r => {
+              const myLeads = crmLeads.filter(l => repMatchesName(l.salesRep, r.rep));
+              const myActive = myLeads.filter(l => !isLeadActionTaken(l));
+              const myOverdue = myActive.filter(isLeadOverdue24h).length;
+              const myChatOnly = myActive.filter(isLeadNotCalledByPhone).length;
+              const myContracts = archive.filter(c => repMatchesName(c.salesRep, r.rep));
+              const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
+              const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
+              const remainingSales = Math.max(0, repSalesTarget - achievedSales);
+
+              const cleanRate = myActive.length === 0 ? 1 : Math.max(0, 1 - ((myOverdue + myChatOnly * 0.5) / Math.max(1, myActive.length)));
+              const disciplinePts = Number((cleanRate * 4).toFixed(1));
+              const callsPts = Number((Math.min(1, r.callsToday / DAILY_CALL_TARGET) * 2).toFixed(1));
+              const salesPts = Number((Math.min(1, achievedSales / repSalesTarget) * 4).toFixed(1));
+              const totalScore = Math.min(10, Number((disciplinePts + callsPts + salesPts).toFixed(1)));
+
+              const scoreBadgeCls = totalScore >= 8.5
+                ? "bg-emerald-600 text-white"
+                : totalScore >= 6.5
+                ? "bg-blue-600 text-white"
+                : totalScore >= 4.5
+                ? "bg-amber-500 text-ink-950"
+                : "bg-red-600 text-white";
+              const scoreLabel = totalScore >= 8.5 ? "ممتاز 🔥" : totalScore >= 6.5 ? "جيد جداً 👍" : totalScore >= 4.5 ? "متوسط ⚡" : "يحتاج تظبيط 🚨";
+
+              return `
+                <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <div>
+                      <div class="text-sm font-black text-ink-900">تقييم أداء ${formatEngName(r.rep)}</div>
+                      <div class="text-[11px] font-bold text-slate-500">${myLeads.length} عميل متابعة • ${myContracts.length} عقد مسجّل</div>
+                    </div>
+                    <div class="text-left">
+                      <span class="inline-flex items-center gap-1 px-3 py-1 rounded-xl text-sm font-black ${scoreBadgeCls}">${totalScore} / 10</span>
+                      <div class="text-[10px] font-extrabold text-slate-600 mt-0.5 text-center">${scoreLabel}</div>
+                    </div>
+                  </div>
+
+                  <!-- Monthly Sales Target Progress -->
+                  <div class="bg-white rounded-lg border border-slate-200 p-2.5 space-y-1.5">
+                    <div class="flex items-center justify-between text-[11px] font-extrabold">
+                      <span class="text-slate-700">🎯 تارجت المبيعات (${formatEGP(repSalesTarget)} ج.م)</span>
+                      <span class="${salesPct >= 100 ? 'text-emerald-700' : 'text-brand-700'}">${formatEGP(achievedSales)} ج.م (${salesPct}%)</span>
+                    </div>
+                    <div class="w-full h-2.5 rounded-full bg-slate-200 overflow-hidden">
+                      <div class="h-full rounded-full ${salesPct >= 100 ? 'bg-emerald-500' : (salesPct >= 50 ? 'bg-brand-500' : 'bg-amber-500')}" style="width:${salesPct}%"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[10px] font-bold text-slate-500">
+                      <span>العقود المحسوبة: ${myContracts.length ? myContracts.map(c => c.clientName).slice(0, 2).join("، ") + (myContracts.length > 2 ? ` (+${myContracts.length - 2})` : "") : "لا توجد عقود بعد"}</span>
+                      <span>${remainingSales > 0 ? `متبقي ${formatEGP(remainingSales)} ج.م` : "حقق التارجت ✓"}</span>
+                    </div>
+                  </div>
+
+                  <!-- 3-Axis Breakdown -->
+                  <div class="grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                    <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+                      <div class="font-bold text-slate-500">الانضباط والتعديل</div>
+                      <div class="font-black text-ink-900 text-xs">${disciplinePts} / 4</div>
+                      <div class="text-[9px] font-bold ${myOverdue > 0 ? 'text-red-600' : 'text-emerald-600'}">${myOverdue > 0 ? `${myOverdue} متأخر` : "مظبوط ✓"}</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+                      <div class="font-bold text-slate-500">مكالمات اليوم</div>
+                      <div class="font-black text-ink-900 text-xs">${callsPts} / 2</div>
+                      <div class="text-[9px] font-bold text-slate-600">${r.callsToday} / ${DAILY_CALL_TARGET}</div>
+                    </div>
+                    <div class="bg-white border border-slate-200 rounded-lg p-1.5">
+                      <div class="font-bold text-slate-500">تارجت العقود</div>
+                      <div class="font-black text-ink-900 text-xs">${salesPts} / 4</div>
+                      <div class="text-[9px] font-bold text-brand-700">${salesPct}%</div>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-end gap-1.5">
+                    ${myOverdue > 0 ? `<button type="button" data-perf-rep-overdue="${r.rep}" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold">🚨 متأخراته (${myOverdue})</button>` : ""}
+                    <button type="button" data-perf-rep-all="${r.rep}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-ink-900 border border-slate-300 text-[11px] font-extrabold">عرض عملاءه</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      box.innerHTML = bannerHtml + chatOnlyBannerHtml + scoreboardHtml + perfCardsHtml;
+
+      const jumpCrmFilter = (statusVal, repVal = null) => {
+        const stSel = document.getElementById("crm-filter-status");
+        const repSel = document.getElementById("crm-filter-rep");
+        if (stSel) stSel.value = statusVal;
+        if (repVal !== null && repSel) repSel.value = repVal;
+        renderCrmView();
+        document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      };
+
+      document.getElementById("btn-filter-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
+      document.getElementById("btn-pill-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
+      document.getElementById("btn-pill-overdue")?.addEventListener("click", () => jumpCrmFilter("overdue"));
+      document.getElementById("btn-pill-reassign")?.addEventListener("click", () => jumpCrmFilter("suggest_reassign"));
+
+      box.querySelectorAll("[data-perf-rep-overdue]").forEach(btn => {
+        btn.addEventListener("click", () => jumpCrmFilter("overdue", btn.dataset.perfRepOverdue));
+      });
+      box.querySelectorAll("[data-perf-rep-all]").forEach(btn => {
+        btn.addEventListener("click", () => jumpCrmFilter("all", btn.dataset.perfRepAll));
+      });
+
+      document.getElementById("btn-edit-rep-sales-target")?.addEventListener("click", () => {
+        const cur = Number(config.repSalesTarget) || 200000;
+        const val = prompt("أدخل تارجت المبيعات الشهري لكل مهندس بالجنيه (مثال: 200000):", String(cur));
+        if (val === null) return;
+        const num = Number(String(val).replace(/[^0-9.]/g, ""));
+        if (!num || num < 1000) {
+          showToast("يرجى إدخال رقم صحيح للتارجت", "error");
+          return;
+        }
+        config.repSalesTarget = num;
+        safeSave(STORAGE_KEYS.CONFIG, config);
+        cloudPushConfig();
+        renderCrmView();
+        showToast(`تم تحديث تارجت المبيعات الشهري لكل مهندس إلى ${formatEGP(num)} ج.م ✓`);
+      });
     }
 
     function renderAdConversationsCard() {
@@ -7789,6 +7926,12 @@ notify pgrst, 'reload schema';</pre>
       });
 
       document.getElementById("btn-crm-cancel-edit").addEventListener("click", resetCrmForm);
+      document.getElementById("btn-kpi-overdue-card")?.addEventListener("click", () => {
+        const stSel = document.getElementById("crm-filter-status");
+        if (stSel) stSel.value = "overdue";
+        renderCrmView();
+        document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       document.getElementById("crm-search").addEventListener("input", renderCrmView);
       document.getElementById("crm-filter-status").addEventListener("change", renderCrmView);
       document.getElementById("crm-filter-rep").addEventListener("change", renderCrmView);
