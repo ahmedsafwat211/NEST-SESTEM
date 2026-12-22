@@ -2017,8 +2017,7 @@ notify pgrst, 'reload schema';</pre>
     const STORAGE_KEYS = {
       CONFIG: "nest_home_config_v2",
       ARCHIVE: "nest_home_archive_v2",
-      CRM: "nest_home_crm_v2",
-      WA_INSIGHTS: "nest_home_wa_insights_v1"
+      CRM: "nest_home_crm_v2"
     };
 
     function safeLoad(key, fallback) {
@@ -2072,7 +2071,6 @@ notify pgrst, 'reload schema';</pre>
     config.supabaseUrl = cleanSupabaseUrl(config.supabaseUrl);
     let archive = safeLoad(STORAGE_KEYS.ARCHIVE, []);
     let crmLeads = safeLoad(STORAGE_KEYS.CRM, []);
-    let waInsights = safeLoad(STORAGE_KEYS.WA_INSIGHTS, {});
     let editingLeadId = null;
     let isAdminUnlocked = false;
     let activeTab = "builder";
@@ -2350,50 +2348,6 @@ notify pgrst, 'reload schema';</pre>
         }
 
         {
-          let mergedWa = (map.wa_insights && typeof map.wa_insights === "object" && !Array.isArray(map.wa_insights))
-            ? { ...map.wa_insights }
-            : (waInsights && typeof waInsights === "object" ? { ...waInsights } : {});
-          Object.keys(map).forEach(k => {
-            if (!k.startsWith("wa_insight_")) return;
-            const rawPhone = k.slice("wa_insight_".length);
-            const norm = normalizeWaPhone(rawPhone);
-            if (!norm) return;
-            const entry = map[k];
-            if (!entry || typeof entry !== "object") return;
-            let parsedAi = {};
-            let rawAiText = "";
-            if (typeof entry.aiB64 === "string" && entry.aiB64.trim()) {
-              try {
-                const binStr = atob(entry.aiB64.trim());
-                const bytes = Uint8Array.from(binStr, c => c.charCodeAt(0));
-                rawAiText = new TextDecoder("utf-8").decode(bytes);
-              } catch (e) {}
-            } else if (typeof entry.aiRaw === "string" && entry.aiRaw.trim()) {
-              rawAiText = entry.aiRaw;
-            }
-            if (rawAiText) {
-              try {
-                const cleaned = rawAiText.replace(/```json/gi, "").replace(/```/g, "").trim();
-                const match = cleaned.match(/\{[\s\S]*\}/);
-                if (match) parsedAi = JSON.parse(match[0]);
-              } catch (e) {}
-            }
-            const nextObj = {
-              lastMessage: parsedAi.lastMessage || entry.lastMessage || "",
-              lastSender: entry.lastSender || (entry.sender_type === "contact" || entry.sender_type === "user" || entry.event === "message.received" ? "client" : "agent"),
-              lastMessageAt: entry.lastMessageAt || entry.updatedAt || "",
-              aiTag: parsedAi.aiTag || entry.aiTag || "",
-              aiSummary: parsedAi.aiSummary || entry.aiSummary || "",
-              aiNextStep: parsedAi.aiNextStep || entry.aiNextStep || ""
-            };
-            const prevTs = new Date(mergedWa[norm]?.lastMessageAt || 0).getTime();
-            const nextTs = new Date(nextObj.lastMessageAt || 0).getTime();
-            if (!mergedWa[norm] || nextTs >= prevTs) {
-              mergedWa[norm] = { ...(mergedWa[norm] || {}), ...nextObj };
-            }
-          });
-          waInsights = mergedWa;
-          safeSave(STORAGE_KEYS.WA_INSIGHTS, waInsights);
         }
 
         if (map.ad_conversations && typeof map.ad_conversations === "object" && !isPushingConfig) {
@@ -4830,61 +4784,6 @@ notify pgrst, 'reload schema';</pre>
       return res;
     }
 
-    function getWaInsightForLead(lead) {
-      const norm = hasRealPhone(lead) ? normalizeWaPhone(lead.phone) : "";
-      if (norm && waInsights && typeof waInsights === "object") {
-        for (const [k, val] of Object.entries(waInsights)) {
-          if (normalizeWaPhone(k) === norm && val && typeof val === "object") {
-            return val;
-          }
-        }
-      }
-      if (lead.lastWaMessage || lead.aiSummary) {
-        return {
-          lastMessage: lead.lastWaMessage || "",
-          lastSender: lead.lastWaSender || "client",
-          lastMessageAt: lead.lastWaAt || "",
-          aiTag: lead.aiTag || "",
-          aiSummary: lead.aiSummary || "",
-          aiNextStep: lead.aiNextStep || ""
-        };
-      }
-      return null;
-    }
-
-    function renderWaInsightBox(lead) {
-      const ins = getWaInsightForLead(lead);
-      if (!ins || (!ins.lastMessage && !ins.aiSummary)) {
-        return `
-          <div class="flex justify-end">
-            <button type="button" data-open-wa-note="${lead.id}" class="text-[11px] font-bold text-teal-700 hover:bg-teal-50 px-2.5 py-1 rounded-lg border border-teal-200">+ تسجيل آخر رسالة واتساب / ملاحظة AI</button>
-          </div>
-          <div id="wa-edit-${lead.id}" class="hidden p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-2"></div>
-        `;
-      }
-      const tagMeta = WA_AI_TAG_META[ins.aiTag] || null;
-      const isClientLast = ins.lastSender !== "agent";
-      const timeStr = ins.lastMessageAt ? new Date(ins.lastMessageAt).toLocaleString("ar-EG", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "";
-      return `
-        <div class="p-3 rounded-xl bg-teal-50/70 border border-teal-200 space-y-1.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex flex-wrap items-center gap-1.5">
-              <span class="text-[11px] font-extrabold ${isClientLast ? "text-amber-800" : "text-teal-800"}">
-                ${isClientLast ? "💬 آخر رسالة من العميل:" : "↩️ آخر رد من الموظف:"}
-              </span>
-              ${tagMeta ? `<span class="text-[10px] font-black px-2 py-0.5 rounded-full ${tagMeta.cls}">${tagMeta.label}</span>` : ""}
-              ${timeStr ? `<span class="text-[10px] font-bold text-slate-500">${timeStr}</span>` : ""}
-            </div>
-            <button type="button" data-open-wa-note="${lead.id}" class="text-[10px] font-bold text-teal-700 hover:underline">تحديث الرسالة</button>
-          </div>
-          ${ins.lastMessage ? `<p class="text-xs font-bold text-ink-900 bg-white border border-teal-100 rounded-lg px-2.5 py-1.5 leading-relaxed">"${ins.lastMessage.replace(/</g, '&lt;')}"</p>` : ""}
-          ${ins.aiSummary ? `<p class="text-[11px] font-bold text-slate-700 leading-relaxed">🤖 <strong>تحليل الـ AI:</strong> ${ins.aiSummary.replace(/</g, '&lt;')}</p>` : ""}
-          ${ins.aiNextStep ? `<p class="text-[11px] font-extrabold text-indigo-800">👉 <strong>الخطوة الجاية:</strong> ${ins.aiNextStep.replace(/</g, '&lt;')}</p>` : ""}
-          <div id="wa-edit-${lead.id}" class="hidden pt-2 border-t border-teal-200 space-y-2"></div>
-        </div>
-      `;
-    }
-
     function renderCrmView() {
       const repSel = document.getElementById("crm-rep");
       const prevRep = repSel.value;
@@ -5047,7 +4946,6 @@ notify pgrst, 'reload schema';</pre>
 
             ${l.notes ? `<p class="text-xs sm:text-sm text-slate-700 bg-white border border-slate-100 rounded-lg p-2.5 leading-relaxed">${l.notes}</p>` : ""}
 
-            ${renderWaInsightBox(l)}
 
             <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div class="flex items-center gap-1.5">
@@ -5069,70 +4967,6 @@ notify pgrst, 'reload schema';</pre>
         `;
       }).join("");
 
-      // Quick inline editor for last WhatsApp message / manual AI note
-      listEl.querySelectorAll("[data-open-wa-note]").forEach(btn => {
-        btn.addEventListener("click", () => {
-          const leadId = btn.dataset.openWaNote;
-          const lead = crmLeads.find(x => x.id === leadId);
-          const box = document.getElementById(`wa-edit-${leadId}`);
-          if (!lead || !box) return;
-          if (!box.classList.contains("hidden")) {
-            box.classList.add("hidden");
-            return;
-          }
-          const cur = getWaInsightForLead(lead) || {};
-          box.classList.remove("hidden");
-          box.innerHTML = `
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select data-wa-sender="${leadId}" class="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold">
-                <option value="client" ${cur.lastSender !== "agent" ? "selected" : ""}>آخر رسالة من: العميل</option>
-                <option value="agent" ${cur.lastSender === "agent" ? "selected" : ""}>آخر رسالة من: الموظف</option>
-              </select>
-              <select data-wa-tag="${leadId}" class="px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold">
-                <option value="">تقييم المحادثة (اختياري)</option>
-                <option value="hot" ${cur.aiTag === "hot" ? "selected" : ""}>🔥 عميل جاد جداً</option>
-                <option value="thinking" ${cur.aiTag === "thinking" ? "selected" : ""}>⏳ بيفكر / متردد</option>
-                <option value="price_only" ${cur.aiTag === "price_only" ? "selected" : ""}>💸 سأل عن السعر وسكت</option>
-                <option value="issue" ${cur.aiTag === "issue" ? "selected" : ""}>⚠️ خطأ / تأخر في الرد</option>
-                <option value="lost" ${cur.aiTag === "lost" ? "selected" : ""}>غير مهتم</option>
-              </select>
-            </div>
-            <input type="text" data-wa-msg="${leadId}" value="${(cur.lastMessage || "").replace(/"/g, '&quot;')}" placeholder="آخر رسالة واتساب بين الموظف والعميل..." class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-bold" />
-            <input type="text" data-wa-sum="${leadId}" value="${(cur.aiSummary || "").replace(/"/g, '&quot;')}" placeholder="ملاحظة سريعة / تقييم الـ AI (اختياري)..." class="w-full px-2.5 py-1.5 rounded-lg border border-teal-300 bg-white text-xs font-medium" />
-            <div class="flex items-center justify-end gap-1.5">
-              <button type="button" data-wa-cancel="${leadId}" class="px-2.5 py-1 rounded-lg bg-white border border-slate-300 text-slate-600 text-[11px] font-bold">إلغاء</button>
-              <button type="button" data-wa-save="${leadId}" class="px-3 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-extrabold">حفظ ومزامنة ✓</button>
-            </div>
-          `;
-          box.querySelector(`[data-wa-cancel="${leadId}"]`)?.addEventListener("click", () => box.classList.add("hidden"));
-          box.querySelector(`[data-wa-save="${leadId}"]`)?.addEventListener("click", async () => {
-            const norm = normalizeWaPhone(lead.phone);
-            const entry = {
-              lastMessage: box.querySelector(`[data-wa-msg="${leadId}"]`).value.trim(),
-              lastSender: box.querySelector(`[data-wa-sender="${leadId}"]`).value,
-              lastMessageAt: new Date().toISOString(),
-              aiTag: box.querySelector(`[data-wa-tag="${leadId}"]`).value,
-              aiSummary: box.querySelector(`[data-wa-sum="${leadId}"]`).value.trim(),
-              aiNextStep: cur.aiNextStep || ""
-            };
-            if (norm) {
-              waInsights[norm] = entry;
-              safeSave(STORAGE_KEYS.WA_INSIGHTS, waInsights);
-              await cloudUpsertRow("wa_insights", waInsights);
-            }
-            lead.lastWaMessage = entry.lastMessage;
-            lead.lastWaSender = entry.lastSender;
-            lead.lastWaAt = entry.lastMessageAt;
-            lead.aiTag = entry.aiTag;
-            lead.aiSummary = entry.aiSummary;
-            lead.updatedAt = entry.lastMessageAt;
-            safeSave(STORAGE_KEYS.CRM, crmLeads);
-            await cloudPushCrm();
-            renderCrmView();
-            showToast("تم حفظ آخر رسالة واتساب ومزامنتها للسحابة ✓");
-          });
-        });
-      });
 
       // 1-click button to mark a chat-only lead as contacted by phone today
       listEl.querySelectorAll("[data-mark-called]").forEach(btn => {
