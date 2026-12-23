@@ -2108,6 +2108,10 @@ notify pgrst, 'reload schema';</pre>
     let isCloudConnected = false;
     let isPushingConfig = false;
     let lastLocalConfigWriteAt = 0;
+    let isPushingCrm = false;
+    let lastLocalCrmWriteAt = 0;
+    let isPushingArchive = false;
+    let lastLocalArchiveWriteAt = 0;
     let adminAutoSaveTimer = null;
 
     function cleanSupabaseUrl(raw) {
@@ -2203,7 +2207,7 @@ notify pgrst, 'reload schema';</pre>
       return (Array.isArray(rows) && rows.length > 0) ? rows[0].data : null;
     }
 
-    function mergeById(remoteArr, localArr, deletedId = null) {
+    function mergeById(remoteArr, localArr, deletedId = null, forceLocalId = null) {
       const map = new Map();
       (Array.isArray(remoteArr) ? remoteArr : []).forEach(item => {
         if (item && item.id) map.set(item.id, item);
@@ -2214,15 +2218,20 @@ notify pgrst, 'reload schema';</pre>
         if (!prev) {
           map.set(item.id, item);
         } else {
-          const tPrev = new Date(prev.updatedAt || prev.savedAt || 0).getTime();
-          const tCur = new Date(item.updatedAt || item.savedAt || 0).getTime();
-          if (tCur >= tPrev) map.set(item.id, item);
+          const tPrev = new Date(prev.updatedAt || prev.savedAt || 0).getTime() || 0;
+          const tCur = new Date(item.updatedAt || item.savedAt || 0).getTime() || 0;
+          if (forceLocalId && item.id === forceLocalId) {
+            const safeIso = new Date(Math.max(tCur || Date.now(), tPrev + 1000)).toISOString();
+            map.set(item.id, { ...item, updatedAt: safeIso });
+          } else if (tCur >= tPrev) {
+            map.set(item.id, item);
+          }
         }
       });
       if (deletedId) map.delete(deletedId);
       return Array.from(map.values()).sort((a, b) => {
-        const ta = new Date(a.updatedAt || a.savedAt || 0).getTime();
-        const tb = new Date(b.updatedAt || b.savedAt || 0).getTime();
+        const ta = new Date(a.updatedAt || a.savedAt || 0).getTime() || 0;
+        const tb = new Date(b.updatedAt || b.savedAt || 0).getTime() || 0;
         return tb - ta;
       });
     }
@@ -2273,12 +2282,14 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
-    async function cloudPushArchive(deletedId = null) {
+    async function cloudPushArchive(deletedId = null, forceLocalId = null) {
       const creds = getSupabaseCreds();
       if (!creds) return false;
+      isPushingArchive = true;
+      lastLocalArchiveWriteAt = Date.now();
       try {
         const remote = await cloudFetchKey("archive");
-        archive = mergeById(remote, archive, deletedId);
+        archive = mergeById(remote, archive, deletedId, forceLocalId);
         safeSave(STORAGE_KEYS.ARCHIVE, archive);
         updateArchiveBadges();
         return await cloudUpsertRow("archive", archive);
@@ -2286,15 +2297,20 @@ notify pgrst, 'reload schema';</pre>
         updateCloudStatusUI(false, false);
         showToast(`تعذر مزامنة العقود مع السحابة (${e.message})`, "error");
         return false;
+      } finally {
+        isPushingArchive = false;
+        lastLocalArchiveWriteAt = Date.now();
       }
     }
 
-    async function cloudPushCrm(deletedId = null) {
+    async function cloudPushCrm(deletedId = null, forceLocalId = null) {
       const creds = getSupabaseCreds();
       if (!creds) return false;
+      isPushingCrm = true;
+      lastLocalCrmWriteAt = Date.now();
       try {
         const remote = await cloudFetchKey("crm_leads");
-        crmLeads = mergeById(remote, crmLeads, deletedId);
+        crmLeads = mergeById(remote, crmLeads, deletedId, forceLocalId);
         safeSave(STORAGE_KEYS.CRM, crmLeads);
         updateArchiveBadges();
         const ok = await cloudUpsertRow("crm_leads", crmLeads);
@@ -2304,6 +2320,9 @@ notify pgrst, 'reload schema';</pre>
         updateCloudStatusUI(false, false);
         showToast(`تعذر مزامنة المتابعة مع السحابة (${e.message})`, "error");
         return false;
+      } finally {
+        isPushingCrm = false;
+        lastLocalCrmWriteAt = Date.now();
       }
     }
 
@@ -2361,17 +2380,19 @@ notify pgrst, 'reload schema';</pre>
           await cloudPushConfig();
         }
 
-        if (Array.isArray(map.archive)) {
+        const recentlyEditedArchive = (Date.now() - lastLocalArchiveWriteAt) < 12000;
+        if (Array.isArray(map.archive) && !isPushingArchive && !recentlyEditedArchive) {
           archive = map.archive;
           safeSave(STORAGE_KEYS.ARCHIVE, archive);
-        } else if (!map.archive && archive.length > 0) {
+        } else if (!map.archive && archive.length > 0 && !isPushingArchive) {
           await cloudUpsertRow("archive", archive);
         }
 
-        if (Array.isArray(map.crm_leads)) {
+        const recentlyEditedCrm = (Date.now() - lastLocalCrmWriteAt) < 12000;
+        if (Array.isArray(map.crm_leads) && !isPushingCrm && !recentlyEditedCrm) {
           crmLeads = map.crm_leads;
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-        } else if (!map.crm_leads && crmLeads.length > 0) {
+        } else if (!map.crm_leads && crmLeads.length > 0 && !isPushingCrm) {
           await cloudUpsertRow("crm_leads", crmLeads);
         }
 
@@ -5474,10 +5495,12 @@ notify pgrst, 'reload schema';</pre>
 
     function renderCrmView() {
       const repSel = document.getElementById("crm-rep");
-      const prevRep = repSel.value;
-      repSel.innerHTML = config.salesReps.map(r => `<option value="${r}">${r}</option>`).join("");
-      if (prevRep && config.salesReps.includes(prevRep)) repSel.value = prevRep;
-      else repSel.value = getRepByKeyword("نبهان", config.salesReps[0]);
+      if (!editingLeadId) {
+        const prevRep = repSel.value;
+        repSel.innerHTML = config.salesReps.map(r => `<option value="${r}">${r}</option>`).join("");
+        if (prevRep && config.salesReps.includes(prevRep)) repSel.value = prevRep;
+        else repSel.value = getRepByKeyword("نبهان", config.salesReps[0]);
+      }
 
       const filterRepSel = document.getElementById("crm-filter-rep");
       const prevFilterRep = filterRepSel.value || "all";
@@ -5687,8 +5710,9 @@ notify pgrst, 'reload schema';</pre>
           item.date = formatDateISO(new Date());
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
+          lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-          cloudPushCrm();
+          cloudPushCrm(null, item.id);
           renderCrmView();
           showToast("تم تسجيل التواصل التليفوني مع العميل وإضافته لتارجت اليوم ✓");
         });
@@ -5715,8 +5739,9 @@ notify pgrst, 'reload schema';</pre>
           } else {
             showToast(`تم تسجيل محاولة التواصل رقم ${item.contactCount} وتجديد العداد ✓`);
           }
+          lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-          cloudPushCrm();
+          cloudPushCrm(null, item.id);
           updateArchiveBadges();
           renderCrmView();
         });
@@ -5733,8 +5758,9 @@ notify pgrst, 'reload schema';</pre>
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
           item.notes = (item.notes ? item.notes + " | " : "") + `[تحويل إلى ${newRep} لفرصة تانية بتاريخ ${formatDateISO(new Date())}]`;
+          lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-          cloudPushCrm();
+          cloudPushCrm(null, item.id);
           updateArchiveBadges();
           renderCrmView();
           showToast(`تم تحويل العميل إلى ${newRep} بنجاح ✓`);
@@ -5748,8 +5774,9 @@ notify pgrst, 'reload schema';</pre>
             item.status = sel.value;
             if (sel.value === "no_answer") item.replied = false;
             item.updatedAt = new Date().toISOString();
+            lastLocalCrmWriteAt = Date.now();
             safeSave(STORAGE_KEYS.CRM, crmLeads);
-            cloudPushCrm();
+            cloudPushCrm(null, item.id);
             renderCrmView();
             showToast("تم تحديث حالة العميل");
           }
@@ -8322,14 +8349,15 @@ notify pgrst, 'reload schema';</pre>
         if (editingLeadId) {
           const idx = crmLeads.findIndex(x => x.id === editingLeadId);
           if (idx >= 0) crmLeads[idx] = entry;
-          showToast("تم تحديث بيانات العميل في المتابعة");
+          showToast(`تم حفظ التعديلات (المسئول: ${entry.salesRep}) ✓`);
         } else {
           crmLeads.unshift(entry);
           showToast("تم تسجيل العميل في متابعة المبيعات بنجاح");
         }
 
+        lastLocalCrmWriteAt = Date.now();
         safeSave(STORAGE_KEYS.CRM, crmLeads);
-        cloudPushCrm();
+        cloudPushCrm(null, entry.id);
         resetCrmForm();
         updateArchiveBadges();
         renderCrmView();
