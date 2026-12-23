@@ -1076,7 +1076,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v21)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v22)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -4453,14 +4453,39 @@ notify pgrst, 'reload schema';</pre>
 
     function formatArabicDateTime(isoStr, fallbackDate = "") {
       if (isoStr) {
-        const d = new Date(isoStr);
+        let s = String(isoStr).trim();
+        // If ISO string has date+time without timezone offset (e.g. "2026-12-23T21:54:00" or space-separated), treat as UTC
+        if (/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}/.test(s) && !/(Z|[+-]\d{2}:?\d{2})$/i.test(s)) {
+          s = s.replace(" ", "T") + "Z";
+        }
+        const d = new Date(s);
         if (!Number.isNaN(d.getTime())) {
-          const datePart = formatDateISO(d);
-          let h = d.getHours();
-          const m = String(d.getMinutes()).padStart(2, "0");
-          const ampm = h >= 12 ? "م" : "ص";
-          h = h % 12 || 12;
-          return `${datePart} • ${String(h).padStart(2, "0")}:${m} ${ampm}`;
+          try {
+            const parts = new Intl.DateTimeFormat("en-GB", {
+              timeZone: "Africa/Cairo",
+              year: "numeric",
+              month: "2-digit",
+              day: "2-digit",
+              hour: "2-digit",
+              minute: "2-digit",
+              hour12: false
+            }).formatToParts(d);
+            const map = {};
+            parts.forEach(p => { if (p.type !== "literal") map[p.type] = p.value; });
+            const datePart = `${map.year}-${map.month}-${map.day}`;
+            let h = Number(map.hour);
+            if (h === 24) h = 0;
+            const ampm = h >= 12 ? "م" : "ص";
+            h = h % 12 || 12;
+            return `${datePart} • ${String(h).padStart(2, "0")}:${map.minute} ${ampm}`;
+          } catch (_) {
+            const datePart = formatDateISO(d);
+            let h = d.getHours();
+            const m = String(d.getMinutes()).padStart(2, "0");
+            const ampm = h >= 12 ? "م" : "ص";
+            h = h % 12 || 12;
+            return `${datePart} • ${String(h).padStart(2, "0")}:${m} ${ampm}`;
+          }
         }
       }
       return fallbackDate || "-";
@@ -5806,7 +5831,12 @@ notify pgrst, 'reload schema';</pre>
           if (waLink) {
             parts.push(`<a href="${esc(waLink)}" target="_blank" rel="noopener" class="text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded-md no-underline">💬 واتساب</a>`);
           } else {
-            parts.push(`<span class="text-[10px] font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded-md">⚠️ ليس رقم واتساب صالح (ID / غير مكتمل)</span>`);
+            const copyNameVal = String((item && item.name) || (lead && lead.name) || "").trim();
+            const copyMsgVal = String((item && item.message) || "").trim().slice(0, 60);
+            parts.push(`<span class="text-[10px] font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded-md">⚠️ بدون رقم حقيقي (@lid)</span>`);
+            if (copyNameVal) parts.push(`<button type="button" data-copy-text="${esc(copyNameVal)}" class="text-[10px] font-black bg-slate-700 hover:bg-slate-800 text-white px-2 py-0.5 rounded-md">📋 نسخ الاسم</button>`);
+            if (copyMsgVal) parts.push(`<button type="button" data-copy-text="${esc(copyMsgVal)}" class="text-[10px] font-black bg-sky-700 hover:bg-sky-800 text-white px-2 py-0.5 rounded-md">📋 نسخ الرسالة</button>`);
+            parts.push(`<a href="https://app.botista.io/" target="_blank" rel="noopener" class="text-[10px] font-black bg-purple-700 hover:bg-purple-800 text-white px-2 py-0.5 rounded-md no-underline">🔗 فتح Botista</a>`);
           }
         }
         if (cleanUser) {
@@ -6072,6 +6102,19 @@ notify pgrst, 'reload schema';</pre>
         </div>
       ` : "";
       box.innerHTML = barHtml + drawerHtml + returningDrawerHtml + dupDrawerHtml + registeredDrawerHtml + unrepliedDrawerHtml + needsEditDrawerHtml;
+
+      box.querySelectorAll("[data-copy-text]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const txt = btn.getAttribute("data-copy-text") || "";
+          if (!txt) return;
+          try {
+            await navigator.clipboard.writeText(txt);
+            showToast(`تم النسخ: ${txt.slice(0, 30)} ✓ — ابحث به في واتساب بيزنس أو Botista`);
+          } catch (_) {
+            prompt("انسخ النص للبحث:", txt);
+          }
+        });
+      });
 
       ["btn-toggle-wa-registered", "btn-toggle-wa-registered-mini", "btn-toggle-wa-registered-ok"].forEach(bid => {
         document.getElementById(bid)?.addEventListener("click", () => {
@@ -6434,7 +6477,7 @@ notify pgrst, 'reload schema';</pre>
                 ${waPhone ? `<a href="https://wa.me/${waPhone}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">واتساب</a>` : ""}
                 ${cleanDigits ? `<a href="tel:${cleanDigits}" class="px-3 py-1.5 rounded-lg bg-ink-900 hover:bg-ink-800 text-white text-xs font-bold">اتصال 📞</a>` : ""}
                 ${leadHasRealPhone && !rule.closed ? `<button type="button" data-call-no-reply-chat="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-extrabold">📵 رنّيت ومردش (شات)</button>` : ""}
-                ${!leadHasRealPhone ? `<button type="button" data-add-phone="${l.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">📱 إضافة رقم الموبايل</button>` : ""}
+                ${!leadHasRealPhone ? `<button type="button" data-add-phone="${l.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">📱 إضافة رقم الموبايل</button><a href="https://app.botista.io/" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold no-underline">🔗 Botista</a>` : ""}
               </div>
               <div class="flex items-center gap-1.5">
                 <button type="button" data-quote-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">عرض سعر</button>
