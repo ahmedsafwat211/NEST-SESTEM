@@ -221,7 +221,7 @@
       <div class="flex items-center gap-1.5 sm:gap-2">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v18</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v19</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1036,7 +1036,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v18)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v19)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2430,8 +2430,8 @@ notify pgrst, 'reload schema';</pre>
             if (!k.startsWith("inbox_") || k === "inbox_dismissed") return;
             const v = map[k];
             if (!v || typeof v !== "object") return;
-            const senderType = String(v.senderType || v.sender_type || "").trim();
-            if (/^(agent|bot|assistant|system|outgoing)$/i.test(senderType)) return;
+            const senderType = String(v.senderType || v.sender_type || "contact").trim().toLowerCase();
+            if (senderType === "system") return;
             const name = decodeB64Utf8(v.nameB64) || String(v.name || v.fullName || "").trim();
             const message = decodeB64Utf8(v.msgB64) || String(v.message || v.text || "").trim();
             const rawPhone = String(v.phone || v.phone_number || "").trim();
@@ -2443,6 +2443,8 @@ notify pgrst, 'reload schema';</pre>
               username: rawUser,
               name,
               message,
+              senderType,
+              repliedAt: String(v.repliedAt || "").trim(),
               source: String(v.source || "واتساب").trim(),
               receivedAt: String(v.receivedAt || v.createdAt || "").trim()
             });
