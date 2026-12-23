@@ -736,15 +736,19 @@
             </div>
 
             <!-- Primary Action Buttons -->
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <button type="button" id="btn-go-preview" class="flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 text-white font-extrabold py-3 px-4 rounded-xl transition-all shadow-md">
+            <div class="space-y-2">
+              <button type="button" id="btn-go-preview" class="w-full flex items-center justify-center gap-2 bg-brand-500 hover:bg-brand-600 text-white font-extrabold py-3 px-4 rounded-xl transition-all shadow-md">
                 <i data-lucide="file-check-2" class="w-4 h-4"></i>
                 <span>معاينة وتصدير PDF</span>
               </button>
-              <button type="button" id="btn-save-contract" class="flex items-center justify-center gap-2 bg-white/10 hover:bg-white/20 text-white font-bold py-3 px-4 rounded-xl border border-white/15 transition-all">
-                <i data-lucide="save" class="w-4 h-4"></i>
-                <span>حفظ في السجل</span>
-              </button>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button type="button" id="btn-save-draft-contract" class="flex items-center justify-center gap-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 font-extrabold py-2.5 px-3 rounded-xl border border-amber-400/40 text-xs transition-all">
+                  <span>📝 حفظ كمُسوّدة (بانتظار التحويل)</span>
+                </button>
+                <button type="button" id="btn-save-contract" class="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold py-2.5 px-3 rounded-xl text-xs transition-all">
+                  <span>✅ حفظ وتفعيل العقد</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -1076,7 +1080,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v22)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 24-12 (v23)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1504,9 +1508,11 @@
           <span class="hidden sm:inline text-xs font-bold text-slate-500">معاينة مطابقة لعقد Nest Home الرسمي (3 صفحات A4)</span>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="button" id="btn-save-from-preview" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-ink-900 text-sm font-bold transition-colors">
-            <i data-lucide="save" class="w-4 h-4"></i>
-            <span>حفظ في السجل</span>
+          <button type="button" id="btn-save-draft-from-preview" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 text-xs sm:text-sm font-extrabold transition-colors">
+            <span>📝 حفظ كمُسوّدة</span>
+          </button>
+          <button type="button" id="btn-save-from-preview" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-extrabold transition-colors">
+            <span>✅ حفظ وتفعيل العقد</span>
           </button>
           <button type="button" id="btn-print-contract" class="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-sm font-bold transition-colors">
             <i data-lucide="printer" class="w-4 h-4"></i>
@@ -1566,6 +1572,7 @@
           </div>
         </div>
 
+        <div id="archive-status-tabs" class="flex flex-wrap items-center gap-2 mb-3"></div>
         <div id="archive-list" class="space-y-3"></div>
       </div>
     </section>
@@ -3963,10 +3970,15 @@ notify pgrst, 'reload schema';</pre>
       };
     }
 
+    function isContractActive(c) {
+      return Boolean(c && c.contractStatus !== "draft");
+    }
+
     function getAllActivePaymentAlarms() {
       const dueNow = [];
       const upcoming2d = [];
       archive.forEach(c => {
+        if (!isContractActive(c)) return;
         const ps = getContractPaymentStatus(c);
         [
           { key: "p2", label: `الدفعة الثانية (${ps.p2Pct}%)`, amt: ps.p2Amt, due: ps.p2Due, alarm: ps.p2Alarm },
@@ -4100,7 +4112,10 @@ notify pgrst, 'reload schema';</pre>
       renderGlobalAlarms();
     }
 
-    function saveCurrentContract() {
+    let archiveStatusFilter = "all";
+
+    function saveCurrentContract(mode = "active") {
+      const saveMode = (mode === "draft") ? "draft" : "active";
       if (!draft.clientName.trim()) {
         showToast("يرجى إدخال اسم العميل أولاً", "error");
         switchTab("builder");
@@ -4123,12 +4138,15 @@ notify pgrst, 'reload schema';</pre>
       }
 
       const tierObj = getTierObj(draft.pricingTier);
+      const isDraftSave = saveMode === "draft";
       const record = {
         ...JSON.parse(JSON.stringify(draft)),
         id: draft.id || `CTR-${Date.now()}`,
+        contractStatus: saveMode,
+        activatedAt: isDraftSave ? "" : (draft.activatedAt || new Date().toISOString()),
         p2DueDate: draft.p2DueDate || draft.deliveryFrom || "",
         p3DueDate: draft.p3DueDate || draft.deliveryTo || "",
-        p1Paid: draft.p1Paid !== false,
+        p1Paid: isDraftSave ? false : (draft.p1Paid !== false),
         p2Paid: Boolean(draft.p2Paid),
         p3Paid: Boolean(draft.p3Paid),
         savedAt: new Date().toISOString(),
@@ -4143,15 +4161,22 @@ notify pgrst, 'reload schema';</pre>
         totalPhysicalUnits: totals.totalPhysicalUnits
       };
       draft.id = record.id;
+      draft.contractStatus = saveMode;
       draft.approvalStatus = record.approvalStatus;
 
       const existingIdx = archive.findIndex(c => c.id === record.id);
       if (existingIdx >= 0) {
         archive[existingIdx] = record;
-        showToast(totals.needsAdminApproval ? "تم الحفظ — العقد بانتظار موافقة الإدارة على التخفيض ⏳" : "تم تحديث العقد في السجل بنجاح", totals.needsAdminApproval ? "warning" : "success");
       } else {
         archive.unshift(record);
-        showToast(totals.needsAdminApproval ? "تم الحفظ — العقد بانتظار موافقة الإدارة على التخفيض ⏳" : "تم حفظ العقد الجديد في السجل بنجاح", totals.needsAdminApproval ? "warning" : "success");
+      }
+
+      if (isDraftSave) {
+        showToast("تم حفظ العقد كمُسوّدة (بانتظار التحويل) — غير محسوب في التارجت حتى التفعيل 📝", "warning");
+      } else if (totals.needsAdminApproval) {
+        showToast("تم الحفظ — العقد بانتظار موافقة الإدارة على التخفيض ⏳", "warning");
+      } else {
+        showToast(existingIdx >= 0 ? "تم تحديث وتفعيل العقد في السجل بنجاح ✅" : "تم حفظ وتفعيل العقد في السجل بنجاح ✅", "success");
       }
 
       safeSave(STORAGE_KEYS.ARCHIVE, archive);
@@ -4161,19 +4186,44 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function renderArchive() {
+      const activeOnly = archive.filter(isContractActive);
+      const draftsOnly = archive.filter(c => !isContractActive(c));
+      const tabsEl = document.getElementById("archive-status-tabs");
+      if (tabsEl) {
+        const mkTab = (val, label, activeCls) => {
+          const on = archiveStatusFilter === val;
+          return `<button type="button" data-arch-filter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${on ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
+        };
+        tabsEl.innerHTML = [
+          mkTab("all", `الكل (${archive.length})`, "bg-ink-900 text-white border-ink-900 shadow-sm"),
+          mkTab("active", `✅ عقود مُفعّلة (${activeOnly.length})`, "bg-emerald-600 text-white border-emerald-600 shadow-sm"),
+          mkTab("draft", `📝 مسودات بانتظار التحويل (${draftsOnly.length})`, "bg-amber-500 text-white border-amber-500 shadow-sm")
+        ].join("");
+        tabsEl.querySelectorAll("[data-arch-filter]").forEach(b => {
+          b.addEventListener("click", () => {
+            archiveStatusFilter = b.dataset.archFilter || "all";
+            renderArchive();
+          });
+        });
+      }
+
       const q = (document.getElementById("archive-search").value || "").trim().toLowerCase();
-      const filtered = archive.filter(c =>
-        (c.clientName || "").toLowerCase().includes(q) ||
-        (c.clientCode || "").toLowerCase().includes(q) ||
-        (c.clientPhone || "").toLowerCase().includes(q) ||
-        (c.salesRep || "").toLowerCase().includes(q)
-      );
+      const filtered = archive.filter(c => {
+        if (archiveStatusFilter === "active" && !isContractActive(c)) return false;
+        if (archiveStatusFilter === "draft" && isContractActive(c)) return false;
+        return (
+          (c.clientName || "").toLowerCase().includes(q) ||
+          (c.clientCode || "").toLowerCase().includes(q) ||
+          (c.clientPhone || "").toLowerCase().includes(q) ||
+          (c.salesRep || "").toLowerCase().includes(q)
+        );
+      });
 
-      const totalRev = archive.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
-      const totalUnits = archive.reduce((acc, c) => acc + (Number(c.totalPhysicalUnits) || 0), 0);
-      const avg = archive.length ? Math.round(totalRev / archive.length) : 0;
+      const totalRev = activeOnly.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
+      const totalUnits = activeOnly.reduce((acc, c) => acc + (Number(c.totalPhysicalUnits) || 0), 0);
+      const avg = activeOnly.length ? Math.round(totalRev / activeOnly.length) : 0;
 
-      document.getElementById("kpi-total-contracts").textContent = archive.length;
+      document.getElementById("kpi-total-contracts").textContent = activeOnly.length;
       document.getElementById("kpi-total-revenue").textContent = `${formatEGP(totalRev)} ج.م`;
       document.getElementById("kpi-total-units").textContent = totalUnits;
       document.getElementById("kpi-avg-contract").textContent = `${formatEGP(avg)} ج.م`;
@@ -4207,11 +4257,17 @@ notify pgrst, 'reload schema';</pre>
       }
 
       list.innerHTML = filtered.map(c => {
+        const isDraftCtr = !isContractActive(c);
         const isPending = c.isLowerThanSystem && c.approvalStatus === "pending";
         const isRejected = c.isLowerThanSystem && c.approvalStatus === "rejected";
         const isApproved = c.isLowerThanSystem && c.approvalStatus === "approved";
         const isHigher = c.isHigherThanSystem;
-        const cardBorder = isPending ? "border-amber-400 bg-amber-50/40" : (isRejected ? "border-red-300 bg-red-50/30" : "border-slate-200 bg-slate-50/50");
+        const cardBorder = isDraftCtr
+          ? "border-2 border-dashed border-amber-400 bg-amber-50/40"
+          : (isPending ? "border-amber-400 bg-amber-50/40" : (isRejected ? "border-red-300 bg-red-50/30" : "border-slate-200 bg-slate-50/50"));
+        const draftPill = isDraftCtr
+          ? `<span class="text-[11px] font-black bg-amber-500 text-white px-2.5 py-0.5 rounded-full">📝 مُسوّدة — بانتظار التحويل</span>`
+          : `<span class="text-[11px] font-black bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full">✅ مُفعّل</span>`;
         const statusPill = isPending
           ? `<span class="text-[11px] font-black bg-amber-500 text-white px-2.5 py-0.5 rounded-full">⏳ بانتظار موافقة الإدارة</span>`
           : isRejected
@@ -4247,6 +4303,7 @@ notify pgrst, 'reload schema';</pre>
                 <span class="text-sm font-extrabold text-ink-900">${c.clientName}</span>
                 <span class="text-[11px] font-mono font-bold bg-slate-200 text-slate-700 px-2 py-0.5 rounded">${c.clientCode}</span>
                 <span class="text-[11px] font-bold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">${c.tierLabel || "أساسي"}</span>
+                ${draftPill}
                 ${statusPill}
               </div>
               <p class="text-xs text-slate-500 mt-1">
@@ -4258,14 +4315,19 @@ notify pgrst, 'reload schema';</pre>
                 <div class="text-base font-black text-brand-600">${formatEGP(c.grandTotal)} ج.م</div>
                 <div class="text-[11px] text-slate-500 font-bold">${c.totalPhysicalUnits} وحدة ${c.discountPercent ? `• خصم ${c.discountPercent}%` : ""}</div>
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isDraftCtr ? `<button type="button" data-activate-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">✅ تفعيل العقد (تم التحويل)</button>` : ""}
                 <button type="button" data-open-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">${isPending || isRejected ? "معاينة / اعتماد" : "فتح PDF"}</button>
                 <button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
                 <button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>
               </div>
             </div>
           </div>
-          ${(() => {
+          ${isDraftCtr ? `
+            <div class="mt-2 pt-2 border-t border-amber-200/80 text-[11px] font-bold text-amber-900 flex flex-wrap items-center justify-between gap-2">
+              <span>📝 هذا العقد محفوظ كمُسوّدة بانتظار تحويل العميل — غير محسوب في تارجت المهندس أو تنبيهات الدفعات. أول ما العميل يحوّل اضغط <strong>"تفعيل العقد"</strong>.</span>
+            </div>
+          ` : (() => {
             const ps = getContractPaymentStatus(c);
             const pillCls = (lvl) => lvl === "paid"
               ? "bg-emerald-50 border-emerald-200 text-emerald-800"
@@ -4322,6 +4384,23 @@ notify pgrst, 'reload schema';</pre>
           cloudPushArchive();
           renderArchive();
           updateArchiveBadges();
+        });
+      });
+
+      list.querySelectorAll("[data-activate-ctr]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const cid = btn.dataset.activateCtr;
+          const ctr = archive.find(x => x.id === cid);
+          if (!ctr) return;
+          ctr.contractStatus = "active";
+          ctr.p1Paid = true;
+          ctr.activatedAt = new Date().toISOString();
+          safeSave(STORAGE_KEYS.ARCHIVE, archive);
+          cloudPushArchive();
+          renderArchive();
+          updateArchiveBadges();
+          if (typeof renderCrmView === "function") renderCrmView();
+          showToast(`تم تفعيل عقد (${ctr.clientName}) وإضافته للتارجت وتنبيهات الدفعات بنجاح ✅`);
         });
       });
 
@@ -5089,7 +5168,7 @@ notify pgrst, 'reload schema';</pre>
               const myActive = myLeads.filter(l => !isLeadActionTaken(l));
               const myOverdue = myActive.filter(isLeadOverdue24h).length;
               const myChatOnly = myActive.filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l)).length;
-              const myContracts = archive.filter(c => repMatchesName(c.salesRep, r.rep));
+              const myContracts = archive.filter(c => isContractActive(c) && repMatchesName(c.salesRep, r.rep));
               const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
               const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
               const remainingSales = Math.max(0, repSalesTarget - achievedSales);
@@ -8921,8 +9000,10 @@ notify pgrst, 'reload schema';</pre>
 
       document.getElementById("btn-go-preview").addEventListener("click", () => switchTab("contract"));
       document.getElementById("btn-back-to-builder").addEventListener("click", () => switchTab("builder"));
-      document.getElementById("btn-save-contract").addEventListener("click", saveCurrentContract);
-      document.getElementById("btn-save-from-preview").addEventListener("click", saveCurrentContract);
+      document.getElementById("btn-save-contract").addEventListener("click", () => saveCurrentContract("active"));
+      document.getElementById("btn-save-from-preview").addEventListener("click", () => saveCurrentContract("active"));
+      document.getElementById("btn-save-draft-contract")?.addEventListener("click", () => saveCurrentContract("draft"));
+      document.getElementById("btn-save-draft-from-preview")?.addEventListener("click", () => saveCurrentContract("draft"));
       const unitCustomPriceEl = document.getElementById("input-unit-custom-price");
       if (unitCustomPriceEl) {
         unitCustomPriceEl.addEventListener("input", updateBuilderUnitPriceUI);
