@@ -1035,7 +1035,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v10)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v11)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -5491,6 +5491,8 @@ notify pgrst, 'reload schema';</pre>
     let waAuditDrawerOpen = false;
     let waReturningDrawerOpen = false;
     let waRegisteredDrawerOpen = false;
+    let waUnrepliedDrawerOpen = false;
+    let waNeedsEditDrawerOpen = false;
     let dupAuditDrawerOpen = false;
 
     function normalizeArabicNameForDup(name) {
@@ -5592,21 +5594,45 @@ notify pgrst, 'reload schema';</pre>
       const missing = [];
       const returningNeedsUpdate = [];
       const registered = [];
+      const reviewedDone = [];
+      const unreplied = [];
       valid.forEach(item => {
+        const sender = String(item.senderType || item.lastSenderType || "contact").toLowerCase();
+        const isOutgoingReply = sender === "agent" || sender === "user" || sender === "outgoing" || sender === "bot";
+        const recMs = item.receivedAt ? new Date(item.receivedAt).getTime() : 0;
+        const repMs = item.repliedAt ? new Date(item.repliedAt).getTime() : 0;
+        const replyDismissKey = `replied_${item.key}_${item.receivedAt || ""}`;
+        const hasBeenReplied = isOutgoingReply || (repMs > 0 && repMs >= recMs) || Boolean(inboxDismissed && inboxDismissed[replyDismissKey]);
+
         const matched = findMatchedCrmLeadForWaItem(item);
+        if (!hasBeenReplied) {
+          unreplied.push({ item, lead: matched || null, replyDismissKey });
+        }
         if (!matched) {
           missing.push(item);
         } else {
           registered.push({ item, lead: matched });
-          const recMs = item.receivedAt ? new Date(item.receivedAt).getTime() : 0;
           const updMs = new Date(matched.updatedAt || matched.lastContactAt || (matched.date ? `${matched.date}T00:00:00` : 0)).getTime() || 0;
           const dismissedRetKey = `ret_${item.key}_${item.receivedAt || ""}`;
-          if (recMs > 0 && recMs > (updMs + 60000) && !(inboxDismissed && inboxDismissed[dismissedRetKey])) {
+          const needsEdit = recMs > 0 && recMs > (updMs + 60000) && !(inboxDismissed && inboxDismissed[dismissedRetKey]);
+          if (needsEdit) {
             returningNeedsUpdate.push({ item, lead: matched, dismissedRetKey });
+          } else {
+            reviewedDone.push({ item, lead: matched });
           }
         }
       });
-      return { total: valid.length, registeredCount: registered.length, registered, missing, returningNeedsUpdate };
+      return { total: valid.length, registeredCount: registered.length, registered, reviewedDone, unreplied, missing, returningNeedsUpdate };
+    }
+
+    function getWaUnrepliedReport() {
+      const r = getWaAuditReport();
+      return {
+        unreplied: r.unreplied || [],
+        needsCardUpdate: r.returningNeedsUpdate || [],
+        unregistered: r.missing || [],
+        reviewedDone: r.reviewedDone || []
+      };
     }
 
     function getPendingAutoInboxItems() {
@@ -5627,20 +5653,24 @@ notify pgrst, 'reload schema';</pre>
       const returning = report.returningNeedsUpdate || [];
       const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
+      const unrepliedList = report.unreplied || [];
+      const reviewedDoneList = report.reviewedDone || [];
       const statusBadgeHtml = missing.length > 0
-        ? `<button type="button" id="btn-toggle-wa-audit" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all ${waAuditDrawerOpen ? "" : "animate-pulse"}">🚨 ${missing.length} رسالة واتساب لم تُسجّل — ${waAuditDrawerOpen ? "إخفاء القائمة ▲" : "اضغط للعرض ▼"}</button>`
-        : `<button type="button" id="btn-toggle-wa-registered" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">✅ كل رسايل الواتساب متسجّلة (${report.registeredCount}) — ${waRegisteredDrawerOpen ? "إخفاء ▲" : "اضغط للعرض ▼"}</button>`;
+        ? `<button type="button" id="btn-toggle-wa-audit" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all ${waAuditDrawerOpen ? "" : "animate-pulse"}">🚨 ${missing.length} لم يُسجّل — ${waAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
+        : `<span class="px-2.5 py-1 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-black">✅ لا توجد أرقام جديدة غير مسجّلة</span>`;
 
       const barHtml = `
-        <div class="${missing.length > 0 ? "bg-amber-50/90 border-2 border-amber-400" : "bg-emerald-50/80 border border-emerald-300"} rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-sm">
+        <div class="${(missing.length > 0 || returning.length > 0 || unrepliedList.length > 0) ? "bg-amber-50/90 border-2 border-amber-400" : "bg-emerald-50/80 border border-emerald-300"} rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-sm">
           <div class="flex flex-wrap items-center gap-2 font-bold text-ink-900">
             <span class="text-base">🔍</span>
-            <span><strong>مراجعة الواتساب ورا الموظفين:</strong></span>
-            <button type="button" id="btn-toggle-wa-registered-mini" class="px-2 py-0.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 font-extrabold cursor-pointer">💬 وارد واتساب: ${report.total}</button>
-            <button type="button" id="btn-toggle-wa-registered-ok" class="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-extrabold cursor-pointer">✅ متسجّل: ${report.registeredCount}</button>
+            <span><strong>مراجعة الواتساب:</strong></span>
+            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-extrabold">💬 وارد: ${report.total}</span>
+            <button type="button" id="btn-toggle-wa-registered-ok" class="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-extrabold cursor-pointer">✅ تمت مراجعتهم: ${reviewedDoneList.length}</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${statusBadgeHtml}
+            ${unrepliedList.length > 0 ? `<button type="button" id="btn-toggle-wa-unreplied" class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-sm cursor-pointer transition-all">⏳ ${unrepliedList.length} بدون رد واتساب — ${waUnrepliedDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>` : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ تم الرد على الكل</span>`}
+            ${returning.length > 0 ? `<button type="button" id="btn-toggle-wa-needs-edit" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">✏️ ${returning.length} لم يُعدَّل في الكارت — ${waNeedsEditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>` : ""}
             ${(() => {
               const dupGroups = getCrmDuplicatesReport();
               return dupGroups.length > 0
@@ -5785,14 +5815,14 @@ notify pgrst, 'reload schema';</pre>
       ` : "";
 
       
-      const registeredList = report.registered || [];
+      const registeredList = report.reviewedDone || [];
       const registeredDrawerHtml = (waRegisteredDrawerOpen && registeredList.length > 0) ? `
         <div class="mt-2 bg-white rounded-2xl border-2 border-emerald-300 p-4 shadow-sm space-y-3">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2">
               <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base">✅</span>
               <div>
-                <h3 class="text-sm font-black text-ink-900">رسائل الواتساب المتسجّلة في السيستم (${registeredList.length})</h3>
+                <h3 class="text-sm font-black text-ink-900">عملاء تمت مراجعتهم وتعديل كروتهم (${registeredList.length})</h3>
                 <p class="text-[11px] font-bold text-slate-500">تقدر تشوف آخر 4 أرقام أو الاسم وتفتح كارت العميل مباشرة</p>
               </div>
             </div>
@@ -5830,7 +5860,86 @@ notify pgrst, 'reload schema';</pre>
       ` : (waRegisteredDrawerOpen ? `
         <div class="mt-2 bg-white rounded-2xl border border-slate-200 p-3 text-center text-xs font-bold text-slate-500">لا توجد رسائل واتساب مسجّلة حالياً في الفحص</div>
       ` : "");
-      box.innerHTML = barHtml + drawerHtml + returningDrawerHtml + dupDrawerHtml + registeredDrawerHtml;
+      
+      const unrepliedDrawerHtml = (waUnrepliedDrawerOpen && unrepliedList.length > 0) ? `
+        <div class="mt-2 bg-white rounded-2xl border-2 border-orange-300 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center text-base">⏳</span>
+              <div>
+                <h3 class="text-sm font-black text-ink-900">رسائل واتساب بدون رد (${unrepliedList.length})</h3>
+                <p class="text-[11px] font-bold text-slate-500">أول ما الموظف يرد (تلقائياً عند تفعيل إرسال الردود من Botista أو يدوياً من هنا) بتسقط من القائمة فوراً</p>
+              </div>
+            </div>
+            <button type="button" id="btn-close-wa-unreplied" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ✕</button>
+          </div>
+          <div class="space-y-2 max-h-96 overflow-y-auto pl-1">
+            ${unrepliedList.map(({ item, lead, replyDismissKey }) => {
+              const phoneIsReal = hasRealPhone({ phone: item.phone });
+              const last4 = extractLast4Digits(item.phone) || (lead ? extractLast4Digits(lead.phone) : "") || extractLast4Digits(item.name);
+              const msgTime = formatArabicDateTime(item.receivedAt, "");
+              return `
+                <div class="p-3 rounded-xl bg-orange-50/50 border border-orange-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                      ${last4 ? `<span dir="ltr" class="text-xs font-mono font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded">•••• ${esc(last4)}</span>` : ""}
+                      <span class="text-sm font-extrabold text-ink-900">${esc((lead && lead.name) || item.name || "عميل واتساب")}</span>
+                      ${phoneIsReal ? `<span dir="ltr" class="text-xs font-mono font-bold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${esc(item.phone)}</span>` : ""}
+                      ${lead ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">المسئول: ${esc(lead.salesRep || "غير محدد")}</span>` : `<span class="text-[11px] font-bold bg-red-100 text-red-800 px-2 py-0.5 rounded-full">غير مسجّل</span>`}
+                      ${msgTime ? `<span dir="ltr" class="text-[10px] font-bold text-slate-500">${esc(msgTime)}</span>` : ""}
+                    </div>
+                    ${item.message ? `<p class="text-[11px] font-bold text-slate-600 truncate">💬 ${esc(item.message)}</p>` : ""}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+                    ${lead ? `<button type="button" data-wa-reg-open="${esc(lead.id)}" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">✏️ فتح الكارت</button>` : `<button type="button" data-audit-fill="${esc(item.key)}" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">تسجيل</button>`}
+                    <button type="button" data-wa-mark-replied="${esc(replyDismissKey)}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">✅ تم الرد</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      const needsEditDrawerHtml = (waNeedsEditDrawerOpen && returning.length > 0) ? `
+        <div class="mt-2 bg-white rounded-2xl border-2 border-sky-300 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-sky-600 text-white flex items-center justify-center text-base">✏️</span>
+              <div>
+                <h3 class="text-sm font-black text-ink-900">عملاء مسجّلين لم يُعدَّل في كروتهم بعد رسالة جديدة (${returning.length})</h3>
+                <p class="text-[11px] font-bold text-slate-500">أول ما الموظف يفتح الكارت ويحفظ أي تعديل، العميل بيتشال من هنا فوراً تلقائياً</p>
+              </div>
+            </div>
+            <button type="button" id="btn-close-wa-needs-edit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ✕</button>
+          </div>
+          <div class="space-y-2 max-h-96 overflow-y-auto pl-1">
+            ${returning.map(({ item, lead, dismissedRetKey }) => {
+              const last4 = extractLast4Digits(item.phone) || extractLast4Digits(lead.phone) || extractLast4Digits(item.name);
+              const msgTime = formatArabicDateTime(item.receivedAt, "");
+              const stLabel = (CRM_STATUS_META[lead.status] || CRM_STATUS_META.followup).label;
+              return `
+                <div class="p-3 rounded-xl bg-sky-50/50 border border-sky-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div class="space-y-1 min-w-0">
+                    <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                      ${last4 ? `<span dir="ltr" class="font-mono font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded">•••• ${esc(last4)}</span>` : ""}
+                      <span class="text-sm font-extrabold text-ink-900">${esc(lead.name || item.name || "عميل")}</span>
+                      <span class="font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">المسئول: ${esc(lead.salesRep || "غير محدد")}</span>
+                      <span class="font-bold bg-white border border-slate-200 text-slate-700 px-2 py-0.5 rounded-full">${esc(stLabel)}</span>
+                      ${msgTime ? `<span dir="ltr" class="text-[10px] font-bold text-sky-800">${esc(msgTime)}</span>` : ""}
+                    </div>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button type="button" data-wa-reg-open="${esc(lead.id)}" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">✏️ فتح الكارت للتعديل</button>
+                    <button type="button" data-ret-dismiss="${esc(dismissedRetKey)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 text-xs font-bold">تمت المراجعة</button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+      box.innerHTML = barHtml + drawerHtml + returningDrawerHtml + dupDrawerHtml + registeredDrawerHtml + unrepliedDrawerHtml + needsEditDrawerHtml;
 
       ["btn-toggle-wa-registered", "btn-toggle-wa-registered-mini", "btn-toggle-wa-registered-ok"].forEach(bid => {
         document.getElementById(bid)?.addEventListener("click", () => {
@@ -5847,6 +5956,33 @@ notify pgrst, 'reload schema';</pre>
           const lid = btn.getAttribute("data-wa-reg-open");
           const lead = crmLeads.find(x => x.id === lid);
           if (lead && typeof populateCrmFormForEdit === "function") populateCrmFormForEdit(lead, false);
+        });
+      });
+      document.getElementById("btn-toggle-wa-unreplied")?.addEventListener("click", () => {
+        waUnrepliedDrawerOpen = !waUnrepliedDrawerOpen;
+        renderAutoInboxCard();
+      });
+      document.getElementById("btn-close-wa-unreplied")?.addEventListener("click", () => {
+        waUnrepliedDrawerOpen = false;
+        renderAutoInboxCard();
+      });
+      document.getElementById("btn-toggle-wa-needs-edit")?.addEventListener("click", () => {
+        waNeedsEditDrawerOpen = !waNeedsEditDrawerOpen;
+        renderAutoInboxCard();
+      });
+      document.getElementById("btn-close-wa-needs-edit")?.addEventListener("click", () => {
+        waNeedsEditDrawerOpen = false;
+        renderAutoInboxCard();
+      });
+      box.querySelectorAll("[data-wa-mark-replied]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const k = btn.getAttribute("data-wa-mark-replied");
+          if (!k) return;
+          inboxDismissed[k] = new Date().toISOString();
+          saveInboxDismissedLocal();
+          renderAutoInboxCard();
+          showToast("تم إسقاط الرسالة من قائمة (بدون رد واتساب) ✓");
+          try { await cloudPushKey("inbox_dismissed", inboxDismissed); } catch (_) {}
         });
       });
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
