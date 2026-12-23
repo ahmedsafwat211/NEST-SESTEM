@@ -1035,7 +1035,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v13)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v14)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -5641,7 +5641,7 @@ notify pgrst, 'reload schema';</pre>
     // Auto-registration from WhatsApp is permanently disabled (audit-only mode).
 
     let _lastWaAuditFingerprint = "";
-    function renderAutoInboxCard(force = true) {
+    function renderAutoInboxCard(force = false) {
       const box = document.getElementById("crm-auto-inbox-card");
       if (!box) return;
       const report = getWaAuditReport();
@@ -5953,12 +5953,12 @@ notify pgrst, 'reload schema';</pre>
       ["btn-toggle-wa-registered", "btn-toggle-wa-registered-mini", "btn-toggle-wa-registered-ok"].forEach(bid => {
         document.getElementById(bid)?.addEventListener("click", () => {
           waRegisteredDrawerOpen = !waRegisteredDrawerOpen;
-          renderAutoInboxCard();
+          renderAutoInboxCard(true);
         });
       });
       document.getElementById("btn-close-wa-registered")?.addEventListener("click", () => {
         waRegisteredDrawerOpen = false;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       box.querySelectorAll("[data-wa-reg-open]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -5969,19 +5969,19 @@ notify pgrst, 'reload schema';</pre>
       });
       document.getElementById("btn-toggle-wa-unreplied")?.addEventListener("click", () => {
         waUnrepliedDrawerOpen = !waUnrepliedDrawerOpen;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-close-wa-unreplied")?.addEventListener("click", () => {
         waUnrepliedDrawerOpen = false;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-toggle-wa-needs-edit")?.addEventListener("click", () => {
         waNeedsEditDrawerOpen = !waNeedsEditDrawerOpen;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-close-wa-needs-edit")?.addEventListener("click", () => {
         waNeedsEditDrawerOpen = false;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       box.querySelectorAll("[data-wa-mark-replied]").forEach(btn => {
         btn.addEventListener("click", async () => {
@@ -5999,22 +5999,29 @@ notify pgrst, 'reload schema';</pre>
         if (!targets.length) return;
         if (!confirm(`هل تريد حذف ${targets.length} عميل اتسجّلوا تلقائياً من جهاز قديم (وارد تلقائياً من الواتساب)؟`)) return;
         const ids = new Set(targets.map(t => t.id));
-        crmLeads = crmLeads.filter(l => !ids.has(l.id));
+        isPushingCrm = true;
         lastLocalCrmWriteAt = Date.now();
-        saveCrmLocal();
-        renderCrmView();
-        renderAutoInboxCard();
-        showToast(`تم حذف ${targets.length} عميل تلقائي قديم بنجاح ✓`);
-        await cloudUpsertRow("crm_leads", crmLeads);
+        try {
+          crmLeads = crmLeads.filter(l => !ids.has(l.id));
+          saveCrmLocal();
+          renderCrmView();
+          renderAutoInboxCard(true);
+          const ok = await cloudUpsertRow("crm_leads", crmLeads);
+          if (ok) showToast(`تم حذف ${targets.length} عميل تلقائي قديم من السحابة نهائياً ✓`);
+          else showToast("تم الحذف محلياً — تأكد من الإنترنت لإتمام الحذف على السحابة", "warning");
+        } finally {
+          isPushingCrm = false;
+          lastLocalCrmWriteAt = Date.now();
+        }
       });
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
       document.getElementById("btn-toggle-wa-audit")?.addEventListener("click", () => {
         waAuditDrawerOpen = !waAuditDrawerOpen;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-close-wa-audit")?.addEventListener("click", () => {
         waAuditDrawerOpen = false;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-toggle-wa-returning")?.addEventListener("click", () => {
         waReturningDrawerOpen = !waReturningDrawerOpen;
@@ -6042,11 +6049,11 @@ notify pgrst, 'reload schema';</pre>
       });
       document.getElementById("btn-toggle-dup-audit")?.addEventListener("click", () => {
         dupAuditDrawerOpen = !dupAuditDrawerOpen;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       document.getElementById("btn-close-dup-audit")?.addEventListener("click", () => {
         dupAuditDrawerOpen = false;
-        renderAutoInboxCard();
+        renderAutoInboxCard(true);
       });
       box.querySelectorAll("[data-dup-edit-id]").forEach(btn => {
         btn.addEventListener("click", () => {
