@@ -1033,7 +1033,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v3)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v5)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2393,6 +2393,7 @@ notify pgrst, 'reload schema';</pre>
         const recentlyEditedCrm = (Date.now() - lastLocalCrmWriteAt) < 12000;
         if (Array.isArray(map.crm_leads) && !isPushingCrm && !recentlyEditedCrm) {
           crmLeads = map.crm_leads;
+          reconcileExistingEditedLeads(true);
           safeSave(STORAGE_KEYS.CRM, crmLeads);
         } else if (!map.crm_leads && crmLeads.length > 0 && !isPushingCrm) {
           await cloudUpsertRow("crm_leads", crmLeads);
@@ -3890,7 +3891,9 @@ notify pgrst, 'reload schema';</pre>
       bar.innerHTML = blocks.join("");
 
       document.getElementById("btn-alarm-view-inbox")?.addEventListener("click", () => {
+        waAuditDrawerOpen = true;
         switchTab("crm");
+        renderAutoInboxCard();
         document.getElementById("crm-auto-inbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
       document.getElementById("btn-alarm-view-inspections")?.addEventListener("click", () => {
@@ -4218,6 +4221,7 @@ notify pgrst, 'reload schema';</pre>
 
     function isLeadNotCalledByPhone(lead) {
       if (!hasRealPhone(lead)) return true;
+      if (lead.channel === "call" && lead.contactedByPhone !== false) return false;
       if (lead.channel === "chat") return true;
       if (lead.contactedByPhone === false) return true;
       const notes = (lead.notes || "").toLowerCase();
@@ -4264,6 +4268,30 @@ notify pgrst, 'reload schema';</pre>
       if (lead.callLog.length > 30) lead.callLog = lead.callLog.slice(-30);
     }
 
+    function getLeadEffectiveActionDate(lead) {
+      const iso = lead?.updatedAt || lead?.lastContactAt || "";
+      if (iso) {
+        const d = new Date(iso);
+        if (!Number.isNaN(d.getTime())) return formatDateISO(d);
+      }
+      return lead?.date || "";
+    }
+
+    function formatArabicDateTime(isoStr, fallbackDate = "") {
+      if (isoStr) {
+        const d = new Date(isoStr);
+        if (!Number.isNaN(d.getTime())) {
+          const datePart = formatDateISO(d);
+          let h = d.getHours();
+          const m = String(d.getMinutes()).padStart(2, "0");
+          const ampm = h >= 12 ? "م" : "ص";
+          h = h % 12 || 12;
+          return `${datePart} • ${String(h).padStart(2, "0")}:${m} ${ampm}`;
+        }
+      }
+      return fallbackDate || "-";
+    }
+
     function didRepCallLeadOnDate(lead, repName, dateStr, wantAnswered) {
       if (!lead || !hasRealPhone(lead)) return false;
       if (Array.isArray(lead.callLog) && lead.callLog.length > 0) {
@@ -4275,9 +4303,54 @@ notify pgrst, 'reload schema';</pre>
         );
         if (hit) return true;
       }
-      if (lead.date !== dateStr) return false;
+      const effDate = getLeadEffectiveActionDate(lead);
+      if (lead.date !== dateStr && effDate !== dateStr) return false;
       if (repName && !repNamesMatch(lead.salesRep, repName)) return false;
       return wantAnswered ? isLeadCountedInDailyCalls(lead) : isLeadUnansweredCall(lead);
+    }
+
+    function didRepChatLeadOnDate(lead, repName, dateStr) {
+      if (!lead) return false;
+      if (!isLeadNotCalledByPhone(lead)) return false;
+      const effDate = getLeadEffectiveActionDate(lead);
+      if (lead.date !== dateStr && effDate !== dateStr) return false;
+      if (repName && !repNamesMatch(lead.salesRep, repName)) return false;
+      return true;
+    }
+
+    let hasReconciledLegacyEditedLeads = false;
+    function reconcileExistingEditedLeads(pushIfChanged = false) {
+      let changed = false;
+      crmLeads.forEach(l => {
+        if (!l) return;
+        const effDate = getLeadEffectiveActionDate(l);
+        if (effDate && l.date && effDate > l.date) {
+          if (!l.firstDate) l.firstDate = l.date;
+          l.date = effDate;
+          changed = true;
+        }
+        if (hasRealPhone(l) && l.channel === "call") {
+          if (l.replied !== false && l.status === "no_answer") {
+            l.status = "followup";
+            changed = true;
+          }
+          const d = l.date || effDate;
+          if (d && l.salesRep) {
+            const hasEntry = Array.isArray(l.callLog) && l.callLog.some(c => c && c.date === d && repNamesMatch(c.rep, l.salesRep));
+            if (!hasEntry) {
+              appendLeadCallLog(l, d, l.salesRep, l.replied !== false);
+              changed = true;
+            }
+          }
+        }
+      });
+      if (changed) {
+        safeSave(STORAGE_KEYS.CRM, crmLeads);
+        if (pushIfChanged && !hasReconciledLegacyEditedLeads && !isPushingCrm) {
+          hasReconciledLegacyEditedLeads = true;
+          cloudPushCrm();
+        }
+      }
     }
 
     function getLeadHoursSinceContact(lead) {
@@ -4660,13 +4733,14 @@ notify pgrst, 'reload schema';</pre>
       const repStats = config.salesReps.map(rep => {
         const callsToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, true)).length;
         const unansweredToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, false)).length;
+        const chatsToday = crmLeads.filter(l => didRepChatLeadOnDate(l, rep, todayStr)).length;
         const chatOnlyPending = crmLeads.filter(l =>
-          l.salesRep === rep &&
+          repNamesMatch(l.salesRep, rep) &&
           hasRealPhone(l) &&
           isLeadNotCalledByPhone(l) &&
           !isLeadActionTaken(l)
         ).length;
-        return { rep, callsToday, unansweredToday, chatOnlyPending };
+        return { rep, callsToday, unansweredToday, chatsToday, chatOnlyPending };
       });
 
       const activeRepRow = selectedRep !== "all"
@@ -4684,7 +4758,7 @@ notify pgrst, 'reload schema';</pre>
         hasRealPhone(l) &&
         isLeadNotCalledByPhone(l) &&
         !isLeadActionTaken(l) &&
-        (selectedRep === "all" || l.salesRep === selectedRep)
+        (selectedRep === "all" || repNamesMatch(l.salesRep, selectedRep))
       );
       const chatOnlyPendingCount = scopedChatOnlyLeads.length;
       const chatOnlyTodayCount = scopedChatOnlyLeads.filter(l => l.date === todayStr).length;
@@ -4758,10 +4832,13 @@ notify pgrst, 'reload schema';</pre>
               const unansBadge = r.unansweredToday > 0
                 ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[10px] font-black">📵 ${r.unansweredToday} لم يرد</span>`
                 : "";
-              const chatBadge = r.chatOnlyPending > 0
-                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[10px] font-black">💬 ${r.chatOnlyPending} شات</span>`
+              const chatsTodayBadge = r.chatsToday > 0
+                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-black">💬 ${r.chatsToday} شات اليوم</span>`
                 : "";
-              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${unansBadge}${chatBadge}</span>`;
+              const chatBadge = r.chatOnlyPending > 0
+                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[10px] font-black">⏳ ${r.chatOnlyPending} شات بانتظار مكالمة</span>`
+                : "";
+              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${unansBadge}${chatsTodayBadge}${chatBadge}</span>`;
             }).join("")}
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -5315,178 +5392,118 @@ notify pgrst, 'reload schema';</pre>
       return res;
     }
 
-    function getPendingAutoInboxItems() {
-      return autoInboxItems.filter(item => {
-        if (!item || !item.key) return false;
-        if (inboxDismissed && inboxDismissed[item.key]) return false;
-        const phoneIsReal = hasRealPhone({ phone: item.phone });
-        const normP = phoneIsReal ? normalizeWaPhone(item.phone) : "";
-        const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
-        const normU = normalizeWaUsername(derivedUser);
-        const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
-        const alreadyInCrm = crmLeads.some(l => {
-          if (l.id === detId || l.inboxKey === item.key) return true;
-          if (normP && hasRealPhone(l) && normalizeWaPhone(l.phone) === normP) return true;
-          if (!normP && normU && normU.length >= 2 && normalizeWaUsername(l.waUsername) === normU) return true;
-          return false;
-        });
-        return !alreadyInCrm;
+    let waAuditDrawerOpen = false;
+
+    function extractLast4Digits(str) {
+      const ascii = String(str || "").replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+      const d = ascii.replace(/[^0-9]/g, "");
+      return d.length >= 4 ? d.slice(-4) : "";
+    }
+
+    function isWaInboxItemRegisteredInCrm(item) {
+      if (!item) return false;
+      const phoneIsReal = hasRealPhone({ phone: item.phone });
+      const normP = phoneIsReal ? normalizeWaPhone(item.phone) : "";
+      const last4 = extractLast4Digits(item.phone) || extractLast4Digits(item.name);
+      const rawUser = item.username || (!phoneIsReal ? (item.name || "") : "");
+      const normU = normalizeWaUsername(rawUser);
+      const normName = String(item.name || "").trim().toLowerCase();
+      const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+      return crmLeads.some(l => {
+        if (l.id === detId || l.inboxKey === item.key) return true;
+        if (normP && hasRealPhone(l) && normalizeWaPhone(l.phone) === normP) return true;
+        if (last4 && hasRealPhone(l) && extractLast4Digits(l.phone) === last4) return true;
+        if (normU && normU.length >= 2 && normalizeWaUsername(l.waUsername) === normU) return true;
+        if (normName && normName.length >= 3 && !normName.startsWith("whatsapp ") && String(l.name || "").trim().toLowerCase() === normName) return true;
+        return false;
       });
+    }
+
+    function getWaAuditReport() {
+      const valid = (Array.isArray(autoInboxItems) ? autoInboxItems : []).filter(item => {
+        if (!item || !item.key || item.key === "inbox_") return false;
+        if (inboxDismissed && inboxDismissed[item.key]) return false;
+        const hasAnyId = Boolean((item.phone || "").trim() || (item.username || "").trim() || (item.name || "").trim());
+        return hasAnyId;
+      });
+      const missing = [];
+      let registeredCount = 0;
+      valid.forEach(item => {
+        if (isWaInboxItemRegisteredInCrm(item)) registeredCount++;
+        else missing.push(item);
+      });
+      return { total: valid.length, registeredCount, missing };
+    }
+
+    function getPendingAutoInboxItems() {
+      return getWaAuditReport().missing;
     }
 
     let isAutoAssigningInbox = false;
     async function processAutoAssignInbox() {
-      if (isAutoAssigningInbox) return;
-      const mode = config.autoAssignMode || "round_robin";
-      if (mode === "manual") return;
-      const pending = getPendingAutoInboxItems();
-      if (!pending.length) return;
-
-      isAutoAssigningInbox = true;
-      try {
-        const nabhanRep = getRepByKeyword("نبهان", config.salesReps[0] || "م. محمد نبهان");
-        const ragabRep = getRepByKeyword("رجب", config.salesReps[1] || "رجب");
-        let nextIdx = Number(config.autoAssignNextIdx) || 0;
-        let addedCount = 0;
-
-        // Assign oldest-first so chronological turn order is fair
-        const ordered = [...pending].reverse();
-        for (const item of ordered) {
-          if (!item.key || item.key === "inbox_") continue;
-          const phoneIsReal = hasRealPhone({ phone: item.phone });
-          const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
-          const cleanU = normalizeWaUsername(derivedUser);
-          const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
-
-          if (crmLeads.some(l => l.id === detId || l.inboxKey === item.key)) {
-            inboxDismissed[item.key] = new Date().toISOString();
-            continue;
-          }
-
-          let chosenRep = nabhanRep;
-          if (mode === "nabhan_only") {
-            chosenRep = nabhanRep;
-          } else if (mode === "ragab_only") {
-            chosenRep = ragabRep;
-          } else {
-            chosenRep = (nextIdx % 2 === 0) ? nabhanRep : ragabRep;
-            nextIdx = (nextIdx + 1) % 2;
-          }
-
-          const nowIso = new Date().toISOString();
-          const newLead = {
-            id: detId,
-            inboxKey: item.key,
-            phone: phoneIsReal ? item.phone : "",
-            waUsername: !phoneIsReal && cleanU ? `@${cleanU}` : (item.username ? `@${normalizeWaUsername(item.username)}` : ""),
-            name: item.name || "",
-            channel: "chat",
-            contactedByPhone: false,
-            replied: true,
-            chatAfterCall: "none",
-            stage: 1,
-            contactCount: 1,
-            source: item.source || "واتساب",
-            salesRep: chosenRep,
-            date: formatDateISO(new Date()),
-            status: "new",
-            nextFollowupDate: "",
-            inspectionDate: "",
-            notes: item.message ? `وارد تلقائياً من الواتساب: ${item.message}` : "وارد تلقائياً من الواتساب",
-            lastContactAt: item.receivedAt || nowIso,
-            updatedAt: nowIso
-          };
-
-          crmLeads.unshift(newLead);
-          inboxDismissed[item.key] = nowIso;
-          addedCount++;
-        }
-
-        if (addedCount > 0) {
-          config.autoAssignNextIdx = nextIdx;
-          lastLocalCrmWriteAt = Date.now();
-          safeSave(STORAGE_KEYS.CRM, crmLeads);
-          safeSave(STORAGE_KEYS.INBOX_DISMISSED, inboxDismissed);
-          safeSave(STORAGE_KEYS.CONFIG, config);
-          await cloudPushCrm();
-          await cloudUpsertRow("inbox_dismissed", inboxDismissed);
-          await cloudPushConfig();
-          updateArchiveBadges();
-          if (activeTab === "crm") renderCrmView();
-          showToast(`⚡ تم توزيع ${addedCount} عميل واتساب جديد تلقائياً على المبيعات ✓`);
-        }
-      } finally {
-        isAutoAssigningInbox = false;
-      }
+      // Audit-only mode by default: employees register leads normally, system cross-checks WhatsApp vs CRM
+      return;
     }
 
     function renderAutoInboxCard() {
       const box = document.getElementById("crm-auto-inbox-card");
       if (!box) return;
-      const mode = config.autoAssignMode || "round_robin";
-      const pending = getPendingAutoInboxItems();
-      const nabhanRep = getRepByKeyword("نبهان", config.salesReps[0] || "م. محمد نبهان");
-      const ragabRep = getRepByKeyword("رجب", config.salesReps[1] || "رجب");
-      const nextIdx = Number(config.autoAssignNextIdx) || 0;
-      const nextRepLabel = mode === "nabhan_only"
-        ? nabhanRep
-        : mode === "ragab_only"
-        ? ragabRep
-        : (nextIdx % 2 === 0 ? nabhanRep : ragabRep);
+      const report = getWaAuditReport();
+      const missing = report.missing;
+      const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-      const modeBarHtml = `
-        <div class="bg-emerald-50/80 border border-emerald-300 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-          <div class="flex flex-wrap items-center gap-2 font-bold text-emerald-950">
-            <span>⚡</span>
-            <span><strong>التوزيع التلقائي للواتساب:</strong></span>
-            ${mode !== "manual"
-              ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-black">شغال تلقائي</span><span class="text-[11px] text-emerald-800">الدور القادم على: <strong>${nextRepLabel}</strong></span>`
-              : `<span class="px-2 py-0.5 rounded-full bg-slate-600 text-white text-[11px] font-black">يدوي (صندوق وارد)</span>`}
+      const statusBadgeHtml = missing.length > 0
+        ? `<button type="button" id="btn-toggle-wa-audit" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all ${waAuditDrawerOpen ? "" : "animate-pulse"}">🚨 ${missing.length} رسالة واتساب لم تُسجّل — ${waAuditDrawerOpen ? "إخفاء القائمة ▲" : "اضغط للعرض ▼"}</button>`
+        : `<span class="px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-black">✅ كل رسايل الواتساب متسجّلة (${report.registeredCount})</span>`;
+
+      const barHtml = `
+        <div class="${missing.length > 0 ? "bg-amber-50/90 border-2 border-amber-400" : "bg-emerald-50/80 border border-emerald-300"} rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-sm">
+          <div class="flex flex-wrap items-center gap-2 font-bold text-ink-900">
+            <span class="text-base">🔍</span>
+            <span><strong>مراجعة الواتساب ورا الموظفين:</strong></span>
+            <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-extrabold">💬 وارد واتساب: ${report.total}</span>
+            <span class="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-extrabold">✅ متسجّل: ${report.registeredCount}</span>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <select id="select-auto-assign-mode" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950">
-              <option value="round_robin" ${mode === "round_robin" ? "selected" : ""}>🔄 بالتناوب (نبهان ↔ رجب)</option>
-              <option value="nabhan_only" ${mode === "nabhan_only" ? "selected" : ""}>👤 م. نبهان فقط (رجب إجازة)</option>
-              <option value="ragab_only" ${mode === "ragab_only" ? "selected" : ""}>👤 م. رجب فقط (نبهان إجازة)</option>
-              <option value="manual" ${mode === "manual" ? "selected" : ""}>✋ يدوي (تسليم بالضغط)</option>
-            </select>
-            <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[11px]">🔄 تحديث الآن</button>
+            ${statusBadgeHtml}
+            <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-[11px]">🔄 فحص الآن</button>
           </div>
         </div>
       `;
 
-      const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-
-      const manualListHtml = (mode === "manual" && pending.length > 0) ? `
-        <div class="mt-2 bg-white rounded-2xl border-2 border-emerald-400 p-4 shadow-sm space-y-3">
-          <div class="flex items-center gap-2">
-            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base">📥</span>
-            <div>
-              <h3 class="text-sm font-black text-ink-900">عملاء جدد واردين من الواتساب (${pending.length})</h3>
-              <p class="text-[11px] font-bold text-slate-500">اضغط تسليم لنبهان أو رجب عشان ينزل العميل في المتابعة</p>
+      const drawerHtml = (waAuditDrawerOpen && missing.length > 0) ? `
+        <div class="mt-2 bg-white rounded-2xl border-2 border-red-300 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center text-base">📋</span>
+              <div>
+                <h3 class="text-sm font-black text-ink-900">عملاء واتساب غير مسجّلين في السيستم (${missing.length} محادثة)</h3>
+                <p class="text-[11px] font-bold text-slate-500">الموظفين لسه مسجلوش الأرقام / اليوزرات دي — تقدر تسجّلهم أو تتجاهل الأرقام الشخصية</p>
+              </div>
             </div>
+            <button type="button" id="btn-close-wa-audit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ✕</button>
           </div>
           <div class="space-y-2 max-h-96 overflow-y-auto pl-1">
-            ${pending.map(item => {
+            ${missing.map(item => {
               const phoneIsReal = hasRealPhone({ phone: item.phone });
-              const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
-              const cleanU = normalizeWaUsername(derivedUser);
-              const badgeId = phoneIsReal
-                ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${esc(item.phone)}</span>`
-                : `<span dir="ltr" class="text-xs font-mono font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 rounded">@${esc(cleanU || item.contactId)}</span><span class="text-[10px] font-black bg-indigo-600 text-white px-2 py-0.5 rounded-full">يوزر بدون رقم</span>`;
+              const last4 = extractLast4Digits(item.phone) || extractLast4Digits(item.name);
+              const cleanU = normalizeWaUsername(item.username || (!phoneIsReal ? item.name : ""));
+              const timeLabel = item.receivedAt ? String(item.receivedAt).slice(0, 16).replace("T", " ") : "";
               return `
-                <div class="p-3 rounded-xl bg-emerald-50/40 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div class="p-3 rounded-xl bg-red-50/40 border border-red-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div class="space-y-1 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
-                      <span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">${esc(item.source || "واتساب")}</span>
-                      <span class="text-sm font-extrabold text-ink-900">${esc(item.name || "عميل واتساب جديد")}</span>
-                      ${badgeId}
+                      <span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">واتساب</span>
+                      <span class="text-sm font-extrabold text-ink-900">${esc(item.name || "عميل واتساب")}</span>
+                      ${last4 ? `<span dir="ltr" class="text-xs font-mono font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded">آخر 4 أرقام: ${esc(last4)}</span>` : ""}
+                      ${phoneIsReal ? `<span dir="ltr" class="text-xs font-mono font-bold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${esc(item.phone)}</span>` : (cleanU ? `<span dir="ltr" class="text-xs font-mono font-bold bg-indigo-100 text-indigo-900 px-2 py-0.5 rounded">@${esc(cleanU)}</span>` : "")}
+                      ${timeLabel ? `<span dir="ltr" class="text-[10px] font-bold text-slate-500">${esc(timeLabel)}</span>` : ""}
                     </div>
-                    ${item.message ? `<p class="text-xs font-bold text-slate-700 bg-white rounded-lg px-2.5 py-1.5 border border-emerald-100">💬 ${esc(item.message)}</p>` : ""}
+                    ${item.message ? `<p class="text-xs font-bold text-slate-700 bg-white rounded-lg px-2.5 py-1.5 border border-slate-200">💬 ${esc(item.message)}</p>` : ""}
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5 shrink-0">
-                    <button type="button" data-inbox-assign="${esc(item.key)}" data-assign-rep="${esc(nabhanRep)}" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">✅ لنبهان</button>
-                    <button type="button" data-inbox-assign="${esc(item.key)}" data-assign-rep="${esc(ragabRep)}" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-xs font-extrabold">✅ لرجب</button>
+                    <button type="button" data-audit-fill="${esc(item.key)}" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">➕ فتح للتسجيل</button>
                     <button type="button" data-inbox-dismiss="${esc(item.key)}" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-red-50 text-slate-600 hover:text-red-700 border border-slate-300 text-xs font-bold">تجاهل</button>
                   </div>
                 </div>
@@ -5496,62 +5513,39 @@ notify pgrst, 'reload schema';</pre>
         </div>
       ` : "";
 
-      box.innerHTML = modeBarHtml + manualListHtml;
+      box.innerHTML = barHtml + drawerHtml;
 
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
-      document.getElementById("select-auto-assign-mode")?.addEventListener("change", async (e) => {
-        config.autoAssignMode = e.target.value;
-        safeSave(STORAGE_KEYS.CONFIG, config);
-        await cloudPushConfig();
-        if (config.autoAssignMode !== "manual") {
-          await processAutoAssignInbox();
-        }
+      document.getElementById("btn-toggle-wa-audit")?.addEventListener("click", () => {
+        waAuditDrawerOpen = !waAuditDrawerOpen;
         renderAutoInboxCard();
-        showToast("تم تحديث نظام توزيع عملاء الواتساب ✓");
+      });
+      document.getElementById("btn-close-wa-audit")?.addEventListener("click", () => {
+        waAuditDrawerOpen = false;
+        renderAutoInboxCard();
       });
 
-      box.querySelectorAll("[data-inbox-assign]").forEach(btn => {
-        btn.addEventListener("click", async () => {
-          const key = btn.dataset.inboxAssign;
-          const rep = btn.dataset.assignRep;
-          const item = autoInboxItems.find(x => x.key === key);
+      box.querySelectorAll("[data-audit-fill]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const item = autoInboxItems.find(x => x.key === btn.dataset.auditFill);
           if (!item) return;
+          resetCrmForm();
           const phoneIsReal = hasRealPhone({ phone: item.phone });
-          const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
-          const cleanU = normalizeWaUsername(derivedUser);
-          const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
-          const nowIso = new Date().toISOString();
-          const newLead = {
-            id: detId,
-            inboxKey: item.key,
-            phone: phoneIsReal ? item.phone : "",
-            waUsername: !phoneIsReal && cleanU ? `@${cleanU}` : (item.username ? `@${normalizeWaUsername(item.username)}` : ""),
-            name: item.name || "",
-            channel: "chat",
-            contactedByPhone: false,
-            replied: true,
-            chatAfterCall: "none",
-            stage: 1,
-            contactCount: 1,
-            source: item.source || "واتساب",
-            salesRep: rep,
-            date: formatDateISO(new Date()),
-            status: "new",
-            nextFollowupDate: "",
-            inspectionDate: "",
-            notes: item.message ? `وارد تلقائياً من الواتساب: ${item.message}` : "وارد تلقائياً من الواتساب",
-            lastContactAt: item.receivedAt || nowIso,
-            updatedAt: nowIso
-          };
-          crmLeads.unshift(newLead);
-          safeSave(STORAGE_KEYS.CRM, crmLeads);
-          inboxDismissed[key] = nowIso;
-          safeSave(STORAGE_KEYS.INBOX_DISMISSED, inboxDismissed);
-          await cloudPushCrm();
-          await cloudUpsertRow("inbox_dismissed", inboxDismissed);
-          updateArchiveBadges();
-          renderCrmView();
-          showToast(`تم تسجيل العميل وتسليمه إلى ${rep} ✓`);
+          if (phoneIsReal) {
+            setCrmIdMode("phone", false);
+            document.getElementById("crm-phone").value = item.phone;
+          } else {
+            setCrmIdMode("username", true);
+            const u = normalizeWaUsername(item.username || item.name || item.contactId);
+            const uEl = document.getElementById("crm-username");
+            if (uEl) uEl.value = u ? `@${u}` : "";
+          }
+          document.getElementById("crm-name").value = item.name || "";
+          document.getElementById("crm-source").value = "واتساب";
+          if (item.message) document.getElementById("crm-notes").value = item.message;
+          checkCrmPhoneDuplicateUI();
+          window.scrollTo({ top: 0, behavior: "smooth" });
+          showToast("تم تعبئة بيانات عميل الواتساب في النموذج — اختار المسئول واضغط حفظ ✓");
         });
       });
 
@@ -5561,14 +5555,15 @@ notify pgrst, 'reload schema';</pre>
           inboxDismissed[key] = new Date().toISOString();
           safeSave(STORAGE_KEYS.INBOX_DISMISSED, inboxDismissed);
           await cloudUpsertRow("inbox_dismissed", inboxDismissed);
-          updateArchiveBadges();
           renderAutoInboxCard();
-          showToast("تم تجاهل الرسالة من صندوق الوارد", "warning");
+          renderGlobalAlarmsBar();
+          showToast("تم استبعاد الرقم من قائمة المراجعة", "warning");
         });
       });
     }
 
     function renderCrmView() {
+      reconcileExistingEditedLeads(false);
       const repSel = document.getElementById("crm-rep");
       if (!editingLeadId) {
         const prevRep = repSel.value;
@@ -5615,7 +5610,7 @@ notify pgrst, 'reload schema';</pre>
         else if (fStatus === "no_phone" && hasRealPhone(l)) return false;
         else if (!["all", "overdue", "inactive_48h", "inspection_due", "suggest_reassign", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
 
-        if (fRep !== "all" && l.salesRep !== fRep) return false;
+        if (fRep !== "all" && !repNamesMatch(l.salesRep, fRep)) return false;
         if (q) {
           const hay = `${l.name || ""} ${l.phone || ""} ${l.waUsername || ""} ${l.notes || ""} ${l.source || ""} ${l.salesRep || ""}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -5745,8 +5740,11 @@ notify pgrst, 'reload schema';</pre>
                 ${isLeadInactive48h(l) ? `<span class="text-[11px] font-black bg-red-700 text-white px-2 py-0.5 rounded-full">⏰ بدون متابعة منذ يومين+</span>` : ""}
                 ${l.auditStatus === "flagged" ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ لم يتصل به</span>` : ""}
               </div>
-              <div class="text-[11px] text-slate-500 font-bold">
-                المسئول: <span class="text-ink-900">${l.salesRep}</span> • ${l.source || "سوشيال"} • <span dir="ltr">${l.date || "-"}</span>${l.firstDate && l.firstDate !== l.date ? ` <span class="text-[10px] text-slate-400">(أول تسجيل: <span dir="ltr">${l.firstDate}</span>)</span>` : ""}${Array.isArray(l.callLog) && l.callLog.length > 0 ? ` <span class="inline-block mr-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">📞 آخر مكالمة: ${l.callLog[l.callLog.length - 1].rep} (<span dir="ltr">${l.callLog[l.callLog.length - 1].date}</span>)</span>` : ""}
+              <div class="text-[11px] text-slate-500 font-bold flex flex-wrap items-center gap-1.5">
+                <span>المسئول: <span class="text-ink-900 font-black">${l.salesRep}</span> • ${l.source || "سوشيال"}</span>
+                <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-extrabold">🕒 آخر تعديل: <span dir="ltr">${formatArabicDateTime(l.updatedAt || l.lastContactAt, l.date)}</span></span>
+                ${l.firstDate && l.firstDate !== l.date ? `<span class="text-[10px] text-slate-400">(أول تسجيل: <span dir="ltr">${l.firstDate}</span>)</span>` : ""}
+                ${Array.isArray(l.callLog) && l.callLog.length > 0 ? `<span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">📞 آخر مكالمة: ${l.callLog[l.callLog.length - 1].rep} (<span dir="ltr">${l.callLog[l.callLog.length - 1].date}</span>)</span>` : ""}
               </div>
             </div>
 
@@ -8403,6 +8401,8 @@ notify pgrst, 'reload schema';</pre>
         let statusVal = document.getElementById("crm-status").value;
         if (!repliedVal && chatAfterCallVal !== "replied" && !["won", "inspection", "lost"].includes(statusVal)) {
           statusVal = "no_answer";
+        } else if (repliedVal && statusVal === "no_answer") {
+          statusVal = "followup";
         }
         const notesVal = document.getElementById("crm-notes").value.trim();
         const todayStr = formatDateISO(new Date());
@@ -8410,8 +8410,11 @@ notify pgrst, 'reload schema';</pre>
         let entryDate = document.getElementById("crm-date").value || todayStr;
         const firstDate = existingLead ? (existingLead.firstDate || existingLead.date || entryDate) : entryDate;
 
-        // If editing an older lead and logging a phone call (e.g. converting chat->call or switching rep to call today),
-        // automatically update contact date to TODAY unless the user explicitly typed a different custom date!
+        // Whenever an employee edits a lead, automatically update date & time to NOW (today)
+        // unless they manually picked a different date in the date field!
+        if (existingLead && entryDate === (existingLead.date || "")) {
+          entryDate = todayStr;
+        }
         const isLoggingNewCallOnEdit = Boolean(
           existingLead &&
           entryHasRealPhone &&
@@ -8421,12 +8424,8 @@ notify pgrst, 'reload schema';</pre>
             !repNamesMatch(existingLead.salesRep, selectedRep) ||
             existingLead.replied !== repliedVal ||
             existingLead.date !== todayStr
-          ) &&
-          entryDate === (existingLead.date || "")
+          )
         );
-        if (isLoggingNewCallOnEdit) {
-          entryDate = todayStr;
-        }
 
         const entry = {
           ...(existingLead || {}),
