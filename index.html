@@ -1033,7 +1033,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v2)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -4526,7 +4526,22 @@ notify pgrst, 'reload schema';</pre>
       const afterSel = document.getElementById("crm-chat-after-call");
       if (afterSel) afterSel.value = lead.chatAfterCall || "none";
       document.getElementById("crm-source").value = lead.source || "فيسبوك";
-      document.getElementById("crm-rep").value = lead.salesRep || config.salesReps[0];
+      const repEl = document.getElementById("crm-rep");
+      if (repEl) {
+        if (!repEl.options.length) {
+          repEl.innerHTML = config.salesReps.map(r => `<option value="${r}">${r}</option>`).join("");
+        }
+        const targetRep = lead.salesRep || config.salesReps[0];
+        if (config.salesReps.includes(targetRep)) {
+          repEl.value = targetRep;
+        } else if (String(targetRep).includes("رجب")) {
+          repEl.value = getRepByKeyword("رجب", config.salesReps[1] || config.salesReps[0]);
+        } else if (String(targetRep).includes("نبهان")) {
+          repEl.value = getRepByKeyword("نبهان", config.salesReps[0]);
+        } else {
+          repEl.value = config.salesReps[0];
+        }
+      }
       document.getElementById("crm-date").value = lead.date || formatDateISO(new Date());
       document.getElementById("crm-status").value = lead.status || "followup";
       const nfEl = document.getElementById("crm-next-followup");
@@ -5279,6 +5294,7 @@ notify pgrst, 'reload schema';</pre>
         // Assign oldest-first so chronological turn order is fair
         const ordered = [...pending].reverse();
         for (const item of ordered) {
+          if (!item.key || item.key === "inbox_") continue;
           const phoneIsReal = hasRealPhone({ phone: item.phone });
           const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
           const cleanU = normalizeWaUsername(derivedUser);
@@ -5330,6 +5346,7 @@ notify pgrst, 'reload schema';</pre>
 
         if (addedCount > 0) {
           config.autoAssignNextIdx = nextIdx;
+          lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
           safeSave(STORAGE_KEYS.INBOX_DISMISSED, inboxDismissed);
           safeSave(STORAGE_KEYS.CONFIG, config);
