@@ -533,7 +533,35 @@
                 <label for="bogo-second-unit-select" class="block text-[11px] font-extrabold text-emerald-950 mb-1">الوحدة الثانية ضمن العرض (نفس اللون إلزامي):</label>
                 <select id="bogo-second-unit-select" class="w-full px-3 py-2 rounded-lg bg-white border border-emerald-300 text-xs font-bold text-ink-900 focus:outline-none focus:ring-2 focus:ring-emerald-500">
                   <option value="same">مطابقة تماماً للوحدة الأولى (نفس المقاس ونفس اللون)</option>
+                  <option value="custom_second">مقاس خاص (تحديد المقاس والسعر يدوياً — نفس اللون)</option>
                 </select>
+              </div>
+              <div id="bogo-second-custom-box" class="hidden p-2.5 rounded-lg bg-white border border-emerald-300 space-y-2">
+                <div class="text-[11px] font-extrabold text-emerald-900">تفاصيل الوحدة الثانية (مقاس خاص — نفس اللون إلزامي):</div>
+                <div class="grid grid-cols-3 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">العرض (سم)</label>
+                    <input type="number" min="20" max="300" id="bogo-sec-w" dir="ltr" placeholder="مثال 80" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-right" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">العمق (سم)</label>
+                    <input type="number" min="20" max="120" id="bogo-sec-d" dir="ltr" placeholder="مثال 45" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-right" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">الارتفاع (سم)</label>
+                    <input type="number" min="20" max="200" id="bogo-sec-h" dir="ltr" placeholder="مثال 50" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold text-right" />
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">سعر الوحدة الثانية (ج.م) — يُحسب الأعلى تلقائياً</label>
+                    <input type="number" min="0" step="50" id="bogo-sec-price" dir="ltr" placeholder="أدخل سعر الوحدة الثانية" class="w-full px-2 py-1.5 rounded-lg border border-emerald-400 text-xs font-extrabold text-right" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-bold text-slate-600 mb-0.5">توضيح إضافي (اختياري)</label>
+                    <input type="text" id="bogo-sec-note" placeholder="مثال: 2 درج / درفة شمال" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold" />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -618,7 +646,7 @@
             <!-- Shipping & Installation Toggles -->
             <div class="space-y-2.5 pt-3 border-t border-slate-100">
               <!-- Shipping Row -->
-              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="flex items-center gap-2.5">
                   <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-sm shrink-0">🚚</span>
                   <div>
@@ -626,13 +654,16 @@
                     <p id="shipping-price-label" class="text-xs text-slate-500 font-semibold">500 ج.م</p>
                   </div>
                 </div>
-                <button type="button" id="btn-free-shipping" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all">
-                  جعله مجاني
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" step="50" id="input-shipping-override" dir="ltr" title="زيادة سعر الشحن فقط (لا يقل عن السعر الأساسي)" placeholder="زيادة..." class="w-20 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <button type="button" id="btn-free-shipping" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all">
+                    جعله مجاني
+                  </button>
+                </div>
               </div>
 
               <!-- Installation Row -->
-              <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200">
+              <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 border border-slate-200">
                 <div class="flex items-center gap-2.5">
                   <span class="w-7 h-7 rounded-lg bg-brand-50 text-brand-600 flex items-center justify-center text-sm shrink-0">🔧</span>
                   <div>
@@ -640,9 +671,12 @@
                     <p id="install-price-label" class="text-xs text-slate-500 font-semibold">700 ج.م</p>
                   </div>
                 </div>
-                <button type="button" id="btn-free-install" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all">
-                  جعله مجاني
-                </button>
+                <div class="flex items-center gap-1.5">
+                  <input type="number" step="50" id="input-install-override" dir="ltr" title="زيادة سعر التركيب فقط (لا يقل عن السعر الأساسي)" placeholder="زيادة..." class="w-20 px-2 py-1.5 rounded-lg bg-white border border-slate-300 text-xs font-extrabold text-right focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <button type="button" id="btn-free-install" class="px-3 py-1.5 rounded-lg text-xs font-bold border transition-all">
+                    جعله مجاني
+                  </button>
+                </div>
               </div>
             </div>
           </div>
@@ -826,14 +860,20 @@
               <button type="button" data-qt-disc="8" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">8%</button>
               <button type="button" data-qt-disc="10" class="qt-disc-btn py-1.5 rounded-lg text-xs font-extrabold bg-slate-100 text-slate-700">10%</button>
             </div>
-            <div class="grid grid-cols-2 gap-2 pt-1">
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-1.5">
                 <span class="text-xs font-bold text-ink-900">🚚 الشحن</span>
-                <button type="button" id="btn-qt-free-shipping" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+                <div class="flex items-center gap-1">
+                  <input type="number" step="50" id="qt-shipping-override" dir="ltr" placeholder="زيادة..." title="زيادة سعر الشحن فقط" class="w-16 px-1.5 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-extrabold text-right" />
+                  <button type="button" id="btn-qt-free-shipping" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+                </div>
               </div>
-              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+              <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-1.5">
                 <span class="text-xs font-bold text-ink-900">🔧 التركيب</span>
-                <button type="button" id="btn-qt-free-install" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+                <div class="flex items-center gap-1">
+                  <input type="number" step="50" id="qt-install-override" dir="ltr" placeholder="زيادة..." title="زيادة سعر التركيب فقط" class="w-16 px-1.5 py-1 rounded-lg bg-white border border-slate-300 text-[10px] font-extrabold text-right" />
+                  <button type="button" id="btn-qt-free-install" class="px-2 py-1 rounded-lg text-[10px] font-extrabold border border-slate-300 bg-white text-slate-600">جعله مجاني</button>
+                </div>
               </div>
             </div>
           </div>
@@ -1036,7 +1076,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v20)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v21)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2664,9 +2704,14 @@ notify pgrst, 'reload schema';</pre>
       const isBogoItem = tierObj && tierObj.type === "bogo";
       let baseOfficial = calculateUnitBasePrice(item, tierId);
       if (isBogoItem && item.bogoSecondKey && item.bogoSecondKey !== "same") {
-        const [s2, v2] = String(item.bogoSecondKey).split("|");
-        const p2 = calculateUnitBasePrice({ productType: "unit", size: s2, variant: v2 }, tierId);
-        if (p2 > baseOfficial) baseOfficial = p2;
+        if (item.bogoSecondKey === "custom_second") {
+          const p2 = Math.max(0, Number(item.bogoSecondCustomPrice) || 0);
+          if (p2 > baseOfficial) baseOfficial = p2;
+        } else {
+          const [s2, v2] = String(item.bogoSecondKey).split("|");
+          const p2 = calculateUnitBasePrice({ productType: "unit", size: s2, variant: v2 }, tierId);
+          if (p2 > baseOfficial) baseOfficial = p2;
+        }
       }
       const official = baseOfficial + calculateAddonsTotal(item.selectedAddons);
       if (Number(item.customUnitTotal) > 0) {
@@ -2714,8 +2759,12 @@ notify pgrst, 'reload schema';</pre>
 
       const systemDiscount = Math.round(systemSubtotal * (discPct / 100));
       const discountAmount = Math.round(subtotal * (discPct / 100));
-      const shippingCost = !draft.includeShipping ? 0 : (draft.freeShipping ? 0 : config.services.shipping);
-      const installCost = !draft.includeInstall ? 0 : (draft.freeInstall ? 0 : config.services.installation);
+      const baseShip = Number(config.services.shipping) || 0;
+      const baseInst = Number(config.services.installation) || 0;
+      const shipEff = (Number(draft.shippingOverride) > baseShip) ? Math.round(Number(draft.shippingOverride)) : baseShip;
+      const instEff = (Number(draft.installOverride) > baseInst) ? Math.round(Number(draft.installOverride)) : baseInst;
+      const shippingCost = !draft.includeShipping ? 0 : (draft.freeShipping ? 0 : shipEff);
+      const installCost = !draft.includeInstall ? 0 : (draft.freeInstall ? 0 : instEff);
       const systemGrandTotal = Math.max(0, systemSubtotal - systemDiscount + shippingCost + installCost);
       const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
 
@@ -2931,14 +2980,20 @@ notify pgrst, 'reload schema';</pre>
       if (isBogo) {
         document.getElementById("bogo-hint-title").textContent = `${curTier.title} مفعّل! (مرة واحدة فقط في العقد)`;
         const sel2 = document.getElementById("bogo-second-unit-select");
-        if (sel2 && sel2.options.length <= 1) {
+        if (sel2 && sel2.options.length <= 2) {
           getBogoSecondUnitOptions().forEach(o => {
             const opt = document.createElement("option");
             opt.value = o.key;
             opt.textContent = `${o.label} — ${formatEGP(o.offer1Price)} ج.م (نفس اللون إلزامي)`;
             sel2.appendChild(opt);
           });
-          sel2.addEventListener("change", updateBuilderUnitPriceUI);
+          if (!sel2.dataset.bogoBound) {
+            sel2.dataset.bogoBound = "1";
+            sel2.addEventListener("change", updateBuilderUnitPriceUI);
+            ["bogo-sec-w","bogo-sec-d","bogo-sec-h","bogo-sec-price","bogo-sec-note"].forEach(id => {
+              document.getElementById(id)?.addEventListener("input", updateBuilderUnitPriceUI);
+            });
+          }
         }
       }
     }
@@ -3119,13 +3174,21 @@ notify pgrst, 'reload schema';</pre>
       const liveAddons = calculateAddonsTotal(builderUnit.selectedAddons);
       let officialTotal = liveBase + liveAddons;
       const curTierLive = getTierObj(draft.pricingTier);
+      const bCustomBox = document.getElementById("bogo-second-custom-box");
       if (curTierLive && curTierLive.type === "bogo") {
         const bSel = document.getElementById("bogo-second-unit-select");
-        if (bSel && bSel.value && bSel.value !== "same") {
+        const isCustom2 = Boolean(bSel && bSel.value === "custom_second");
+        if (bCustomBox) bCustomBox.classList.toggle("hidden", !isCustom2);
+        if (isCustom2) {
+          const customP2 = Math.max(0, Number(document.getElementById("bogo-sec-price")?.value) || 0);
+          if (customP2 > 0 && (customP2 + liveAddons) > officialTotal) officialTotal = customP2 + liveAddons;
+        } else if (bSel && bSel.value && bSel.value !== "same") {
           const [s2, v2] = String(bSel.value).split("|");
           const p2 = calculateUnitBasePrice({ productType: "unit", size: s2, variant: v2 }, draft.pricingTier) + liveAddons;
           if (p2 > officialTotal) officialTotal = p2;
         }
+      } else if (bCustomBox) {
+        bCustomBox.classList.add("hidden");
       }
 
       const box = document.getElementById("unit-normal-price-override-box");
@@ -3291,8 +3354,22 @@ notify pgrst, 'reload schema';</pre>
       draft.includeShipping = true;
       draft.includeInstall = true;
 
-      document.getElementById("shipping-price-label").textContent = draft.freeShipping ? "مجاني (0 ج.م)" : `${formatEGP(config.services.shipping)} ج.م`;
-      document.getElementById("install-price-label").textContent = draft.freeInstall ? "مجاني (0 ج.م)" : `${formatEGP(config.services.installation)} ج.م`;
+      const shipBase = Number(config.services.shipping) || 0;
+      const instBase = Number(config.services.installation) || 0;
+      document.getElementById("shipping-price-label").textContent = draft.freeShipping ? "مجاني (0 ج.م)" : `${formatEGP(totals.shippingCost)} ج.م${totals.shippingCost > shipBase ? ` (الأساسي ${formatEGP(shipBase)})` : ""}`;
+      document.getElementById("install-price-label").textContent = draft.freeInstall ? "مجاني (0 ج.م)" : `${formatEGP(totals.installCost)} ج.م${totals.installCost > instBase ? ` (الأساسي ${formatEGP(instBase)})` : ""}`;
+      const shipInEl = document.getElementById("input-shipping-override");
+      if (shipInEl) {
+        shipInEl.min = String(shipBase);
+        shipInEl.disabled = !!draft.freeShipping;
+        if (document.activeElement !== shipInEl) shipInEl.value = (Number(draft.shippingOverride) > shipBase) ? String(draft.shippingOverride) : "";
+      }
+      const instInEl = document.getElementById("input-install-override");
+      if (instInEl) {
+        instInEl.min = String(instBase);
+        instInEl.disabled = !!draft.freeInstall;
+        if (document.activeElement !== instInEl) instInEl.value = (Number(draft.installOverride) > instBase) ? String(draft.installOverride) : "";
+      }
 
       const btnFreeShip = document.getElementById("btn-free-shipping");
       const btnFreeInst = document.getElementById("btn-free-install");
@@ -5346,8 +5423,21 @@ notify pgrst, 'reload schema';</pre>
 
     function hasRealPhone(lead) {
       if (!lead || !lead.phone) return false;
-      const norm = normalizeWaPhone(lead.phone);
-      return norm.length >= 8 && !isDummyPhone(lead.phone);
+      const raw = String(lead.phone).trim();
+      if (/[a-zA-Z@_]/.test(raw)) return false;
+      const norm = normalizeWaPhone(raw);
+      return norm.length >= 10 && norm.length <= 15 && !isDummyPhone(raw);
+    }
+
+    function getSafeWaPhone(rawPhone) {
+      if (!hasRealPhone({ phone: rawPhone })) return "";
+      const digits = String(rawPhone || "").replace(/[^0-9]/g, "");
+      if (digits.startsWith("01") && digits.length === 11) return "2" + digits;
+      if (digits.startsWith("201") && digits.length === 12) return digits;
+      if (digits.startsWith("1") && digits.length === 10) return "20" + digits;
+      if (digits.startsWith("00") && digits.length >= 12 && digits.length <= 17) return digits.slice(2);
+      if (digits.length >= 10 && digits.length <= 14 && !digits.startsWith("0")) return digits;
+      return "";
     }
 
     function findDuplicateLeadsByPhone(rawPhone, excludeLeadId = null) {
@@ -5708,13 +5798,15 @@ notify pgrst, 'reload schema';</pre>
         const phoneIsReal = hasRealPhone({ phone: rawPhone });
         const rawUser = String((item && item.username) || (lead && lead.waUsername) || "").trim();
         const cleanUser = normalizeWaUsername(rawUser);
-        const waDigits = phoneIsReal ? normalizeWaPhone(rawPhone) : "";
-        const waLink = waDigits ? `https://wa.me/${waDigits.startsWith("0") ? "2" + waDigits : (waDigits.startsWith("20") ? waDigits : "20" + waDigits)}` : "";
+        const safeWaDigits = getSafeWaPhone(rawPhone);
+        const waLink = safeWaDigits ? `https://wa.me/${safeWaDigits}` : "";
         const parts = [];
         if (rawPhone) {
           parts.push(`<span dir="ltr" class="text-xs font-mono font-black bg-slate-900 text-white px-2.5 py-0.5 rounded-md select-all">📱 ${esc(rawPhone)}</span>`);
           if (waLink) {
             parts.push(`<a href="${esc(waLink)}" target="_blank" rel="noopener" class="text-[11px] font-black bg-emerald-600 hover:bg-emerald-700 text-white px-2 py-0.5 rounded-md no-underline">💬 واتساب</a>`);
+          } else {
+            parts.push(`<span class="text-[10px] font-black bg-amber-100 text-amber-950 border border-amber-300 px-2 py-0.5 rounded-md">⚠️ ليس رقم واتساب صالح (ID / غير مكتمل)</span>`);
           }
         }
         if (cleanUser) {
@@ -6249,7 +6341,7 @@ notify pgrst, 'reload schema';</pre>
         const leadHasRealPhone = hasRealPhone(l);
         const leadIsDummyPhone = Boolean(l.phone && isDummyPhone(l.phone));
         const cleanDigits = leadHasRealPhone ? (l.phone || "").replace(/[^0-9]/g, "") : "";
-        const waPhone = cleanDigits ? (cleanDigits.startsWith("0") ? `2${cleanDigits}` : cleanDigits) : "";
+        const waPhone = getSafeWaPhone(l.phone);
         const normUser = normalizeWaUsername(l.waUsername);
         const displayUser = normUser ? `@${normUser}` : "";
         const isChatOnly = isLeadNotCalledByPhone(l);
@@ -6829,8 +6921,12 @@ notify pgrst, 'reload schema';</pre>
         quoteDraft.freeInstall = false;
       }
       const discountAmount = Math.round(subtotal * (discPct / 100));
-      const shippingCost = !quoteDraft.includeShipping ? 0 : (quoteDraft.freeShipping ? 0 : config.services.shipping);
-      const installCost = !quoteDraft.includeInstall ? 0 : (quoteDraft.freeInstall ? 0 : config.services.installation);
+      const qBaseShip = Number(config.services.shipping) || 0;
+      const qBaseInst = Number(config.services.installation) || 0;
+      const qShipEff = (Number(quoteDraft.shippingOverride) > qBaseShip) ? Math.round(Number(quoteDraft.shippingOverride)) : qBaseShip;
+      const qInstEff = (Number(quoteDraft.installOverride) > qBaseInst) ? Math.round(Number(quoteDraft.installOverride)) : qBaseInst;
+      const shippingCost = !quoteDraft.includeShipping ? 0 : (quoteDraft.freeShipping ? 0 : qShipEff);
+      const installCost = !quoteDraft.includeInstall ? 0 : (quoteDraft.freeInstall ? 0 : qInstEff);
       const grandTotal = Math.max(0, subtotal - discountAmount + shippingCost + installCost);
 
       const p1Pct = Number(config.paymentRatios?.p1) || 70;
@@ -7219,6 +7315,32 @@ notify pgrst, 'reload schema';</pre>
       if (shipCb) shipCb.checked = !!quoteDraft.includeShipping;
       if (instCb) instCb.checked = !!quoteDraft.includeInstall;
 
+      const qShipIn = document.getElementById("qt-shipping-override");
+      if (qShipIn && !qShipIn.dataset.bound) {
+        qShipIn.dataset.bound = "1";
+        qShipIn.addEventListener("change", (e) => {
+          const base = Number(config.services.shipping) || 0;
+          const val = Number(e.target.value);
+          if (!e.target.value || !Number.isFinite(val)) quoteDraft.shippingOverride = 0;
+          else if (val < base) { quoteDraft.shippingOverride = 0; e.target.value = ""; showToast(`غير مسموح بتقليل الشحن عن ${formatEGP(base)} ج.م — الزيادة فقط مسموحة`, "warning"); }
+          else quoteDraft.shippingOverride = Math.round(val);
+          renderQuotePreview();
+        });
+      }
+      const qInstIn = document.getElementById("qt-install-override");
+      if (qInstIn && !qInstIn.dataset.bound) {
+        qInstIn.dataset.bound = "1";
+        qInstIn.addEventListener("change", (e) => {
+          const base = Number(config.services.installation) || 0;
+          const val = Number(e.target.value);
+          if (!e.target.value || !Number.isFinite(val)) quoteDraft.installOverride = 0;
+          else if (val < base) { quoteDraft.installOverride = 0; e.target.value = ""; showToast(`غير مسموح بتقليل التركيب عن ${formatEGP(base)} ج.م — الزيادة فقط مسموحة`, "warning"); }
+          else quoteDraft.installOverride = Math.round(val);
+          renderQuotePreview();
+        });
+      }
+      if (qShipIn) { qShipIn.disabled = !!quoteDraft.freeShipping; if (document.activeElement !== qShipIn) qShipIn.value = Number(quoteDraft.shippingOverride) > (Number(config.services.shipping)||0) ? String(quoteDraft.shippingOverride) : ""; }
+      if (qInstIn) { qInstIn.disabled = !!quoteDraft.freeInstall; if (document.activeElement !== qInstIn) qInstIn.value = Number(quoteDraft.installOverride) > (Number(config.services.installation)||0) ? String(quoteDraft.installOverride) : ""; }
       const lockedFree = discPct > 4;
       const btnFreeShip = document.getElementById("btn-qt-free-shipping");
       const btnFreeInst = document.getElementById("btn-qt-free-install");
@@ -8633,9 +8755,20 @@ notify pgrst, 'reload schema';</pre>
         const bSel = document.getElementById("bogo-second-unit-select");
         const bogoSecondKey = (chosenTierObj?.type === "bogo" && bSel) ? (bSel.value || "same") : "same";
         let bogoSecondLabel = "";
+        let bogoSecondCustomPrice = 0;
         if (chosenTierObj?.type === "bogo" && bogoSecondKey !== "same") {
-          const optObj = getBogoSecondUnitOptions().find(o => o.key === bogoSecondKey);
-          bogoSecondLabel = optObj ? optObj.label : "";
+          if (bogoSecondKey === "custom_second") {
+            const w2 = Number(document.getElementById("bogo-sec-w")?.value) || 0;
+            const d2 = Number(document.getElementById("bogo-sec-d")?.value) || 0;
+            const h2 = Number(document.getElementById("bogo-sec-h")?.value) || 0;
+            const note2 = (document.getElementById("bogo-sec-note")?.value || "").trim();
+            bogoSecondCustomPrice = Math.max(0, Number(document.getElementById("bogo-sec-price")?.value) || 0);
+            const dims = [w2 ? `عرض ${w2}` : "", d2 ? `عمق ${d2}` : "", h2 ? `ارتفاع ${h2}` : ""].filter(Boolean).join(" × ");
+            bogoSecondLabel = `مقاس خاص${dims ? ` (${dims} سم)` : ""}${note2 ? ` — ${note2}` : ""}`;
+          } else {
+            const optObj = getBogoSecondUnitOptions().find(o => o.key === bogoSecondKey);
+            bogoSecondLabel = optObj ? optObj.label : "";
+          }
         }
         const colorObj = config.colors[builderUnit.colorIndex] || config.colors[0];
         const sizeObj = config.units[builderUnit.size];
@@ -8645,6 +8778,7 @@ notify pgrst, 'reload schema';</pre>
           itemTier: chosenTier,
           bogoSecondKey,
           bogoSecondLabel,
+          bogoSecondCustomPrice,
           productType: builderUnit.productType || "unit",
           bodyFinish: builderUnit.bodyFinish || "white",
           cabinetId: builderUnit.cabinetId,
@@ -8690,6 +8824,8 @@ notify pgrst, 'reload schema';</pre>
         if (pInput) pInput.value = "";
         if (rInput) rInput.value = "";
         if (bSel) bSel.value = "same";
+        ["bogo-sec-w","bogo-sec-d","bogo-sec-h","bogo-sec-price","bogo-sec-note"].forEach(id => { const el = document.getElementById(id); if (el) el.value = ""; });
+        document.getElementById("bogo-second-custom-box")?.classList.add("hidden");
         draft.items.push(newItem);
         builderUnit.selectedAddons = {};
         builderUnit.notes = "";
@@ -8700,6 +8836,34 @@ notify pgrst, 'reload schema';</pre>
           : "تمت إضافة الوحدة إلى العقد بنجاح");
       });
 
+      document.getElementById("input-shipping-override")?.addEventListener("change", (e) => {
+        const base = Number(config.services.shipping) || 0;
+        const val = Number(e.target.value);
+        if (!e.target.value || !Number.isFinite(val)) {
+          draft.shippingOverride = 0;
+        } else if (val < base) {
+          draft.shippingOverride = 0;
+          e.target.value = "";
+          showToast(`غير مسموح بتقليل الشحن عن ${formatEGP(base)} ج.م — الزيادة فقط مسموحة`, "warning");
+        } else {
+          draft.shippingOverride = Math.round(val);
+        }
+        renderDiscountAndSummary();
+      });
+      document.getElementById("input-install-override")?.addEventListener("change", (e) => {
+        const base = Number(config.services.installation) || 0;
+        const val = Number(e.target.value);
+        if (!e.target.value || !Number.isFinite(val)) {
+          draft.installOverride = 0;
+        } else if (val < base) {
+          draft.installOverride = 0;
+          e.target.value = "";
+          showToast(`غير مسموح بتقليل التركيب عن ${formatEGP(base)} ج.م — الزيادة فقط مسموحة`, "warning");
+        } else {
+          draft.installOverride = Math.round(val);
+        }
+        renderDiscountAndSummary();
+      });
       document.getElementById("btn-free-shipping").addEventListener("click", () => {
         if (draft.discountPercent > 4) return;
         draft.freeShipping = !draft.freeShipping;
