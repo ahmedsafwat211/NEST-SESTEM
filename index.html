@@ -1035,7 +1035,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v11)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v12)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2442,7 +2442,6 @@ notify pgrst, 'reload schema';</pre>
           });
           pulled.sort((a, b) => (new Date(b.receivedAt || 0).getTime() || 0) - (new Date(a.receivedAt || 0).getTime() || 0));
           autoInboxItems = pulled;
-          if (typeof processAutoAssignInbox === "function") processAutoAssignInbox();
         }
 
         if (map.ad_conversations && typeof map.ad_conversations === "object" && !isPushingConfig) {
@@ -5639,11 +5638,7 @@ notify pgrst, 'reload schema';</pre>
       return getWaAuditReport().missing;
     }
 
-    let isAutoAssigningInbox = false;
-    async function processAutoAssignInbox() {
-      // Audit-only mode by default: employees register leads normally, system cross-checks WhatsApp vs CRM
-      return;
-    }
+    // Auto-registration from WhatsApp is permanently disabled (audit-only mode).
 
     function renderAutoInboxCard() {
       const box = document.getElementById("crm-auto-inbox-card");
@@ -5655,6 +5650,7 @@ notify pgrst, 'reload schema';</pre>
 
       const unrepliedList = report.unreplied || [];
       const reviewedDoneList = report.reviewedDone || [];
+      const legacyAutoLeads = (Array.isArray(crmLeads) ? crmLeads : []).filter(l => String(l?.notes || "").includes("وارد تلقائياً من الواتساب"));
       const statusBadgeHtml = missing.length > 0
         ? `<button type="button" id="btn-toggle-wa-audit" class="px-3 py-1.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all ${waAuditDrawerOpen ? "" : "animate-pulse"}">🚨 ${missing.length} لم يُسجّل — ${waAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
         : `<span class="px-2.5 py-1 rounded-xl bg-emerald-100 border border-emerald-300 text-emerald-900 text-[11px] font-black">✅ لا توجد أرقام جديدة غير مسجّلة</span>`;
@@ -5677,6 +5673,7 @@ notify pgrst, 'reload schema';</pre>
                 ? `<button type="button" id="btn-toggle-dup-audit" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">🔎 ${dupGroups.length} أرقام/أسماء متشابهة — ${dupAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
                 : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ لا يوجد تكرار أرقام/أسماء</span>`;
             })()}
+            ${legacyAutoLeads.length > 0 ? `<button type="button" id="btn-purge-legacy-auto" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm cursor-pointer">🧹 حذف (${legacyAutoLeads.length}) تلقائي قديم</button>` : ""}
             <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-[11px]">🔄 فحص الآن</button>
           </div>
         </div>
@@ -5984,6 +5981,19 @@ notify pgrst, 'reload schema';</pre>
           showToast("تم إسقاط الرسالة من قائمة (بدون رد واتساب) ✓");
           try { await cloudPushKey("inbox_dismissed", inboxDismissed); } catch (_) {}
         });
+      });
+      document.getElementById("btn-purge-legacy-auto")?.addEventListener("click", async () => {
+        const targets = (Array.isArray(crmLeads) ? crmLeads : []).filter(l => String(l?.notes || "").includes("وارد تلقائياً من الواتساب"));
+        if (!targets.length) return;
+        if (!confirm(`هل تريد حذف ${targets.length} عميل اتسجّلوا تلقائياً من جهاز قديم (وارد تلقائياً من الواتساب)؟`)) return;
+        const ids = new Set(targets.map(t => t.id));
+        crmLeads = crmLeads.filter(l => !ids.has(l.id));
+        lastLocalCrmWriteAt = Date.now();
+        saveCrmLocal();
+        renderCrmView();
+        renderAutoInboxCard();
+        showToast(`تم حذف ${targets.length} عميل تلقائي قديم بنجاح ✓`);
+        try { await cloudPushKey("crm_leads", crmLeads); } catch (_) {}
       });
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
       document.getElementById("btn-toggle-wa-audit")?.addEventListener("click", () => {
