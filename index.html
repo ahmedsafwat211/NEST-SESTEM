@@ -2415,6 +2415,7 @@ notify pgrst, 'reload schema';</pre>
           });
           pulled.sort((a, b) => (new Date(b.receivedAt || 0).getTime() || 0) - (new Date(a.receivedAt || 0).getTime() || 0));
           autoInboxItems = pulled;
+          if (typeof processAutoAssignInbox === "function") processAutoAssignInbox();
         }
 
         if (map.ad_conversations && typeof map.ad_conversations === "object" && !isPushingConfig) {
@@ -5228,7 +5229,9 @@ notify pgrst, 'reload schema';</pre>
         const normP = phoneIsReal ? normalizeWaPhone(item.phone) : "";
         const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
         const normU = normalizeWaUsername(derivedUser);
+        const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
         const alreadyInCrm = crmLeads.some(l => {
+          if (l.id === detId || l.inboxKey === item.key) return true;
           if (normP && hasRealPhone(l) && normalizeWaPhone(l.phone) === normP) return true;
           if (!normP && normU && normU.length >= 2 && normalizeWaUsername(l.waUsername) === normU) return true;
           return false;
@@ -5237,40 +5240,135 @@ notify pgrst, 'reload schema';</pre>
       });
     }
 
+    let isAutoAssigningInbox = false;
+    async function processAutoAssignInbox() {
+      if (isAutoAssigningInbox) return;
+      const mode = config.autoAssignMode || "round_robin";
+      if (mode === "manual") return;
+      const pending = getPendingAutoInboxItems();
+      if (!pending.length) return;
+
+      isAutoAssigningInbox = true;
+      try {
+        const nabhanRep = getRepByKeyword("نبهان", config.salesReps[0] || "م. محمد نبهان");
+        const ragabRep = getRepByKeyword("رجب", config.salesReps[1] || "رجب");
+        let nextIdx = Number(config.autoAssignNextIdx) || 0;
+        let addedCount = 0;
+
+        // Assign oldest-first so chronological turn order is fair
+        const ordered = [...pending].reverse();
+        for (const item of ordered) {
+          const phoneIsReal = hasRealPhone({ phone: item.phone });
+          const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
+          const cleanU = normalizeWaUsername(derivedUser);
+          const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
+
+          if (crmLeads.some(l => l.id === detId || l.inboxKey === item.key)) {
+            inboxDismissed[item.key] = new Date().toISOString();
+            continue;
+          }
+
+          let chosenRep = nabhanRep;
+          if (mode === "nabhan_only") {
+            chosenRep = nabhanRep;
+          } else if (mode === "ragab_only") {
+            chosenRep = ragabRep;
+          } else {
+            chosenRep = (nextIdx % 2 === 0) ? nabhanRep : ragabRep;
+            nextIdx = (nextIdx + 1) % 2;
+          }
+
+          const nowIso = new Date().toISOString();
+          const newLead = {
+            id: detId,
+            inboxKey: item.key,
+            phone: phoneIsReal ? item.phone : "",
+            waUsername: !phoneIsReal && cleanU ? `@${cleanU}` : (item.username ? `@${normalizeWaUsername(item.username)}` : ""),
+            name: item.name || "",
+            channel: "chat",
+            contactedByPhone: false,
+            replied: true,
+            chatAfterCall: "none",
+            stage: 1,
+            contactCount: 1,
+            source: item.source || "واتساب",
+            salesRep: chosenRep,
+            date: formatDateISO(new Date()),
+            status: "new",
+            nextFollowupDate: "",
+            inspectionDate: "",
+            notes: item.message ? `وارد تلقائياً من الواتساب: ${item.message}` : "وارد تلقائياً من الواتساب",
+            lastContactAt: item.receivedAt || nowIso,
+            updatedAt: nowIso
+          };
+
+          crmLeads.unshift(newLead);
+          inboxDismissed[item.key] = nowIso;
+          addedCount++;
+        }
+
+        if (addedCount > 0) {
+          config.autoAssignNextIdx = nextIdx;
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          safeSave(STORAGE_KEYS.INBOX_DISMISSED, inboxDismissed);
+          safeSave(STORAGE_KEYS.CONFIG, config);
+          await cloudPushCrm();
+          await cloudUpsertRow("inbox_dismissed", inboxDismissed);
+          await cloudPushConfig();
+          updateArchiveBadges();
+          if (activeTab === "crm") renderCrmView();
+          showToast(`⚡ تم توزيع ${addedCount} عميل واتساب جديد تلقائياً على المبيعات ✓`);
+        }
+      } finally {
+        isAutoAssigningInbox = false;
+      }
+    }
+
     function renderAutoInboxCard() {
       const box = document.getElementById("crm-auto-inbox-card");
       if (!box) return;
+      const mode = config.autoAssignMode || "round_robin";
       const pending = getPendingAutoInboxItems();
       const nabhanRep = getRepByKeyword("نبهان", config.salesReps[0] || "م. محمد نبهان");
       const ragabRep = getRepByKeyword("رجب", config.salesReps[1] || "رجب");
+      const nextIdx = Number(config.autoAssignNextIdx) || 0;
+      const nextRepLabel = mode === "nabhan_only"
+        ? nabhanRep
+        : mode === "ragab_only"
+        ? ragabRep
+        : (nextIdx % 2 === 0 ? nabhanRep : ragabRep);
 
-      if (pending.length === 0) {
-        box.innerHTML = `
-          <div class="bg-emerald-50/60 border border-emerald-200 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <div class="flex items-center gap-2 font-bold text-emerald-900">
-              <span>📥</span>
-              <span><strong>صندوق الوارد التلقائي (واتساب):</strong> لا توجد رسائل جديدة غير مسجّلة حالياً (أي عميل جديد يبعت على واتساب هيظهر هنا فوراً)</span>
-            </div>
-            <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[11px]">🔄 تحديث الوارد</button>
+      const modeBarHtml = `
+        <div class="bg-emerald-50/80 border border-emerald-300 rounded-2xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 font-bold text-emerald-950">
+            <span>⚡</span>
+            <span><strong>التوزيع التلقائي للواتساب:</strong></span>
+            ${mode !== "manual"
+              ? `<span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[11px] font-black">شغال تلقائي</span><span class="text-[11px] text-emerald-800">الدور القادم على: <strong>${nextRepLabel}</strong></span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-slate-600 text-white text-[11px] font-black">يدوي (صندوق وارد)</span>`}
           </div>
-        `;
-        document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
-        return;
-      }
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="select-auto-assign-mode" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 bg-white text-xs font-extrabold text-emerald-950">
+              <option value="round_robin" ${mode === "round_robin" ? "selected" : ""}>🔄 بالتناوب (نبهان ↔ رجب)</option>
+              <option value="nabhan_only" ${mode === "nabhan_only" ? "selected" : ""}>👤 م. نبهان فقط (رجب إجازة)</option>
+              <option value="ragab_only" ${mode === "ragab_only" ? "selected" : ""}>👤 م. رجب فقط (نبهان إجازة)</option>
+              <option value="manual" ${mode === "manual" ? "selected" : ""}>✋ يدوي (تسليم بالضغط)</option>
+            </select>
+            <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-lg bg-white hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-extrabold text-[11px]">🔄 تحديث الآن</button>
+          </div>
+        </div>
+      `;
 
       const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
-      box.innerHTML = `
-        <div class="bg-white rounded-2xl border-2 border-emerald-400 p-4 shadow-sm space-y-3">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div class="flex items-center gap-2">
-              <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base">📥</span>
-              <div>
-                <h3 class="text-sm font-black text-ink-900">عملاء جدد واردين تلقائياً من الواتساب (${pending.length})</h3>
-                <p class="text-[11px] font-bold text-slate-500">اضغط تسليم لنبهان أو رجب عشان ينزل العميل فورًا في المتابعة (برقمه أو بيوزر تلقائي)</p>
-              </div>
+      const manualListHtml = (mode === "manual" && pending.length > 0) ? `
+        <div class="mt-2 bg-white rounded-2xl border-2 border-emerald-400 p-4 shadow-sm space-y-3">
+          <div class="flex items-center gap-2">
+            <span class="w-8 h-8 rounded-xl bg-emerald-600 text-white flex items-center justify-center text-base">📥</span>
+            <div>
+              <h3 class="text-sm font-black text-ink-900">عملاء جدد واردين من الواتساب (${pending.length})</h3>
+              <p class="text-[11px] font-bold text-slate-500">اضغط تسليم لنبهان أو رجب عشان ينزل العميل في المتابعة</p>
             </div>
-            <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 text-xs font-extrabold">🔄 تحديث الآن</button>
           </div>
           <div class="space-y-2 max-h-96 overflow-y-auto pl-1">
             ${pending.map(item => {
@@ -5280,7 +5378,6 @@ notify pgrst, 'reload schema';</pre>
               const badgeId = phoneIsReal
                 ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${esc(item.phone)}</span>`
                 : `<span dir="ltr" class="text-xs font-mono font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 rounded">@${esc(cleanU || item.contactId)}</span><span class="text-[10px] font-black bg-indigo-600 text-white px-2 py-0.5 rounded-full">يوزر بدون رقم</span>`;
-              const timeStr = item.receivedAt ? new Date(item.receivedAt).toLocaleString("ar-EG", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" }) : "";
               return `
                 <div class="p-3 rounded-xl bg-emerald-50/40 border border-emerald-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                   <div class="space-y-1 min-w-0">
@@ -5288,7 +5385,6 @@ notify pgrst, 'reload schema';</pre>
                       <span class="text-[11px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">${esc(item.source || "واتساب")}</span>
                       <span class="text-sm font-extrabold text-ink-900">${esc(item.name || "عميل واتساب جديد")}</span>
                       ${badgeId}
-                      ${timeStr ? `<span class="text-[10px] font-bold text-slate-500" dir="ltr">${esc(timeStr)}</span>` : ""}
                     </div>
                     ${item.message ? `<p class="text-xs font-bold text-slate-700 bg-white rounded-lg px-2.5 py-1.5 border border-emerald-100">💬 ${esc(item.message)}</p>` : ""}
                   </div>
@@ -5302,9 +5398,21 @@ notify pgrst, 'reload schema';</pre>
             }).join("")}
           </div>
         </div>
-      `;
+      ` : "";
+
+      box.innerHTML = modeBarHtml + manualListHtml;
 
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
+      document.getElementById("select-auto-assign-mode")?.addEventListener("change", async (e) => {
+        config.autoAssignMode = e.target.value;
+        safeSave(STORAGE_KEYS.CONFIG, config);
+        await cloudPushConfig();
+        if (config.autoAssignMode !== "manual") {
+          await processAutoAssignInbox();
+        }
+        renderAutoInboxCard();
+        showToast("تم تحديث نظام توزيع عملاء الواتساب ✓");
+      });
 
       box.querySelectorAll("[data-inbox-assign]").forEach(btn => {
         btn.addEventListener("click", async () => {
@@ -5315,9 +5423,11 @@ notify pgrst, 'reload schema';</pre>
           const phoneIsReal = hasRealPhone({ phone: item.phone });
           const derivedUser = item.username || (!phoneIsReal ? (item.phone || item.name || item.contactId) : "");
           const cleanU = normalizeWaUsername(derivedUser);
+          const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
           const nowIso = new Date().toISOString();
           const newLead = {
-            id: `LEAD-${Date.now()}`,
+            id: detId,
+            inboxKey: item.key,
             phone: phoneIsReal ? item.phone : "",
             waUsername: !phoneIsReal && cleanU ? `@${cleanU}` : (item.username ? `@${normalizeWaUsername(item.username)}` : ""),
             name: item.name || "",
@@ -5333,7 +5443,7 @@ notify pgrst, 'reload schema';</pre>
             status: "new",
             nextFollowupDate: "",
             inspectionDate: "",
-            notes: item.message ? `رسالة واردة تلقائياً: ${item.message}` : "وارد تلقائياً من الواتساب",
+            notes: item.message ? `وارد تلقائياً من الواتساب: ${item.message}` : "وارد تلقائياً من الواتساب",
             lastContactAt: item.receivedAt || nowIso,
             updatedAt: nowIso
           };
@@ -5345,7 +5455,7 @@ notify pgrst, 'reload schema';</pre>
           await cloudUpsertRow("inbox_dismissed", inboxDismissed);
           updateArchiveBadges();
           renderCrmView();
-          showToast(`تم تسجيل العميل تلقائياً وتسليمه إلى ${rep} ✓`);
+          showToast(`تم تسجيل العميل وتسليمه إلى ${rep} ✓`);
         });
       });
 
