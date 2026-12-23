@@ -221,7 +221,7 @@
       <div class="flex items-center gap-1.5 sm:gap-2">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="flex items-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v17</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v18</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1036,7 +1036,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v17)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v18)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -5598,7 +5598,7 @@ notify pgrst, 'reload schema';</pre>
       const unreplied = [];
       valid.forEach(item => {
         const sender = String(item.senderType || item.lastSenderType || "contact").toLowerCase();
-        const isOutgoingReply = ["agent", "user", "outgoing", "bot", "employee", "assistant", "self", "me"].includes(sender);
+        const isOutgoingReply = ["human_agent", "agent", "user", "outgoing", "bot", "employee", "assistant", "self", "me", "staff", "team", "admin", "ai_agent"].includes(sender) || (sender !== "" && sender !== "contact" && sender !== "customer" && sender !== "lead" && sender !== "client" && sender !== "incoming");
         const recMs = item.receivedAt ? new Date(item.receivedAt).getTime() : 0;
         const repMs = item.repliedAt ? new Date(item.repliedAt).getTime() : 0;
         const replyDismissKey = `replied_${item.key}_${item.receivedAt || ""}`;
