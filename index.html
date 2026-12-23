@@ -1033,7 +1033,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v5)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v6)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -5393,6 +5393,66 @@ notify pgrst, 'reload schema';</pre>
     }
 
     let waAuditDrawerOpen = false;
+    let dupAuditDrawerOpen = false;
+
+    function normalizeArabicNameForDup(name) {
+      return String(name || "")
+        .trim()
+        .toLowerCase()
+        .replace(/^(أ|ا|إ|آ)\s*\/\s*/g, "")
+        .replace(/^(م|مهندس|استاذ|أستاذ|د|دكتور)\.?\s+/g, "")
+        .replace(/[أإآ]/g, "ا")
+        .replace(/ة/g, "ه")
+        .replace(/ى/g, "ي")
+        .replace(/\s+/g, " ")
+        .trim();
+    }
+
+    function getCrmDuplicatesReport() {
+      const byPhone = {};
+      const byUser = {};
+      const byName = {};
+      const ignoreNames = new Set(["", "عميل", "عميل بدون اسم", "عميل واتساب", "بدون اسم", "غير محدد"]);
+
+      crmLeads.forEach(l => {
+        if (!l) return;
+        if (hasRealPhone(l)) {
+          const p = normalizeWaPhone(l.phone);
+          if (p && p.length >= 8) {
+            if (!byPhone[p]) byPhone[p] = [];
+            byPhone[p].push(l);
+          }
+        }
+        const u = normalizeWaUsername(l.waUsername);
+        if (u && u.length >= 2) {
+          if (!byUser[u]) byUser[u] = [];
+          byUser[u].push(l);
+        }
+        const n = normalizeArabicNameForDup(l.name);
+        if (n && n.length >= 3 && !ignoreNames.has(n) && !n.startsWith("whatsapp ")) {
+          if (!byName[n]) byName[n] = [];
+          byName[n].push(l);
+        }
+      });
+
+      const groups = [];
+      Object.entries(byPhone).forEach(([k, arr]) => {
+        if (arr.length > 1) groups.push({ kind: "phone", label: `رقم مكرر: ${arr[0].phone || k}`, items: arr });
+      });
+      Object.entries(byUser).forEach(([k, arr]) => {
+        if (arr.length > 1) groups.push({ kind: "username", label: `يوزر مكرر: @${k}`, items: arr });
+      });
+      Object.entries(byName).forEach(([k, arr]) => {
+        if (arr.length > 1) {
+          // Skip if all items already share the exact same phone (already reported under phone group)
+          const distinctPhones = new Set(arr.map(x => hasRealPhone(x) ? normalizeWaPhone(x.phone) : x.id));
+          if (distinctPhones.size > 1) {
+            groups.push({ kind: "name", label: `اسم متشابه / مكرر: ${arr[0].name || k}`, items: arr });
+          }
+        }
+      });
+      return groups;
+    }
 
     function extractLast4Digits(str) {
       const ascii = String(str || "").replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
@@ -5467,6 +5527,12 @@ notify pgrst, 'reload schema';</pre>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${statusBadgeHtml}
+            ${(() => {
+              const dupGroups = getCrmDuplicatesReport();
+              return dupGroups.length > 0
+                ? `<button type="button" id="btn-toggle-dup-audit" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">🔎 ${dupGroups.length} أرقام/أسماء متشابهة — ${dupAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
+                : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ لا يوجد تكرار أرقام/أسماء</span>`;
+            })()}
             <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-[11px]">🔄 فحص الآن</button>
           </div>
         </div>
@@ -5513,7 +5579,59 @@ notify pgrst, 'reload schema';</pre>
         </div>
       ` : "";
 
-      box.innerHTML = barHtml + drawerHtml;
+      const dupGroups = getCrmDuplicatesReport();
+      const dupDrawerHtml = (dupAuditDrawerOpen && dupGroups.length > 0) ? `
+        <div class="mt-2 bg-white rounded-2xl border-2 border-purple-400 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-8 h-8 rounded-xl bg-purple-600 text-white flex items-center justify-center text-base">🔎</span>
+              <div>
+                <h3 class="text-sm font-black text-ink-900">فحص الأرقام والأسماء المكررة أو المتشابهة (${dupGroups.length} مجموعة)</h3>
+                <p class="text-[11px] font-bold text-slate-500">راجعهم وتقدر تفتح أي كارت للتعديل أو تحذف المكرر بضغطة واحدة</p>
+              </div>
+            </div>
+            <button type="button" id="btn-close-dup-audit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ✕</button>
+          </div>
+          <div class="space-y-2.5 max-h-96 overflow-y-auto pl-1">
+            ${dupGroups.map(g => {
+              const kindBadge = g.kind === "phone"
+                ? `<span class="px-2 py-0.5 rounded-full bg-red-600 text-white text-[10px] font-black">📱 رقم مكرر</span>`
+                : g.kind === "username"
+                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-black">👤 يوزر مكرر</span>`
+                : `<span class="px-2 py-0.5 rounded-full bg-purple-600 text-white text-[10px] font-black">🏷️ اسم متشابه</span>`;
+              return `
+                <div class="p-3 rounded-xl bg-purple-50/40 border border-purple-200 space-y-2">
+                  <div class="flex flex-wrap items-center gap-2 text-xs font-black text-purple-950">
+                    ${kindBadge}
+                    <span>${esc(g.label)} (${g.items.length} كروت)</span>
+                  </div>
+                  <div class="space-y-1.5">
+                    ${g.items.map(item => {
+                      const stLabel = (CRM_STATUS_META[item.status] || CRM_STATUS_META.followup).label;
+                      return `
+                        <div class="p-2 rounded-lg bg-white border border-slate-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                          <div class="flex flex-wrap items-center gap-1.5 font-bold text-slate-700">
+                            <span class="font-black text-ink-900">${esc(item.name || "بدون اسم")}</span>
+                            ${item.phone ? `<span dir="ltr" class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">${esc(item.phone)}</span>` : ""}
+                            ${item.waUsername ? `<span dir="ltr" class="font-mono bg-indigo-50 text-indigo-800 px-1.5 py-0.5 rounded">${esc(item.waUsername)}</span>` : ""}
+                            <span class="text-slate-500">• ${esc(item.salesRep || "-")} • ${esc(stLabel)} • <span dir="ltr">${esc(item.date || "-")}</span></span>
+                          </div>
+                          <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" data-dup-edit-id="${esc(item.id)}" class="px-2.5 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-ink-900 font-extrabold text-[11px]">تعديل</button>
+                            <button type="button" data-dup-del-id="${esc(item.id)}" class="px-2.5 py-1 rounded-md bg-red-50 hover:bg-red-100 text-red-700 font-extrabold text-[11px]">حذف</button>
+                          </div>
+                        </div>
+                      `;
+                    }).join("")}
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        </div>
+      ` : "";
+
+      box.innerHTML = barHtml + drawerHtml + dupDrawerHtml;
 
       document.getElementById("btn-refresh-auto-inbox")?.addEventListener("click", () => cloudPullAll(false));
       document.getElementById("btn-toggle-wa-audit")?.addEventListener("click", () => {
@@ -5523,6 +5641,34 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-close-wa-audit")?.addEventListener("click", () => {
         waAuditDrawerOpen = false;
         renderAutoInboxCard();
+      });
+      document.getElementById("btn-toggle-dup-audit")?.addEventListener("click", () => {
+        dupAuditDrawerOpen = !dupAuditDrawerOpen;
+        renderAutoInboxCard();
+      });
+      document.getElementById("btn-close-dup-audit")?.addEventListener("click", () => {
+        dupAuditDrawerOpen = false;
+        renderAutoInboxCard();
+      });
+      box.querySelectorAll("[data-dup-edit-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lead = crmLeads.find(x => x.id === btn.dataset.dupEditId);
+          if (lead) populateCrmFormForEdit(lead, false);
+        });
+      });
+      box.querySelectorAll("[data-dup-del-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.dupDelId;
+          openConfirmModal("حذف كارت مكرر", "هل أنت متأكد من حذف هذا السجل المكرر؟", () => {
+            crmLeads = crmLeads.filter(x => x.id !== id);
+            lastLocalCrmWriteAt = Date.now();
+            safeSave(STORAGE_KEYS.CRM, crmLeads);
+            cloudPushCrm(id);
+            updateArchiveBadges();
+            renderCrmView();
+            showToast("تم حذف الكارت المكرر ✓", "warning");
+          });
+        });
       });
 
       box.querySelectorAll("[data-audit-fill]").forEach(btn => {
@@ -5583,6 +5729,7 @@ notify pgrst, 'reload schema';</pre>
 
       renderStrictDailyMonitor(filterRepSel.value);
       renderAdConversationsCard();
+      renderAutoInboxCard();
 
       const total = crmLeads.length;
       const activeCount = crmLeads.filter(l => !isLeadActionTaken(l)).length;
