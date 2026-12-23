@@ -1033,7 +1033,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v2)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 23-12 (v3)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1128,6 +1128,7 @@
             <select id="crm-status" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
               <option value="followup">بيفكر / جاري المتابعة (لم يأخذ أكشن)</option>
               <option value="quoted">تم تقديم عرض سعر (لم يأخذ أكشن)</option>
+              <option value="price_high">💰 السعر غالي / بيقارن (متابعة هادية بعد 5 أيام)</option>
               <option value="no_answer">لم يرد — إعادة المحاولة</option>
               <option value="inspection">أخذ أكشن — حجز معاينة ✓</option>
               <option value="won">أخذ أكشن — تم التعاقد ✓</option>
@@ -1186,6 +1187,7 @@
               <option value="new">جديد</option>
               <option value="followup">جاري المتابعة</option>
               <option value="quoted">تم تقديم عرض سعر</option>
+              <option value="price_high">💰 السعر غالي / بيقارن (فرصة عروض)</option>
               <option value="inspection">حجز معاينة</option>
               <option value="won">تم التعاقد</option>
               <option value="no_answer">لم يرد</option>
@@ -4198,6 +4200,7 @@ notify pgrst, 'reload schema';</pre>
       new:        { label: "جديد — لم يتم التواصل",           cls: "bg-slate-100 text-slate-700 border-slate-200" },
       followup:   { label: "بيفكر / جاري المتابعة",           cls: "bg-amber-50 text-amber-800 border-amber-200" },
       quoted:     { label: "تم تقديم عرض سعر",                cls: "bg-blue-50 text-blue-800 border-blue-200" },
+      price_high: { label: "💰 السعر غالي / بيقارن",          cls: "bg-fuchsia-50 text-fuchsia-800 border-fuchsia-300" },
       inspection: { label: "أخذ أكشن — حجز معاينة ✓",         cls: "bg-purple-50 text-purple-800 border-purple-200" },
       won:        { label: "أخذ أكشن — تم التعاقد ✓",         cls: "bg-emerald-50 text-emerald-800 border-emerald-200" },
       no_answer:  { label: "لم يرد — إعادة المحاولة",         cls: "bg-orange-50 text-orange-800 border-orange-200" },
@@ -4234,6 +4237,47 @@ notify pgrst, 'reload schema';</pre>
       // Unanswered calls (including call-no-reply -> chat-replied) are tracked under "لم ترد" and NOT counted in the 40-call target
       if (isLeadUnansweredCall(lead)) return false;
       return true;
+    }
+
+    function repNamesMatch(a, b) {
+      const x = String(a || "").trim();
+      const y = String(b || "").trim();
+      if (!x || !y) return false;
+      if (x === y) return true;
+      if (x.includes("نبهان") && y.includes("نبهان")) return true;
+      if (x.includes("رجب") && y.includes("رجب")) return true;
+      return false;
+    }
+
+    function appendLeadCallLog(lead, dateStr, repName, repliedFlag) {
+      if (!lead || !hasRealPhone(lead)) return;
+      const d = dateStr || formatDateISO(new Date());
+      const rep = repName || lead.salesRep || "";
+      if (!Array.isArray(lead.callLog)) lead.callLog = [];
+      const existingIdx = lead.callLog.findIndex(c => c && c.date === d && repNamesMatch(c.rep, rep));
+      const rec = { date: d, rep, replied: repliedFlag !== false, at: new Date().toISOString() };
+      if (existingIdx >= 0) {
+        lead.callLog[existingIdx] = rec;
+      } else {
+        lead.callLog.push(rec);
+      }
+      if (lead.callLog.length > 30) lead.callLog = lead.callLog.slice(-30);
+    }
+
+    function didRepCallLeadOnDate(lead, repName, dateStr, wantAnswered) {
+      if (!lead || !hasRealPhone(lead)) return false;
+      if (Array.isArray(lead.callLog) && lead.callLog.length > 0) {
+        const hit = lead.callLog.find(c =>
+          c &&
+          c.date === dateStr &&
+          (!repName || repNamesMatch(c.rep, repName)) &&
+          (wantAnswered ? c.replied !== false : c.replied === false)
+        );
+        if (hit) return true;
+      }
+      if (lead.date !== dateStr) return false;
+      if (repName && !repNamesMatch(lead.salesRep, repName)) return false;
+      return wantAnswered ? isLeadCountedInDailyCalls(lead) : isLeadUnansweredCall(lead);
     }
 
     function getLeadHoursSinceContact(lead) {
@@ -4368,6 +4412,25 @@ notify pgrst, 'reload schema';</pre>
           ownerRole: lead.salesRep,
           badgeText,
           alarmText
+        };
+      }
+
+      // Case 1b: Price objection ("السعر غالي / بيقارن") -> gentle 5-day (120h) follow-up
+      if (lead.status === "price_high") {
+        const threshold = 120;
+        const daysPassed = Math.floor(hours / 24);
+        return {
+          closed: false,
+          thresholdHours: threshold,
+          hoursPassed: hours,
+          remainingHours: Math.max(0, threshold - hours),
+          overdue: hours >= threshold,
+          stage: 1,
+          isRagabTurn: false,
+          suggestReassign: false,
+          ownerRole: lead.salesRep,
+          badgeText: "💰 السعر غالي / بيقارن — متابعة هادية بعد 5 أيام (اعرض بديل ضلفين أو عرض 1+1/خصم 2000)",
+          alarmText: `💰 مرّ ${daysPassed} يوم على عميل (السعر غالي / بيقارن) — اسأله لو لسه منفّذش واعرض عليه البديل الأوفر أو العرض الجديد!`
         };
       }
 
@@ -4595,16 +4658,8 @@ notify pgrst, 'reload schema';</pre>
       const todayStr = formatDateISO(new Date());
 
       const repStats = config.salesReps.map(rep => {
-        const callsToday = crmLeads.filter(l =>
-          l.salesRep === rep &&
-          l.date === todayStr &&
-          isLeadCountedInDailyCalls(l)
-        ).length;
-        const unansweredToday = crmLeads.filter(l =>
-          l.salesRep === rep &&
-          l.date === todayStr &&
-          isLeadUnansweredCall(l)
-        ).length;
+        const callsToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, true)).length;
+        const unansweredToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, false)).length;
         const chatOnlyPending = crmLeads.filter(l =>
           l.salesRep === rep &&
           hasRealPhone(l) &&
@@ -4618,11 +4673,12 @@ notify pgrst, 'reload schema';</pre>
         ? repStats.find(r => r.rep === selectedRep) || { rep: selectedRep, callsToday: 0, unansweredToday: 0 }
         : null;
 
-      const totalCallsToday = crmLeads.filter(l => l.date === todayStr && isLeadCountedInDailyCalls(l)).length;
-      const totalUnansweredToday = crmLeads.filter(l => l.date === todayStr && isLeadUnansweredCall(l)).length;
+      const totalCallsToday = crmLeads.filter(l => didRepCallLeadOnDate(l, null, todayStr, true)).length;
+      const totalUnansweredToday = crmLeads.filter(l => didRepCallLeadOnDate(l, null, todayStr, false)).length;
       const noPhoneUsersCount = crmLeads.filter(l => !hasRealPhone(l) && !isLeadActionTaken(l)).length;
       const overdueCount = crmLeads.filter(isLeadOverdue24h).length;
       const suggestReassignCount = crmLeads.filter(isLeadSuggestReassign).length;
+      const priceHighCount = crmLeads.filter(l => l.status === "price_high").length;
 
       const scopedChatOnlyLeads = crmLeads.filter(l =>
         hasRealPhone(l) &&
@@ -4713,6 +4769,7 @@ notify pgrst, 'reload schema';</pre>
             ${chatOnlyPendingCount > 0 ? `<button type="button" id="btn-pill-chat-only" class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white cursor-pointer transition-all shadow-sm">💬 ${chatOnlyPendingCount} شات فقط — اضغط للعرض</button>` : ""}
             ${overdueCount > 0 ? `<button type="button" id="btn-pill-overdue" class="text-xs font-black px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white animate-pulse cursor-pointer transition-all shadow-sm">🚨 ${overdueCount} إنذار متابعة متأخر — اضغط للعرض</button>` : ""}
             ${suggestReassignCount > 0 ? `<button type="button" id="btn-pill-reassign" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-all">🔄 ${suggestReassignCount} مقترح تحويل (3+ محاولات)</button>` : ""}
+            ${priceHighCount > 0 ? `<button type="button" id="btn-pill-price-high" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-900 border border-fuchsia-300 cursor-pointer transition-all">💰 ${priceHighCount} السعر غالي / بيقارن</button>` : ""}
           </div>
         </div>
       `;
@@ -4843,6 +4900,7 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-pill-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
       document.getElementById("btn-pill-overdue")?.addEventListener("click", () => jumpCrmFilter("overdue"));
       document.getElementById("btn-pill-reassign")?.addEventListener("click", () => jumpCrmFilter("suggest_reassign"));
+      document.getElementById("btn-pill-price-high")?.addEventListener("click", () => jumpCrmFilter("price_high"));
 
       box.querySelectorAll("[data-perf-rep-overdue]").forEach(btn => {
         btn.addEventListener("click", () => jumpCrmFilter("overdue", btn.dataset.perfRepOverdue));
@@ -5688,7 +5746,7 @@ notify pgrst, 'reload schema';</pre>
                 ${l.auditStatus === "flagged" ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ لم يتصل به</span>` : ""}
               </div>
               <div class="text-[11px] text-slate-500 font-bold">
-                المسئول: <span class="text-ink-900">${l.salesRep}</span> • ${l.source || "سوشيال"} • <span dir="ltr">${l.date || "-"}</span>
+                المسئول: <span class="text-ink-900">${l.salesRep}</span> • ${l.source || "سوشيال"} • <span dir="ltr">${l.date || "-"}</span>${l.firstDate && l.firstDate !== l.date ? ` <span class="text-[10px] text-slate-400">(أول تسجيل: <span dir="ltr">${l.firstDate}</span>)</span>` : ""}${Array.isArray(l.callLog) && l.callLog.length > 0 ? ` <span class="inline-block mr-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 text-[10px] font-extrabold">📞 آخر مكالمة: ${l.callLog[l.callLog.length - 1].rep} (<span dir="ltr">${l.callLog[l.callLog.length - 1].date}</span>)</span>` : ""}
               </div>
             </div>
 
@@ -5722,11 +5780,15 @@ notify pgrst, 'reload schema';</pre>
           const item = crmLeads.find(x => x.id === btn.dataset.markCalled);
           if (!item) return;
           const nowIso = new Date().toISOString();
+          const todayStr = formatDateISO(new Date());
+          if (!item.firstDate && item.date) item.firstDate = item.date;
           item.channel = "call";
           item.contactedByPhone = true;
-          item.date = formatDateISO(new Date());
+          item.replied = true;
+          item.date = todayStr;
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
+          appendLeadCallLog(item, todayStr, item.salesRep, true);
           lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
           cloudPushCrm(null, item.id);
@@ -5741,12 +5803,15 @@ notify pgrst, 'reload schema';</pre>
           const item = crmLeads.find(x => x.id === btn.dataset.advanceStage);
           if (!item) return;
           const nowIso = new Date().toISOString();
-          item.date = formatDateISO(new Date());
+          const todayStr = formatDateISO(new Date());
+          if (!item.firstDate && item.date) item.firstDate = item.date;
+          item.date = todayStr;
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
           item.channel = "call";
           item.contactedByPhone = true;
           item.contactCount = (Number(item.contactCount) || 1) + 1;
+          appendLeadCallLog(item, todayStr, item.salesRep, item.replied !== false);
           if (item.nextFollowupDate && getDaysUntilISODate(item.nextFollowupDate) <= 0) {
             item.nextFollowupDate = "";
           }
@@ -8340,6 +8405,29 @@ notify pgrst, 'reload schema';</pre>
           statusVal = "no_answer";
         }
         const notesVal = document.getElementById("crm-notes").value.trim();
+        const todayStr = formatDateISO(new Date());
+        const selectedRep = document.getElementById("crm-rep").value || getRepByKeyword("نبهان", config.salesReps[0]);
+        let entryDate = document.getElementById("crm-date").value || todayStr;
+        const firstDate = existingLead ? (existingLead.firstDate || existingLead.date || entryDate) : entryDate;
+
+        // If editing an older lead and logging a phone call (e.g. converting chat->call or switching rep to call today),
+        // automatically update contact date to TODAY unless the user explicitly typed a different custom date!
+        const isLoggingNewCallOnEdit = Boolean(
+          existingLead &&
+          entryHasRealPhone &&
+          channelVal === "call" &&
+          (
+            existingLead.channel !== "call" ||
+            !repNamesMatch(existingLead.salesRep, selectedRep) ||
+            existingLead.replied !== repliedVal ||
+            existingLead.date !== todayStr
+          ) &&
+          entryDate === (existingLead.date || "")
+        );
+        if (isLoggingNewCallOnEdit) {
+          entryDate = todayStr;
+        }
+
         const entry = {
           ...(existingLead || {}),
           id: editingLeadId || `LEAD-${Date.now()}`,
@@ -8351,10 +8439,14 @@ notify pgrst, 'reload schema';</pre>
           replied: repliedVal,
           chatAfterCall: chatAfterCallVal,
           stage: existingLead ? (existingLead.stage || 1) : 1,
-          contactCount: existingLead ? (existingLead.contactCount || 1) : 1,
+          contactCount: existingLead
+            ? ((isLoggingNewCallOnEdit && existingLead.channel === "call") ? ((Number(existingLead.contactCount) || 1) + 1) : (existingLead.contactCount || 1))
+            : 1,
           source: document.getElementById("crm-source").value,
-          salesRep: document.getElementById("crm-rep").value || getRepByKeyword("نبهان", config.salesReps[0]),
-          date: document.getElementById("crm-date").value || formatDateISO(new Date()),
+          salesRep: selectedRep,
+          firstDate,
+          date: entryDate,
+          callLog: Array.isArray(existingLead?.callLog) ? [...existingLead.callLog] : [],
           status: statusVal,
           nextFollowupDate: document.getElementById("crm-next-followup")?.value || "",
           inspectionDate: document.getElementById("crm-inspection-date")?.value || "",
@@ -8362,6 +8454,9 @@ notify pgrst, 'reload schema';</pre>
           lastContactAt: new Date().toISOString(),
           updatedAt: new Date().toISOString()
         };
+        if (entryHasRealPhone && channelVal === "call") {
+          appendLeadCallLog(entry, entryDate, selectedRep, repliedVal);
+        }
 
         if (editingLeadId) {
           const idx = crmLeads.findIndex(x => x.id === editingLeadId);
