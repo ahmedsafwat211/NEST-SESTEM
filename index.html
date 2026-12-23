@@ -1085,13 +1085,23 @@
               <option value="call">مكالمة تليفونية 📞</option>
               <option value="chat">شات / رسائل 💬</option>
             </select>
+            <p id="crm-channel-lock-hint" class="hidden text-[10px] font-bold text-indigo-700 mt-0.5">🔒 عميل اليوزر (بدون رقم) يُسجّل شات تلقائياً حتى إضافة رقمه</p>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">هل رد العميل؟ <span class="text-red-500">*</span></label>
             <select id="crm-replied" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
-              <option value="yes">نعم — رد العميل (متابعة بعد 48 ساعة) ✓</option>
+              <option value="yes">نعم — رد العميل ✓</option>
               <option value="no">لا — لم يرد العميل (متابعة بعد 24 ساعة) ❌</option>
             </select>
+          </div>
+          <div id="crm-chat-after-call-wrap" class="hidden">
+            <label class="block text-xs font-bold text-teal-800 mb-1">التواصل شات بعد عدم الرد 💬</label>
+            <select id="crm-chat-after-call" class="w-full px-3 py-2.5 rounded-xl border border-teal-300 bg-teal-50/40 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="none">لا — لم يرد على المكالمة فقط</option>
+              <option value="replied">نعم — كلمته شات وردّ عليّ ✓</option>
+              <option value="no_reply">نعم — بعتله شات ولم يرد أيضاً ❌</option>
+            </select>
+            <p class="text-[10px] text-slate-500 mt-0.5">تُحسب ضمن «مكالمات لم ترد» (لا تدخل في تارجت الـ 40) مع إنذار اتصال بعد 24 ساعة</p>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">المصدر (سوشيال ميديا)</label>
@@ -4126,11 +4136,26 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function isLeadNotCalledByPhone(lead) {
+      if (!hasRealPhone(lead)) return true;
       if (lead.channel === "chat") return true;
       if (lead.contactedByPhone === false) return true;
       const notes = (lead.notes || "").toLowerCase();
       if (/متواصلش|ماتواصلش|مكلمتوش|ماكلمتوش|لم يتم التواصل|رسائل فقط|رسايل فقط/.test(notes)) return true;
       return false;
+    }
+
+    function isLeadUnansweredCall(lead) {
+      if (!lead || !hasRealPhone(lead)) return false;
+      if (isLeadNotCalledByPhone(lead)) return false;
+      return lead.replied === false || lead.status === "no_answer" || lead.chatAfterCall === "replied" || lead.chatAfterCall === "no_reply";
+    }
+
+    function isLeadCountedInDailyCalls(lead) {
+      if (!lead || !hasRealPhone(lead)) return false;
+      if (isLeadNotCalledByPhone(lead)) return false;
+      // Unanswered calls (including call-no-reply -> chat-replied) are tracked under "لم ترد" and NOT counted in the 40-call target
+      if (isLeadUnansweredCall(lead)) return false;
+      return true;
     }
 
     function getLeadHoursSinceContact(lead) {
@@ -4240,8 +4265,19 @@ notify pgrst, 'reload schema';</pre>
       const replied = lead.replied !== false && lead.status !== "no_answer";
       const isChatOnly = isLeadNotCalledByPhone(lead);
 
-      // Case 1: Did NOT reply -> 24h
+      // Case 1: Did NOT reply on call (including call no-reply -> chat replied / chat no-reply) -> 24h
       if (!replied) {
+        const chatAfter = lead.chatAfterCall || "none";
+        const badgeText = chatAfter === "replied"
+          ? "رنّ لم يرد ← ردّ على الشات (إنذار اتصال بعد 24 ساعة)"
+          : chatAfter === "no_reply"
+          ? "رنّ لم يرد + شات لم يرد — متابعة خلال 24 ساعة"
+          : "لم يرد — متابعة خلال 24 ساعة";
+        const alarmText = chatAfter === "replied"
+          ? `🚨 مرّ ${hours} ساعة (رنّ لم يرد وتواصل شات وردّ) — اتصل به تليفونياً مرة أخرى الآن!`
+          : chatAfter === "no_reply"
+          ? `🚨 مرّ ${hours} ساعة (لم يرد على المكالمة ولا الشات) — مطلوب إعادة المحاولة الآن!`
+          : `🚨 مرّ ${hours} ساعة (العميل لم يرد) — مطلوب إعادة المحاولة الآن!`;
         return {
           closed: false,
           thresholdHours: 24,
@@ -4252,8 +4288,8 @@ notify pgrst, 'reload schema';</pre>
           isRagabTurn: false,
           suggestReassign,
           ownerRole: lead.salesRep,
-          badgeText: "لم يرد — متابعة خلال 24 ساعة",
-          alarmText: `🚨 مرّ ${hours} ساعة (العميل لم يرد) — مطلوب إعادة المحاولة الآن!`
+          badgeText,
+          alarmText
         };
       }
 
@@ -4364,7 +4400,38 @@ notify pgrst, 'reload schema';</pre>
         }
       }
 
+      syncCrmChannelAndChatAfterCallUI();
       checkCrmPhoneDuplicateUI();
+    }
+
+    function syncCrmChannelAndChatAfterCallUI() {
+      const phoneVal = (document.getElementById("crm-phone")?.value || "").trim();
+      const hasValidPhone = hasRealPhone({ phone: phoneVal });
+      const chSel = document.getElementById("crm-channel");
+      const repSel = document.getElementById("crm-replied");
+      const lockHint = document.getElementById("crm-channel-lock-hint");
+      const afterWrap = document.getElementById("crm-chat-after-call-wrap");
+      const afterSel = document.getElementById("crm-chat-after-call");
+      if (!chSel) return;
+
+      const callOpt = chSel.querySelector('option[value="call"]');
+      const lockToChat = (crmIdMode === "username" && !hasValidPhone);
+      if (lockToChat) {
+        if (callOpt) callOpt.disabled = true;
+        chSel.value = "chat";
+        chSel.classList.add("bg-indigo-50", "border-indigo-300");
+        lockHint?.classList.remove("hidden");
+      } else {
+        if (callOpt) callOpt.disabled = false;
+        chSel.classList.remove("bg-indigo-50", "border-indigo-300");
+        lockHint?.classList.add("hidden");
+      }
+
+      const showAfterCall = !lockToChat && chSel.value === "call" && repSel?.value === "no";
+      if (afterWrap) {
+        afterWrap.classList.toggle("hidden", !showAfterCall);
+        if (!showAfterCall && afterSel) afterSel.value = "none";
+      }
     }
 
     function populateCrmFormForEdit(lead, focusPhone = false) {
@@ -4378,6 +4445,8 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-name").value = lead.name || "";
       document.getElementById("crm-channel").value = lead.channel || (lead.contactedByPhone === false ? "chat" : "call");
       document.getElementById("crm-replied").value = lead.replied === false ? "no" : "yes";
+      const afterSel = document.getElementById("crm-chat-after-call");
+      if (afterSel) afterSel.value = lead.chatAfterCall || "none";
       document.getElementById("crm-source").value = lead.source || "فيسبوك";
       document.getElementById("crm-rep").value = lead.salesRep || config.salesReps[0];
       document.getElementById("crm-date").value = lead.date || formatDateISO(new Date());
@@ -4411,6 +4480,8 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("crm-name").value = "";
       document.getElementById("crm-channel").value = "call";
       document.getElementById("crm-replied").value = "yes";
+      const afterSel = document.getElementById("crm-chat-after-call");
+      if (afterSel) afterSel.value = "none";
       document.getElementById("crm-source").value = "فيسبوك";
       document.getElementById("crm-rep").value = getRepByKeyword("نبهان", config.salesReps[0]);
       document.getElementById("crm-date").value = formatDateISO(new Date());
@@ -4434,25 +4505,34 @@ notify pgrst, 'reload schema';</pre>
         const callsToday = crmLeads.filter(l =>
           l.salesRep === rep &&
           l.date === todayStr &&
-          !isLeadNotCalledByPhone(l)
+          isLeadCountedInDailyCalls(l)
+        ).length;
+        const unansweredToday = crmLeads.filter(l =>
+          l.salesRep === rep &&
+          l.date === todayStr &&
+          isLeadUnansweredCall(l)
         ).length;
         const chatOnlyPending = crmLeads.filter(l =>
           l.salesRep === rep &&
+          hasRealPhone(l) &&
           isLeadNotCalledByPhone(l) &&
           !isLeadActionTaken(l)
         ).length;
-        return { rep, callsToday, chatOnlyPending };
+        return { rep, callsToday, unansweredToday, chatOnlyPending };
       });
 
       const activeRepRow = selectedRep !== "all"
-        ? repStats.find(r => r.rep === selectedRep) || { rep: selectedRep, callsToday: 0 }
+        ? repStats.find(r => r.rep === selectedRep) || { rep: selectedRep, callsToday: 0, unansweredToday: 0 }
         : null;
 
-      const totalCallsToday = crmLeads.filter(l => l.date === todayStr && !isLeadNotCalledByPhone(l)).length;
+      const totalCallsToday = crmLeads.filter(l => l.date === todayStr && isLeadCountedInDailyCalls(l)).length;
+      const totalUnansweredToday = crmLeads.filter(l => l.date === todayStr && isLeadUnansweredCall(l)).length;
+      const noPhoneUsersCount = crmLeads.filter(l => !hasRealPhone(l) && !isLeadActionTaken(l)).length;
       const overdueCount = crmLeads.filter(isLeadOverdue24h).length;
       const suggestReassignCount = crmLeads.filter(isLeadSuggestReassign).length;
 
       const scopedChatOnlyLeads = crmLeads.filter(l =>
+        hasRealPhone(l) &&
         isLeadNotCalledByPhone(l) &&
         !isLeadActionTaken(l) &&
         (selectedRep === "all" || l.salesRep === selectedRep)
@@ -4526,13 +4606,17 @@ notify pgrst, 'reload schema';</pre>
                 ? "bg-red-100 text-red-800 border-red-300"
                 : (r.callsToday < DAILY_CALL_TARGET ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-emerald-100 text-emerald-800 border-emerald-300");
               const icon = r.callsToday === 0 ? "🚨" : (r.callsToday < DAILY_CALL_TARGET ? "⚠️" : "✅");
+              const unansBadge = r.unansweredToday > 0
+                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[10px] font-black">📵 ${r.unansweredToday} لم يرد</span>`
+                : "";
               const chatBadge = r.chatOnlyPending > 0
                 ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[10px] font-black">💬 ${r.chatOnlyPending} شات</span>`
                 : "";
-              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${chatBadge}</span>`;
+              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${unansBadge}${chatBadge}</span>`;
             }).join("")}
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            ${noPhoneUsersCount > 0 ? `<button type="button" id="btn-pill-no-phone" class="text-xs font-black px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all shadow-sm">👤 ${noPhoneUsersCount} يوزر بدون رقم — اطلب رقم الموبايل</button>` : ""}
             ${chatOnlyPendingCount > 0 ? `<button type="button" id="btn-pill-chat-only" class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white cursor-pointer transition-all shadow-sm">💬 ${chatOnlyPendingCount} شات فقط — اضغط للعرض</button>` : ""}
             ${overdueCount > 0 ? `<button type="button" id="btn-pill-overdue" class="text-xs font-black px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white animate-pulse cursor-pointer transition-all shadow-sm">🚨 ${overdueCount} إنذار متابعة متأخر — اضغط للعرض</button>` : ""}
             ${suggestReassignCount > 0 ? `<button type="button" id="btn-pill-reassign" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-all">🔄 ${suggestReassignCount} مقترح تحويل (3+ محاولات)</button>` : ""}
@@ -4571,7 +4655,7 @@ notify pgrst, 'reload schema';</pre>
               const myLeads = crmLeads.filter(l => repMatchesName(l.salesRep, r.rep));
               const myActive = myLeads.filter(l => !isLeadActionTaken(l));
               const myOverdue = myActive.filter(isLeadOverdue24h).length;
-              const myChatOnly = myActive.filter(isLeadNotCalledByPhone).length;
+              const myChatOnly = myActive.filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l)).length;
               const myContracts = archive.filter(c => repMatchesName(c.salesRep, r.rep));
               const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
               const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
@@ -4662,6 +4746,7 @@ notify pgrst, 'reload schema';</pre>
       };
 
       document.getElementById("btn-filter-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
+      document.getElementById("btn-pill-no-phone")?.addEventListener("click", () => jumpCrmFilter("no_phone"));
       document.getElementById("btn-pill-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
       document.getElementById("btn-pill-overdue")?.addEventListener("click", () => jumpCrmFilter("overdue"));
       document.getElementById("btn-pill-reassign")?.addEventListener("click", () => jumpCrmFilter("suggest_reassign"));
@@ -5202,12 +5287,17 @@ notify pgrst, 'reload schema';</pre>
 
         return `
           <div class="p-4 rounded-xl transition-all space-y-2.5 ${cardBorder}">
-            ${isChatOnly && !rule.closed && !rule.inspectionDue ? `
+            ${!leadHasRealPhone && !rule.closed && !rule.inspectionDue ? `
+              <div class="px-3 py-2 rounded-lg bg-indigo-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <span>👤 يوزر بدون رقم مسجّل على السيستم — اطلب رقم الموبايل من العميل وأضفه هنا</span>
+                <button type="button" data-add-phone="${l.id}" class="px-3 py-1.5 rounded-md bg-white text-indigo-700 hover:bg-indigo-50 text-[11px] font-black shrink-0 self-start sm:self-center">📱 إضافة رقم الموبايل</button>
+              </div>
+            ` : (isChatOnly && leadHasRealPhone && !rule.closed && !rule.inspectionDue ? `
               <div class="px-3 py-2 rounded-lg bg-orange-600 text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>⚠️ تم التواصل شات فقط — لازم مكالمة تليفونية خلال 24 ساعة!</span>
                 <button type="button" data-mark-called="${l.id}" class="px-3 py-1.5 rounded-md bg-white text-orange-700 hover:bg-orange-50 text-[11px] font-black shrink-0 self-start sm:self-center">📞 تم الاتصال تليفونياً ✓</button>
               </div>
-            ` : ""}
+            ` : "")}
             ${rule.overdue ? `
               <div class="px-3 py-2 rounded-lg ${rule.inspectionDue ? "bg-purple-700" : "bg-red-600"} text-white text-xs font-black flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>${rule.alarmText}</span>
@@ -5234,8 +5324,12 @@ notify pgrst, 'reload schema';</pre>
                 ${leadHasRealPhone ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-200 text-ink-900 px-2 py-0.5 rounded">${l.phone}</span>` : ""}
                 ${displayUser ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-indigo-100 text-indigo-900 border border-indigo-200 px-2 py-0.5 rounded">${displayUser}</span>` : ""}
                 ${!leadHasRealPhone ? (leadIsDummyPhone ? `<span class="text-[11px] font-black bg-amber-100 text-amber-900 border border-amber-300 px-2 py-0.5 rounded-full">⚠️ رقم وهمي (${l.phone}) — أضف الرقم أو اليوزر</span>` : `<span class="text-[11px] font-black bg-indigo-600 text-white px-2 py-0.5 rounded-full">👤 بدون رقم (يوزر فقط)</span>`) : ""}
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${isChatOnly ? "bg-orange-100 text-orange-900 border border-orange-300" : "bg-emerald-100 text-emerald-800"}">${isChatOnly ? (!rule.closed ? "💬 شات فقط — يجب التواصل تليفونياً معه" : "💬 شات") : "📞 مكالمة"}</span>
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>
+                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${!leadHasRealPhone ? "bg-indigo-100 text-indigo-900 border border-indigo-300" : (isChatOnly ? "bg-orange-100 text-orange-900 border border-orange-300" : "bg-emerald-100 text-emerald-800")}">${!leadHasRealPhone ? "💬 شات (يوزر بدون رقم)" : (isChatOnly ? (!rule.closed ? "💬 شات فقط — يجب الاتصال" : "💬 شات") : "📞 مكالمة")}</span>
+                ${l.chatAfterCall === "replied"
+                  ? `<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-teal-100 text-teal-900 border border-teal-300">📵 رنّ لم يرد ← 💬 ردّ على الشات ✓</span>`
+                  : l.chatAfterCall === "no_reply"
+                  ? `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-orange-100 text-orange-900 border border-orange-300">📵 رنّ لم يرد + 💬 شات لم يرد ❌</span>`
+                  : `<span class="text-[11px] font-bold px-2 py-0.5 rounded-full ${l.replied === false || l.status === "no_answer" ? "bg-orange-100 text-orange-800" : "bg-teal-100 text-teal-800"}">${l.replied === false || l.status === "no_answer" ? "لم يرد ❌" : "رد العميل ✓"}</span>`}
                 <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
                 <span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded-full">محاولة رقم ${contactCount}</span>${l.nextFollowupDate && !rule.closed ? `<span class="text-[11px] font-bold bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-full">📅 متابعة: <span dir="ltr">${l.nextFollowupDate}</span></span>` : ""}${l.inspectionDate && l.status === "inspection" ? `<span class="text-[11px] font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">📋 معاينة: <span dir="ltr">${l.inspectionDate}</span></span>` : ""}
                 ${leadHasRealPhone && (phoneDupCounts[normalizeWaPhone(l.phone)] || 0) > 1 ? `<span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⚠️ رقم مكرر (${phoneDupCounts[normalizeWaPhone(l.phone)]} مرات)</span>` : ""}
@@ -7827,9 +7921,11 @@ notify pgrst, 'reload schema';</pre>
       // CRM Events
       const crmPhoneInput = document.getElementById("crm-phone");
       if (crmPhoneInput) {
-        crmPhoneInput.addEventListener("input", checkCrmPhoneDuplicateUI);
-        crmPhoneInput.addEventListener("change", checkCrmPhoneDuplicateUI);
+        crmPhoneInput.addEventListener("input", () => { syncCrmChannelAndChatAfterCallUI(); checkCrmPhoneDuplicateUI(); });
+        crmPhoneInput.addEventListener("change", () => { syncCrmChannelAndChatAfterCallUI(); checkCrmPhoneDuplicateUI(); });
       }
+      document.getElementById("crm-channel")?.addEventListener("change", syncCrmChannelAndChatAfterCallUI);
+      document.getElementById("crm-replied")?.addEventListener("change", syncCrmChannelAndChatAfterCallUI);
       const crmUsernameInput = document.getElementById("crm-username");
       if (crmUsernameInput) {
         crmUsernameInput.addEventListener("input", checkCrmPhoneDuplicateUI);
@@ -7880,10 +7976,14 @@ notify pgrst, 'reload schema';</pre>
         }
 
         const existingLead = editingLeadId ? crmLeads.find(x => x.id === editingLeadId) : null;
-        const channelVal = document.getElementById("crm-channel").value;
+        const entryHasRealPhone = hasRealPhone({ phone });
+        const channelVal = entryHasRealPhone ? document.getElementById("crm-channel").value : "chat";
         const repliedVal = document.getElementById("crm-replied").value === "yes";
+        const chatAfterCallVal = (channelVal === "call" && !repliedVal)
+          ? (document.getElementById("crm-chat-after-call")?.value || "none")
+          : "none";
         let statusVal = document.getElementById("crm-status").value;
-        if (!repliedVal && !["won", "inspection", "lost"].includes(statusVal)) {
+        if (!repliedVal && chatAfterCallVal !== "replied" && !["won", "inspection", "lost"].includes(statusVal)) {
           statusVal = "no_answer";
         }
         const notesVal = document.getElementById("crm-notes").value.trim();
@@ -7896,6 +7996,7 @@ notify pgrst, 'reload schema';</pre>
           channel: channelVal,
           contactedByPhone: channelVal === "call",
           replied: repliedVal,
+          chatAfterCall: chatAfterCallVal,
           stage: existingLead ? (existingLead.stage || 1) : 1,
           contactCount: existingLead ? (existingLead.contactCount || 1) : 1,
           source: document.getElementById("crm-source").value,
