@@ -1048,27 +1048,24 @@
       <div id="crm-ad-conversations-card"></div>
       <div id="crm-auto-inbox-card"></div>
 
-      <!-- CRM KPI Cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-bold text-slate-500 mb-1">إجمالي عملاء المتابعة</p>
+      <!-- CRM KPI Cards (4 clean summary cards — overdue lives in Priority 3 without duplication) -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <button type="button" id="btn-kpi-total-card" class="text-right bg-white hover:bg-slate-50 rounded-2xl border border-slate-200 p-3.5 shadow-sm transition-all cursor-pointer">
+          <p class="text-xs font-bold text-slate-500 mb-0.5">إجمالي سجل العملاء</p>
           <p id="crm-kpi-total" class="text-2xl font-black text-ink-900">0</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-bold text-slate-500 mb-1">جاري المتابعة / مهتم</p>
+        </button>
+        <button type="button" id="btn-kpi-active-card" class="text-right bg-white hover:bg-amber-50/40 rounded-2xl border border-slate-200 p-3.5 shadow-sm transition-all cursor-pointer">
+          <p class="text-xs font-bold text-slate-500 mb-0.5">جاري المتابعة النشط</p>
           <p id="crm-kpi-active" class="text-2xl font-black text-amber-600">0</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-bold text-slate-500 mb-1">تم تقديم عرض سعر</p>
+        </button>
+        <button type="button" id="btn-kpi-quoted-card" class="text-right bg-white hover:bg-blue-50/40 rounded-2xl border border-slate-200 p-3.5 shadow-sm transition-all cursor-pointer">
+          <p class="text-xs font-bold text-slate-500 mb-0.5">تم تقديم عرض سعر</p>
           <p id="crm-kpi-quoted" class="text-2xl font-black text-blue-600">0</p>
-        </div>
-        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
-          <p class="text-xs font-bold text-slate-500 mb-1">تم التعاقد ✓</p>
-          <p id="crm-kpi-won" class="text-2xl font-black text-emerald-600">0</p>
-        </div>
-        <button type="button" id="btn-kpi-overdue-card" class="text-right bg-red-50 hover:bg-red-100 rounded-2xl border-2 border-red-200 hover:border-red-400 p-4 shadow-sm col-span-2 sm:col-span-1 transition-all cursor-pointer">
-          <p class="text-xs font-extrabold text-red-700 mb-1">🚨 متأخر (اضغط للعرض)</p>
-          <p id="crm-kpi-overdue" class="text-2xl font-black text-red-600">0</p>
+        </button>
+        <button type="button" id="btn-kpi-won-card" class="text-right bg-emerald-50/70 hover:bg-emerald-100/70 rounded-2xl border border-emerald-200 p-3.5 shadow-sm transition-all cursor-pointer">
+          <p class="text-xs font-extrabold text-emerald-800 mb-0.5">✅ تم التعاقد (نُقل للعقود)</p>
+          <p id="crm-kpi-won" class="text-2xl font-black text-emerald-700">0</p>
+          <span id="crm-kpi-overdue" class="hidden">0</span>
         </button>
       </div>
 
@@ -1080,7 +1077,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 24-12 (v23)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 24-12 (v24)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1225,7 +1222,7 @@
               <input type="text" id="crm-search" placeholder="بحث بالرقم أو اليوزر أو الاسم أو الملاحظات..." class="w-full pr-9 pl-3 py-2 rounded-xl border border-slate-300 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <select id="crm-filter-status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
-              <option value="all">كل الحالات والمراحل</option>
+              <option value="all">كل المتابعات النشطة (بدون تم التعاقد)</option>
               <option value="overdue">🚨 متأخر الآن (مطلوب تواصل فوري)</option>
               <option value="inactive_48h">⏰ لم يتم المتابعة / التعديل منذ يومين+</option>
               <option value="inspection_due">📋 معاينات اليوم / تحتاج متابعة</option>
@@ -4007,14 +4004,7 @@ notify pgrst, 'reload schema';</pre>
 
       const blocks = [];
       const pendingInbox = typeof getPendingAutoInboxItems === "function" ? getPendingAutoInboxItems() : [];
-      if (pendingInbox.length > 0) {
-        blocks.push(`
-          <div class="px-4 py-2.5 rounded-2xl bg-emerald-600 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="text-xs sm:text-sm font-black">📥 عملاء واتساب غير مسجّلين: يوجد <strong>${pendingInbox.length} عميل</strong> لم يُسجّل بعد في المتابعة!</div>
-            <button type="button" id="btn-alarm-view-inbox" class="px-3.5 py-1.5 rounded-xl bg-white text-emerald-800 hover:bg-emerald-50 text-xs font-black shrink-0 self-start sm:self-center">فتح صندوق الوارد (${pendingInbox.length})</button>
-          </div>
-        `);
-      }
+      // Unregistered ad messages are shown cleanly in Priority 1 inside Follow-up (no duplicate top banner)
 
       if (dueInspections.length > 0) {
         const names = dueInspections.slice(0, 2).map(x => `${x.name || x.phone || x.waUsername || "عميل"} (${x.inspectionDate})`).join(" • ");
@@ -4029,17 +4019,7 @@ notify pgrst, 'reload schema';</pre>
         `);
       }
 
-      if (inactiveLeads.length > 0) {
-        blocks.push(`
-          <div class="px-4 py-3 rounded-2xl bg-red-600 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5 text-xs sm:text-sm font-black">
-              <span class="text-lg">🚨</span>
-              <span>تنبيه متابعة: يوجد <strong>${inactiveLeads.length} عميل</strong> لم يتم المتابعة معاهم أو التعديل عليهم منذ يومين (48 ساعة) أو أكثر!</span>
-            </div>
-            <button type="button" id="btn-alarm-view-inactive" class="px-3.5 py-1.5 rounded-xl bg-white text-red-700 hover:bg-red-50 text-xs font-black shrink-0 self-start sm:self-center">عرض العملاء (${inactiveLeads.length})</button>
-          </div>
-        `);
-      }
+      // 48h inactive leads are unified into Priority 3 inside Follow-up (no duplicate top banner)
 
       if (dueNow.length > 0) {
         const sample = dueNow.slice(0, 2).map(x => `${x.contract.clientName} (${x.label}: ${formatEGP(x.amt)} ج.م — ${x.alarm.short})`).join(" • ");
@@ -4640,8 +4620,15 @@ notify pgrst, 'reload schema';</pre>
 
     // Core Parallel Sales Rule Engine (24h No-Reply / Quoted / Chat-Call, 48h Follow-up, Custom Date, Inspection-Day Alarm, 3-Attempt Reassign Suggestion)
     function isLeadSuggestReassign(lead) {
-      if (!lead || isLeadActionTaken(lead)) return false;
-      return (Number(lead.contactCount) || 1) >= 3;
+      if (!lead || isLeadActionTaken(lead) || lead.status === "price_high") return false;
+      const count = Number(lead.contactCount) || 1;
+      const baseCount = Number(lead.reassignBaseCount) || 0;
+      if ((count - baseCount) < 3) return false;
+      if (lead.reassignDismissedAt) {
+        const hrs = (Date.now() - new Date(lead.reassignDismissedAt).getTime()) / 3600000;
+        if (Number.isFinite(hrs) && hrs < 48) return false;
+      }
+      return true;
     }
 
     function getOtherSalesRep(currentRep) {
@@ -4741,8 +4728,9 @@ notify pgrst, 'reload schema';</pre>
       // Case 1: Did NOT reply on call (including call no-reply -> chat replied / chat no-reply) -> 24h
       if (!replied) {
         const chatAfter = lead.chatAfterCall || "none";
+        const thresh = chatAfter === "replied" ? 48 : 24;
         const badgeText = chatAfter === "replied"
-          ? "رنّ لم يرد ← ردّ على الشات (إنذار اتصال بعد 24 ساعة)"
+          ? "رنّ لم يرد ← ردّ على الشات (مهلة 48 ساعة)"
           : chatAfter === "no_reply"
           ? "رنّ لم يرد + شات لم يرد — متابعة خلال 24 ساعة"
           : "لم يرد — متابعة خلال 24 ساعة";
@@ -4753,10 +4741,10 @@ notify pgrst, 'reload schema';</pre>
           : `🚨 مرّ ${hours} ساعة (العميل لم يرد) — مطلوب إعادة المحاولة الآن!`;
         return {
           closed: false,
-          thresholdHours: 24,
+          thresholdHours: thresh,
           hoursPassed: hours,
-          remainingHours: Math.max(0, 24 - hours),
-          overdue: hours >= 24,
+          remainingHours: Math.max(0, thresh - hours),
+          overdue: hours >= thresh,
           stage: 1,
           isRagabTurn: false,
           suggestReassign,
@@ -5049,89 +5037,115 @@ notify pgrst, 'reload schema';</pre>
       const chatOnlyTodayCount = scopedChatOnlyLeads.filter(l => l.date === todayStr).length;
 
       const checkCount = activeRepRow ? activeRepRow.callsToday : totalCallsToday;
-      const subjectLabel = activeRepRow ? `الموظف (${activeRepRow.rep})` : "فريق المبيعات اليوم";
+      const subjectLabel = activeRepRow ? activeRepRow.rep : "فريق المبيعات";
+      const inactive48hCount = crmLeads.filter(isLeadInactive48h).length;
+      const inboxAudit = (typeof getWaAuditReport === "function") ? getWaAuditReport() : { missing: [], unreplied: [] };
+      const inboxMissingCount = (inboxAudit.missing || []).length;
+      const inboxUnrepliedCount = (inboxAudit.unreplied || []).length;
+      const inboxUrgentTotal = inboxMissingCount + inboxUnrepliedCount;
+      const callQueueTotal = chatOnlyPendingCount + noPhoneUsersCount;
+      const specialCasesTotal = suggestReassignCount + priceHighCount;
+      const callsPct = Math.min(100, Math.round((checkCount / DAILY_CALL_TARGET) * 100));
+      const callsTone = checkCount >= DAILY_CALL_TARGET ? "emerald" : (checkCount > 0 ? "amber" : "red");
 
-      let bannerHtml = "";
-      if (checkCount === 0) {
-        bannerHtml = `
-          <div class="p-4 rounded-2xl bg-red-600 text-white shadow-md border-2 border-red-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-3">
-              <span class="text-2xl leading-none">🚨</span>
-              <div>
-                <p class="text-sm font-black">تحذير إداري خطير: ${subjectLabel} لم يتواصل مع أي عميل تليفونياً اليوم (0 / ${DAILY_CALL_TARGET})!</p>
-                <p class="text-xs text-red-100 mt-0.5 font-semibold">الحد الأدنى اليومي المطلوب هو ${DAILY_CALL_TARGET} مكالمة تليفونية — يجب البدء فوراً.</p>
-              </div>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-white text-red-700 text-xs font-black shrink-0 self-start sm:self-center">0 / ${DAILY_CALL_TARGET} ❌</span>
-          </div>
-        `;
-      } else if (checkCount < DAILY_CALL_TARGET) {
-        bannerHtml = `
-          <div class="p-4 rounded-2xl bg-amber-50 border-2 border-red-400 text-red-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <div class="flex items-start gap-3">
-              <span class="text-2xl leading-none">⚠️</span>
-              <div>
-                <p class="text-sm font-black">إنذار أداء يومي: ${subjectLabel} أجرى ${checkCount} مكالمة تليفونية فقط اليوم (أقل من الحد الأدنى ${DAILY_CALL_TARGET} مكالمة)!</p>
-                <p class="text-xs text-red-700 mt-0.5 font-bold">متبقي ${DAILY_CALL_TARGET - checkCount} مكالمة لتحقيق التارجت اليومي.</p>
-              </div>
-            </div>
-            <span class="px-3 py-1.5 rounded-xl bg-red-600 text-white text-xs font-black shrink-0 self-start sm:self-center">${checkCount} / ${DAILY_CALL_TARGET} مكالمة</span>
-          </div>
-        `;
-      } else {
-        bannerHtml = `
-          <div class="p-3.5 rounded-2xl bg-emerald-50 border-2 border-emerald-400 text-emerald-900 flex items-center justify-between gap-3">
+      // 1) Compact Unified Daily Calls Strip (no stacked giant alert boxes)
+      const bannerHtml = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2.5">
-              <span class="text-xl">✅</span>
-              <p class="text-sm font-extrabold">أداء ممتاز: ${subjectLabel} حقق التارجت اليومي (${checkCount} / ${DAILY_CALL_TARGET} مكالمة تليفونية اليوم).</p>
+              <span class="w-8 h-8 rounded-xl ${callsTone === "emerald" ? "bg-emerald-100 text-emerald-700" : (callsTone === "amber" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700")} flex items-center justify-center text-base font-black shrink-0">📞</span>
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="text-sm font-black text-ink-900">مكالمات اليوم (${todayStr}) — ${subjectLabel}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${callsTone === "emerald" ? "bg-emerald-600 text-white" : (callsTone === "amber" ? "bg-amber-500 text-ink-950" : "bg-red-600 text-white")}">${checkCount} / ${DAILY_CALL_TARGET} مكالمة</span>
+                  ${checkCount < DAILY_CALL_TARGET ? `<span class="text-[11px] font-bold text-slate-500">متبقي ${DAILY_CALL_TARGET - checkCount} لتحقيق التارجت</span>` : `<span class="text-[11px] font-extrabold text-emerald-700">✓ تم تحقيق تارجت اليوم</span>`}
+                </div>
+              </div>
             </div>
-            <span class="px-3 py-1 rounded-xl bg-emerald-600 text-white text-xs font-black">${checkCount} / ${DAILY_CALL_TARGET}</span>
-          </div>
-        `;
-      }
-
-      const chatOnlyBannerHtml = chatOnlyPendingCount > 0 ? `
-        <div class="p-4 rounded-2xl bg-orange-600 text-white shadow-md border-2 border-orange-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <span class="text-2xl leading-none">💬</span>
-            <div>
-              <p class="text-sm font-black">إنذار متابعة شات فقط: تم متابعة ${chatOnlyPendingCount} عميل شات فقط${chatOnlyTodayCount > 0 ? ` (منهم ${chatOnlyTodayCount} عميل اليوم)` : ""} — إلزامي التواصل معهم تليفونياً اليوم!</p>
-              <p class="text-xs text-orange-100 mt-0.5 font-semibold">الشات لا يُحتسب ضمن تارجت المكالمات اليومي؛ يجب الاتصال بكل عميل شات وتأكيد المكالمة على السيستم.</p>
+            <div class="flex flex-wrap items-center gap-1.5">
+              ${repStats.map(r => {
+                const badgeCls = r.callsToday === 0
+                  ? "bg-red-50 text-red-800 border-red-200"
+                  : (r.callsToday < DAILY_CALL_TARGET ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-emerald-50 text-emerald-800 border-emerald-200");
+                return `<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl border ${badgeCls}">${r.rep}: <strong>${r.callsToday}/${DAILY_CALL_TARGET}</strong>${r.unansweredToday > 0 ? ` <span class="text-slate-600">• ${r.unansweredToday} لم يرد</span>` : ""}${r.chatsToday > 0 ? ` <span class="text-sky-700">• ${r.chatsToday} شات</span>` : ""}</span>`;
+              }).join("")}
             </div>
           </div>
-          <button type="button" id="btn-filter-chat-only" class="px-3.5 py-2 rounded-xl bg-white text-orange-700 hover:bg-orange-50 text-xs font-black shrink-0 self-start sm:self-center shadow-sm">
-            عرض عملاء الشات فقط (${chatOnlyPendingCount})
-          </button>
+          <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
+            <div class="h-full rounded-full transition-all ${callsTone === "emerald" ? "bg-emerald-500" : (callsTone === "amber" ? "bg-amber-500" : "bg-red-500")}" style="width:${callsPct}%"></div>
+          </div>
         </div>
-      ` : "";
+      `;
 
+      const chatOnlyBannerHtml = "";
+
+      // 2) Clean 4-Card Daily Priority Center (Ordered 1 -> 4, Zero Duplication)
       const scoreboardHtml = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="text-xs font-extrabold text-slate-600">تقرير مكالمات اليوم (${todayStr}):</span>
-            ${repStats.map(r => {
-              const badgeCls = r.callsToday === 0
-                ? "bg-red-100 text-red-800 border-red-300"
-                : (r.callsToday < DAILY_CALL_TARGET ? "bg-amber-100 text-amber-900 border-amber-300" : "bg-emerald-100 text-emerald-800 border-emerald-300");
-              const icon = r.callsToday === 0 ? "🚨" : (r.callsToday < DAILY_CALL_TARGET ? "⚠️" : "✅");
-              const unansBadge = r.unansweredToday > 0
-                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-slate-700 text-white text-[10px] font-black">📵 ${r.unansweredToday} لم يرد</span>`
-                : "";
-              const chatsTodayBadge = r.chatsToday > 0
-                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-black">💬 ${r.chatsToday} شات اليوم</span>`
-                : "";
-              const chatBadge = r.chatOnlyPending > 0
-                ? ` <span class="mr-1 px-1.5 py-0.5 rounded bg-orange-600 text-white text-[10px] font-black">⏳ ${r.chatOnlyPending} شات بانتظار مكالمة</span>`
-                : "";
-              return `<span class="text-xs font-extrabold px-2.5 py-1 rounded-lg border ${badgeCls}">${icon} ${r.rep}: ${r.callsToday}/${DAILY_CALL_TARGET}${unansBadge}${chatsTodayBadge}${chatBadge}</span>`;
-            }).join("")}
+        <div class="space-y-2">
+          <div class="flex items-center justify-between px-1">
+            <h3 class="text-xs font-black text-slate-600">🎯 أولويات المتابعة اليومية (ابدأ بالترتيب من 1 إلى 4)</h3>
+            <span class="text-[11px] font-bold text-slate-400">عملاء «تم التعاقد» مستبعدون تلقائياً من كل التنبيهات</span>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            ${noPhoneUsersCount > 0 ? `<button type="button" id="btn-pill-no-phone" class="text-xs font-black px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white cursor-pointer transition-all shadow-sm">👤 ${noPhoneUsersCount} يوزر بدون رقم — اطلب رقم الموبايل</button>` : ""}
-            ${chatOnlyPendingCount > 0 ? `<button type="button" id="btn-pill-chat-only" class="text-xs font-black px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-700 text-white cursor-pointer transition-all shadow-sm">💬 ${chatOnlyPendingCount} شات فقط — اضغط للعرض</button>` : ""}
-            ${overdueCount > 0 ? `<button type="button" id="btn-pill-overdue" class="text-xs font-black px-3 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white animate-pulse cursor-pointer transition-all shadow-sm">🚨 ${overdueCount} إنذار متابعة متأخر — اضغط للعرض</button>` : ""}
-            ${suggestReassignCount > 0 ? `<button type="button" id="btn-pill-reassign" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 cursor-pointer transition-all">🔄 ${suggestReassignCount} مقترح تحويل (3+ محاولات)</button>` : ""}
-            ${priceHighCount > 0 ? `<button type="button" id="btn-pill-price-high" class="text-xs font-extrabold px-2.5 py-1 rounded-lg bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-900 border border-fuchsia-300 cursor-pointer transition-all">💰 ${priceHighCount} السعر غالي / بيقارن</button>` : ""}
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+            <!-- Priority 1: Hot Ad Messages (WhatsApp + Messenger + Instagram) -->
+            <div class="bg-white rounded-2xl border-2 ${inboxUrgentTotal > 0 ? "border-emerald-400" : "border-slate-200"} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-[10px] font-black mb-1">أولوية 1 • ساخن الآن 🔥</span>
+                  <h4 class="text-sm font-black text-ink-900">رسايل الإعلان الجديدة</h4>
+                </div>
+                <span class="text-2xl font-black ${inboxUrgentTotal > 0 ? "text-emerald-700" : "text-slate-400"}">${inboxUrgentTotal}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btn-prio-inbox-missing" class="flex-1 px-2.5 py-1.5 rounded-xl ${inboxMissingCount > 0 ? "bg-red-600 hover:bg-red-700 text-white" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">🚨 لم يُسجّل (${inboxMissingCount})</button>
+                <button type="button" id="btn-prio-inbox-unreplied" class="flex-1 px-2.5 py-1.5 rounded-xl ${inboxUnrepliedCount > 0 ? "bg-orange-500 hover:bg-orange-600 text-white" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">⏳ بدون رد (${inboxUnrepliedCount})</button>
+              </div>
+            </div>
+
+            <!-- Priority 2: Needs Phone Call Today (Chat-Only + Username No-Phone) -->
+            <div class="bg-white rounded-2xl border-2 ${callQueueTotal > 0 ? "border-orange-300" : "border-slate-200"} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-orange-100 text-orange-900 text-[10px] font-black mb-1">أولوية 2 • تارجت المكالمات 📞</span>
+                  <h4 class="text-sm font-black text-ink-900">مطلوب مكالمة اليوم</h4>
+                </div>
+                <span class="text-2xl font-black ${callQueueTotal > 0 ? "text-orange-600" : "text-slate-400"}">${callQueueTotal}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btn-pill-chat-only" class="flex-1 px-2.5 py-1.5 rounded-xl ${chatOnlyPendingCount > 0 ? "bg-orange-600 hover:bg-orange-700 text-white" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">💬 شات فقط (${chatOnlyPendingCount})</button>
+                <button type="button" id="btn-pill-no-phone" class="flex-1 px-2.5 py-1.5 rounded-xl ${noPhoneUsersCount > 0 ? "bg-indigo-600 hover:bg-indigo-700 text-white" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">👤 بدون رقم (${noPhoneUsersCount})</button>
+              </div>
+            </div>
+
+            <!-- Priority 3: Unified Overdue Follow-ups -->
+            <div class="bg-white rounded-2xl border-2 ${overdueCount > 0 ? "border-red-300" : "border-slate-200"} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-red-100 text-red-900 text-[10px] font-black mb-1">أولوية 3 • عداد موحد ⏰</span>
+                  <h4 class="text-sm font-black text-ink-900">متأخر عن المتابعة</h4>
+                </div>
+                <span class="text-2xl font-black ${overdueCount > 0 ? "text-red-600" : "text-slate-400"}">${overdueCount}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btn-pill-overdue" class="flex-1 px-2.5 py-1.5 rounded-xl ${overdueCount > 0 ? "bg-red-600 hover:bg-red-700 text-white" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">🚨 الكل (${overdueCount})</button>
+                <button type="button" id="btn-pill-inactive-48h" class="flex-1 px-2.5 py-1.5 rounded-xl ${inactive48hCount > 0 ? "bg-rose-100 hover:bg-rose-200 text-rose-900 border border-rose-300" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">⏰ +48 ساعة (${inactive48hCount})</button>
+              </div>
+            </div>
+
+            <!-- Priority 4: Special Cases (3+ Attempts Reassign + Price High) -->
+            <div class="bg-white rounded-2xl border-2 ${specialCasesTotal > 0 ? "border-purple-300" : "border-slate-200"} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-purple-100 text-purple-900 text-[10px] font-black mb-1">أولوية 4 • متابعة خاصة 🎯</span>
+                  <h4 class="text-sm font-black text-ink-900">حالات خاصة ومقترحات</h4>
+                </div>
+                <span class="text-2xl font-black ${specialCasesTotal > 0 ? "text-purple-700" : "text-slate-400"}">${specialCasesTotal}</span>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <button type="button" id="btn-pill-reassign" class="flex-1 px-2.5 py-1.5 rounded-xl ${suggestReassignCount > 0 ? "bg-amber-500 hover:bg-amber-600 text-ink-950" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">🔄 تحويل (${suggestReassignCount})</button>
+                <button type="button" id="btn-pill-price-high" class="flex-1 px-2.5 py-1.5 rounded-xl ${priceHighCount > 0 ? "bg-fuchsia-100 hover:bg-fuchsia-200 text-fuchsia-900 border border-fuchsia-300" : "bg-slate-100 text-slate-500"} text-[11px] font-black transition-all cursor-pointer">💰 سعر غالي (${priceHighCount})</button>
+              </div>
+            </div>
           </div>
         </div>
       `;
@@ -5257,12 +5271,28 @@ notify pgrst, 'reload schema';</pre>
         document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
       };
 
-      document.getElementById("btn-filter-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
+      document.getElementById("btn-prio-inbox-missing")?.addEventListener("click", () => {
+        waAuditDrawerOpen = true;
+        waUnrepliedDrawerOpen = false;
+        renderAutoInboxCard(true);
+        document.getElementById("crm-auto-inbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+      document.getElementById("btn-prio-inbox-unreplied")?.addEventListener("click", () => {
+        waUnrepliedDrawerOpen = true;
+        waAuditDrawerOpen = false;
+        renderAutoInboxCard(true);
+        document.getElementById("crm-auto-inbox-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
       document.getElementById("btn-pill-no-phone")?.addEventListener("click", () => jumpCrmFilter("no_phone"));
       document.getElementById("btn-pill-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
       document.getElementById("btn-pill-overdue")?.addEventListener("click", () => jumpCrmFilter("overdue"));
+      document.getElementById("btn-pill-inactive-48h")?.addEventListener("click", () => jumpCrmFilter("inactive_48h"));
       document.getElementById("btn-pill-reassign")?.addEventListener("click", () => jumpCrmFilter("suggest_reassign"));
       document.getElementById("btn-pill-price-high")?.addEventListener("click", () => jumpCrmFilter("price_high"));
+      document.getElementById("btn-kpi-total-card")?.addEventListener("click", () => jumpCrmFilter("all"));
+      document.getElementById("btn-kpi-active-card")?.addEventListener("click", () => jumpCrmFilter("followup"));
+      document.getElementById("btn-kpi-quoted-card")?.addEventListener("click", () => jumpCrmFilter("quoted"));
+      document.getElementById("btn-kpi-won-card")?.addEventListener("click", () => jumpCrmFilter("won"));
 
       box.querySelectorAll("[data-perf-rep-overdue]").forEach(btn => {
         btn.addEventListener("click", () => jumpCrmFilter("overdue", btn.dataset.perfRepOverdue));
@@ -5804,10 +5834,15 @@ notify pgrst, 'reload schema';</pre>
         if (!matched) {
           missing.push({ ...item, _hasBeenReplied: hasBeenReplied, _replyDismissKey: replyDismissKey });
         } else {
+          registered.push({ item, lead: matched });
+          // Contracted ("won") or lost leads never trigger follow-up or unreplied alarms
+          if (matched.status === "won" || matched.status === "lost") {
+            reviewedDone.push({ item, lead: matched });
+            return;
+          }
           if (!hasBeenReplied) {
             unreplied.push({ item, lead: matched, replyDismissKey });
           }
-          registered.push({ item, lead: matched });
           const updMs = new Date(matched.updatedAt || matched.lastContactAt || (matched.date ? `${matched.date}T00:00:00` : 0)).getTime() || 0;
           const dismissedRetKey = `ret_${item.key}_${item.receivedAt || ""}`;
           const elapsedSinceMsgMs = Date.now() - recMs;
@@ -5873,23 +5908,44 @@ notify pgrst, 'reload schema';</pre>
       if (!force && _fp === _lastWaAuditFingerprint && box.innerHTML.trim().length > 0) return;
       _lastWaAuditFingerprint = _fp;
       const prevScrolls = Array.from(box.querySelectorAll(".max-h-96.overflow-y-auto")).map(el => el.scrollTop);
+      const getInboxChannelMeta = (item) => {
+        const s = String(item?.source || "").toLowerCase();
+        if (s.includes("ماسنجر") || s.includes("messenger") || s.includes("فيسبوك") || s.includes("facebook")) {
+          return { key: "messenger", label: "ماسنجر", badge: '<span class="text-[10px] font-black bg-blue-600 text-white px-2 py-0.5 rounded-full">💙 ماسنجر</span>' };
+        }
+        if (s.includes("انست") || s.includes("إنست") || s.includes("instagram")) {
+          return { key: "instagram", label: "إنستجرام", badge: '<span class="text-[10px] font-black bg-pink-600 text-white px-2 py-0.5 rounded-full">📸 إنستجرام</span>' };
+        }
+        return { key: "whatsapp", label: "واتساب", badge: '<span class="text-[10px] font-black bg-emerald-600 text-white px-2 py-0.5 rounded-full">💬 واتساب</span>' };
+      };
+      const unrepliedByCh = { whatsapp: 0, messenger: 0, instagram: 0 };
+      unrepliedList.forEach(({ item }) => { unrepliedByCh[getInboxChannelMeta(item).key]++; });
+      const chBreakdownParts = [];
+      if (unrepliedByCh.whatsapp > 0) chBreakdownParts.push(`${unrepliedByCh.whatsapp} واتساب`);
+      if (unrepliedByCh.messenger > 0) chBreakdownParts.push(`${unrepliedByCh.messenger} ماسنجر`);
+      if (unrepliedByCh.instagram > 0) chBreakdownParts.push(`${unrepliedByCh.instagram} إنستجرام`);
+      const unrepliedLabel = chBreakdownParts.length > 1
+        ? `⏳ ${unrepliedList.length} بدون رد (${chBreakdownParts.join(" • ")})`
+        : `⏳ ${unrepliedList.length} بدون رد`;
+
       const barHtml = `
         <div class="${(missing.length > 0 || returning.length > 0 || unrepliedList.length > 0) ? "bg-amber-50/90 border-2 border-amber-400" : "bg-emerald-50/80 border border-emerald-300"} rounded-2xl px-4 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs shadow-sm">
           <div class="flex flex-wrap items-center gap-2 font-bold text-ink-900">
-            <span class="text-base">🔍</span>
-            <span><strong>مراجعة الواتساب:</strong></span>
+            <span class="text-base">📥</span>
+            <span><strong>مراجعة رسايل الإعلان:</strong></span>
+            <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white border border-slate-200 text-slate-600">واتساب • ماسنجر • إنستجرام</span>
             <span class="px-2 py-0.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-extrabold">💬 وارد: ${report.total}</span>
             <button type="button" id="btn-toggle-wa-registered-ok" class="px-2 py-0.5 rounded-lg bg-emerald-100 hover:bg-emerald-200 border border-emerald-300 text-emerald-900 font-extrabold cursor-pointer">✅ تمت مراجعتهم: ${reviewedDoneList.length}</button>
           </div>
           <div class="flex flex-wrap items-center gap-2">
             ${statusBadgeHtml}
-            ${unrepliedList.length > 0 ? `<button type="button" id="btn-toggle-wa-unreplied" class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-sm cursor-pointer transition-all">⏳ ${unrepliedList.length} بدون رد واتساب — ${waUnrepliedDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>` : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ تم الرد على الكل</span>`}
+            ${unrepliedList.length > 0 ? `<button type="button" id="btn-toggle-wa-unreplied" class="px-3 py-1.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black shadow-sm cursor-pointer transition-all">${unrepliedLabel} — ${waUnrepliedDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>` : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ تم الرد على الكل</span>`}
             ${returning.length > 0 ? `<button type="button" id="btn-toggle-wa-needs-edit" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">✏️ ${returning.length} لم يُعدَّل (+24 س) — ${waNeedsEditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>` : ""}
             ${(() => {
               const dupGroups = getCrmDuplicatesReport();
               return dupGroups.length > 0
-                ? `<button type="button" id="btn-toggle-dup-audit" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">🔎 ${dupGroups.length} أرقام/أسماء متشابهة — ${dupAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
-                : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ لا يوجد تكرار أرقام/أسماء</span>`;
+                ? `<button type="button" id="btn-toggle-dup-audit" class="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black shadow-sm cursor-pointer transition-all">🔎 ${dupGroups.length} تكرار — ${dupAuditDrawerOpen ? "إخفاء ▲" : "عرض ▼"}</button>`
+                : `<span class="px-2.5 py-1 rounded-xl bg-white border border-emerald-300 text-emerald-800 text-[11px] font-extrabold">✅ بدون تكرار</span>`;
             })()}
             ${legacyAutoLeads.length > 0 ? `<button type="button" id="btn-purge-legacy-auto" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm cursor-pointer">🧹 حذف (${legacyAutoLeads.length}) تلقائي قديم</button>` : ""}
             <button type="button" id="btn-refresh-auto-inbox" class="px-3 py-1.5 rounded-xl bg-white hover:bg-slate-100 text-slate-800 border border-slate-300 font-extrabold text-[11px]">🔄 فحص الآن</button>
@@ -5934,7 +5990,7 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex items-center gap-2">
               <span class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center text-base">📋</span>
               <div>
-                <h3 class="text-sm font-black text-ink-900">عملاء واتساب لم يُسجّلوا في السيستم (${missing.length} عميل)</h3>
+                <h3 class="text-sm font-black text-ink-900">عملاء رسايل الإعلان لم يُسجّلوا في السيستم (${missing.length} عميل)</h3>
                 <p class="text-[11px] font-bold text-slate-500">منفصلين عن قائمة (بدون رد واتساب) — معروض الرقم الكامل أو اليوزر كامل لكل عميل</p>
               </div>
             </div>
@@ -5949,6 +6005,7 @@ notify pgrst, 'reload schema';</pre>
                   <div class="space-y-1.5 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">لم يُسجّل</span>
+                      ${getInboxChannelMeta(item).badge}
                       <span class="text-sm font-extrabold text-ink-900">${esc(item.name || "عميل واتساب")}</span>
                       ${waBadge}
                       ${!item._hasBeenReplied ? `<span class="text-[10px] font-black bg-orange-100 text-orange-900 border border-orange-300 px-2 py-0.5 rounded-full">⏳ بدون رد</span>` : `<span class="text-[10px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">✓ تم الرد</span>`}
@@ -6109,7 +6166,7 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex items-center gap-2">
               <span class="w-8 h-8 rounded-xl bg-orange-500 text-white flex items-center justify-center text-base">⏳</span>
               <div>
-                <h3 class="text-sm font-black text-ink-900">عملاء مسجّلين بعتوا واتساب ولسه بدون رد (${unrepliedList.length})</h3>
+                <h3 class="text-sm font-black text-ink-900">عملاء مسجّلين بعتوا رسايل ولسه بدون رد (${unrepliedList.length})</h3>
                 <p class="text-[11px] font-bold text-slate-500">منفصلين عن قائمة (لم يُسجّل) — أول ما الموظف يرد على الواتساب بتسقط تلقائياً من هنا</p>
               </div>
             </div>
@@ -6124,6 +6181,7 @@ notify pgrst, 'reload schema';</pre>
                   <div class="space-y-1.5 min-w-0">
                     <div class="flex flex-wrap items-center gap-1.5">
                       <span class="text-[11px] font-black bg-orange-500 text-white px-2 py-0.5 rounded-full">بدون رد</span>
+                      ${getInboxChannelMeta(item).badge}
                       <span class="text-sm font-extrabold text-ink-900">${esc((lead && lead.name) || item.name || "عميل واتساب")}</span>
                       ${waBadge}
                       ${lead ? `<span class="text-[11px] font-bold bg-emerald-100 text-emerald-900 px-2 py-0.5 rounded-full">المسئول: ${esc(lead.salesRep || "غير محدد")}</span>` : ""}
@@ -6384,7 +6442,7 @@ notify pgrst, 'reload schema';</pre>
       const total = crmLeads.length;
       const activeCount = crmLeads.filter(l => !isLeadActionTaken(l)).length;
       const quotedCount = crmLeads.filter(l => l.status === "quoted").length;
-      const wonCount = crmLeads.filter(l => l.status === "won" || l.status === "inspection").length;
+      const wonCount = crmLeads.filter(l => l.status === "won").length;
       const overdueCount = crmLeads.filter(isLeadOverdue24h).length;
 
       document.getElementById("crm-kpi-total").textContent = total;
@@ -6399,12 +6457,13 @@ notify pgrst, 'reload schema';</pre>
 
       const filtered = crmLeads.filter(l => {
         const rule = getLeadFollowupRule(l);
+        if (fStatus === "all" && l.status === "won") return false;
         if (fStatus === "overdue" && !rule.overdue) return false;
         else if (fStatus === "inactive_48h" && !isLeadInactive48h(l)) return false;
         else if (fStatus === "inspection_due" && !rule.inspectionDue) return false;
         else if (fStatus === "suggest_reassign" && !rule.suggestReassign) return false;
-        else if (fStatus === "not_called" && !isLeadNotCalledByPhone(l)) return false;
-        else if (fStatus === "no_phone" && hasRealPhone(l)) return false;
+        else if (fStatus === "not_called" && (!isLeadNotCalledByPhone(l) || isLeadActionTaken(l))) return false;
+        else if (fStatus === "no_phone" && (hasRealPhone(l) || isLeadActionTaken(l))) return false;
         else if (!["all", "overdue", "inactive_48h", "inspection_due", "suggest_reassign", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
 
         if (fRep !== "all" && !repNamesMatch(l.salesRep, fRep)) return false;
@@ -6513,7 +6572,10 @@ notify pgrst, 'reload schema';</pre>
             ${rule.suggestReassign ? `
               <div class="px-3 py-2 rounded-lg bg-amber-100 border border-amber-400 text-amber-950 text-xs font-extrabold flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <span>🔄 مقترح تحويل للموظف الآخر: تمت <strong>${contactCount} محاولات</strong> مع العميل بدون نتيجة — جرّب تحويله لـ <strong>${otherRep}</strong> لفرصة تانية</span>
-                <button type="button" data-reassign-lead="${l.id}" class="px-3 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black shrink-0 self-start sm:self-center">🔄 تحويل إلى ${otherRep}</button>
+                <div class="flex flex-wrap items-center gap-1.5 shrink-0 self-start sm:self-center">
+                  <button type="button" data-advance-stage="${l.id}" class="px-2.5 py-1 rounded-md bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black">✅ تمت المتابعة (مهلة 48 س)</button>
+                  <button type="button" data-reassign-lead="${l.id}" class="px-3 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black">🔄 تحويل إلى ${otherRep}</button>
+                </div>
               </div>
             ` : ""}
 
@@ -6608,6 +6670,8 @@ notify pgrst, 'reload schema';</pre>
           item.contactCount = (Number(item.contactCount) || 1) + 1;
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
+          item.reassignDismissedAt = nowIso;
+          item.reassignBaseCount = item.contactCount;
           appendLeadCallLog(item, todayStr, item.salesRep, false);
           lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
@@ -6632,6 +6696,8 @@ notify pgrst, 'reload schema';</pre>
           item.channel = "call";
           item.contactedByPhone = true;
           item.contactCount = (Number(item.contactCount) || 1) + 1;
+          item.reassignDismissedAt = nowIso;
+          item.reassignBaseCount = item.contactCount;
           appendLeadCallLog(item, todayStr, item.salesRep, item.replied !== false);
           if (item.nextFollowupDate && getDaysUntilISODate(item.nextFollowupDate) <= 0) {
             item.nextFollowupDate = "";
@@ -6660,6 +6726,8 @@ notify pgrst, 'reload schema';</pre>
           item.salesRep = newRep;
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
+          item.reassignDismissedAt = nowIso;
+          item.reassignBaseCount = Number(item.contactCount) || 1;
           item.notes = (item.notes ? item.notes + " | " : "") + `[تحويل إلى ${newRep} لفرصة تانية بتاريخ ${formatDateISO(new Date())}]`;
           lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
