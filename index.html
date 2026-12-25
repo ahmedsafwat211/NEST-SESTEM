@@ -317,6 +317,8 @@
               <span id="client-code-display" class="text-xs font-mono font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">CL-BU-0018</span>
             </div>
 
+            <div id="builder-crm-lock-banner" class="hidden mb-4"></div>
+
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">اسم العميل <span class="text-red-500">*</span></label>
@@ -336,9 +338,10 @@
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">مسئول البيع</label>
-                <select id="input-sales-rep" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <select id="input-sales-rep" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed">
                   <!-- Populated by JS -->
                 </select>
+                <div id="contract-sales-rep-lock-hint" class="hidden text-[10px] font-bold text-amber-800 mt-1 flex items-center justify-between gap-1"></div>
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ التعاقد</label>
@@ -1077,7 +1080,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 24-12 (v24)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v25)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1162,7 +1165,8 @@
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">مسئول البيع الحالي</label>
-            <select id="crm-rep" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500"></select>
+            <select id="crm-rep" class="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-bold bg-white focus:outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-slate-100 disabled:text-slate-600 disabled:cursor-not-allowed"></select>
+            <div id="crm-rep-lock-hint" class="hidden text-[10px] font-bold mt-1 flex items-center justify-between gap-1"></div>
           </div>
           <div>
             <label class="block text-xs font-bold text-slate-700 mb-1">تاريخ التواصل</label>
@@ -2566,6 +2570,7 @@ notify pgrst, 'reload schema';</pre>
       const dates = getDefaultDates();
       return {
         id: null,
+        sourceLeadId: null,
         pricingTier: "normal",
         clientName: "",
         clientPhone: "",
@@ -3514,9 +3519,106 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    function isContractBuilderAllowed() {
+      return Boolean(isAdminUnlocked || draft.sourceLeadId || draft.id);
+    }
+
+    function isLeadClaimable48h(lead) {
+      if (!lead) return false;
+      if (["won", "lost"].includes(lead.status)) return false;
+      const lastTs = getLeadLastActivityTs(lead);
+      if (!lastTs) return false;
+      return ((Date.now() - lastTs) / 3600000) >= 48;
+    }
+
+    function findMatchingLeadForContract(ctr) {
+      if (!ctr || !Array.isArray(crmLeads)) return null;
+      if (ctr.sourceLeadId) {
+        const byId = crmLeads.find(l => l.id === ctr.sourceLeadId);
+        if (byId) return byId;
+      }
+      const digits = String(ctr.clientPhone || "").replace(/\D/g, "").slice(-10);
+      if (digits.length >= 9) {
+        const byPhone = crmLeads.find(l => String(l.phone || "").replace(/\D/g, "").slice(-10) === digits);
+        if (byPhone) return byPhone;
+      }
+      return null;
+    }
+
+    function markLinkedLeadWon(ctr) {
+      const lead = findMatchingLeadForContract(ctr);
+      if (!lead || lead.status === "won") return;
+      lead.status = "won";
+      lead.updatedAt = new Date().toISOString();
+      lastLocalCrmWriteAt = Date.now();
+      safeSave(STORAGE_KEYS.CRM, crmLeads);
+      cloudPushCrm(null, lead.id);
+    }
+
+    function unlockAdminWithPinPrompt(onSuccess) {
+      if (isAdminUnlocked) {
+        if (typeof onSuccess === "function") onSuccess();
+        return true;
+      }
+      const pin = prompt("أدخل رمز PIN الإدارة للفتح:");
+      if (pin === null) return false;
+      if (pin.trim() === String(config.adminPin || "1234")) {
+        isAdminUnlocked = true;
+        const badge = document.getElementById("mode-badge");
+        if (badge) {
+          badge.className = "hidden sm:flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300";
+          badge.innerHTML = `<i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>وضع الإدارة</span>`;
+        }
+        if (typeof lucide !== "undefined") lucide.createIcons();
+        showToast("✅ تم فتح صلاحية الإدارة بنجاح", "success");
+        if (typeof onSuccess === "function") onSuccess();
+        return true;
+      }
+      showToast("رمز PIN الإدارة غير صحيح", "error");
+      return false;
+    }
+
+    function updateCrmRepLockUI(lead) {
+      const repEl = document.getElementById("crm-rep");
+      const hintEl = document.getElementById("crm-rep-lock-hint");
+      if (!repEl || !hintEl) return;
+
+      if (!lead) {
+        repEl.disabled = false;
+        hintEl.className = "hidden text-[10px] font-bold mt-1";
+        hintEl.innerHTML = "";
+        return;
+      }
+
+      if (isAdminUnlocked) {
+        repEl.disabled = false;
+        hintEl.className = "text-[10px] font-bold text-emerald-700 mt-1 flex items-center justify-between gap-1";
+        hintEl.innerHTML = `<span>🔓 صلاحية الإدارة مفعّلة — يمكنك تعديل مسئول البيع</span>`;
+        return;
+      }
+
+      if (isLeadClaimable48h(lead)) {
+        repEl.disabled = false;
+        hintEl.className = "text-[10px] font-bold text-indigo-700 mt-1 flex items-center justify-between gap-1";
+        hintEl.innerHTML = `<span>🔓 متأخر +48 ساعة — مسموح باستلام العميل وتغيير الاسم (سيُوثّق في الملاحظات)</span>`;
+      } else {
+        repEl.disabled = true;
+        hintEl.className = "text-[10px] font-bold text-amber-800 mt-1 flex items-center justify-between gap-1";
+        hintEl.innerHTML = `
+          <span>🔒 مقفول لصاحب الكارت (متابَع خلال 48 س)</span>
+          <button type="button" id="btn-crm-rep-pin-unlock" class="underline text-ink-900 hover:text-brand-600 font-black shrink-0">🔑 فك بالـ PIN</button>
+        `;
+        document.getElementById("btn-crm-rep-pin-unlock")?.addEventListener("click", () => {
+          unlockAdminWithPinPrompt(() => updateCrmRepLockUI(lead));
+        });
+      }
+    }
+
     function syncClientInputsFromDraft() {
-      document.getElementById("input-client-name").value = draft.clientName;
-      document.getElementById("input-client-phone").value = draft.clientPhone;
+      const nameEl = document.getElementById("input-client-name");
+      const phoneEl = document.getElementById("input-client-phone");
+      nameEl.value = draft.clientName;
+      phoneEl.value = draft.clientPhone;
       document.getElementById("input-client-address").value = draft.clientAddress;
       document.getElementById("input-client-code").value = draft.clientCode;
       document.getElementById("client-code-display").textContent = draft.clientCode;
@@ -3532,6 +3634,68 @@ notify pgrst, 'reload schema';</pre>
       repSelect.innerHTML = config.salesReps.map(r =>
         `<option value="${r}" ${r === draft.salesRep ? "selected" : ""}>${r}</option>`
       ).join("");
+
+      const banner = document.getElementById("builder-crm-lock-banner");
+      const repHint = document.getElementById("contract-sales-rep-lock-hint");
+      const allowed = isContractBuilderAllowed();
+
+      if (!allowed) {
+        nameEl.disabled = true;
+        phoneEl.disabled = true;
+        repSelect.disabled = true;
+        if (banner) {
+          banner.className = "mb-4 p-3.5 rounded-xl bg-amber-50 border-2 border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5";
+          banner.innerHTML = `
+            <div class="text-xs font-extrabold leading-relaxed">
+              🔒 <strong>إنشاء عقد جديد في وضع المبيعات يتم فقط من كارت العميل في «المتابعة»</strong><br>
+              <span class="font-bold text-amber-800">افتح كارت العميل واضغط «تحويل لعقد» ليتم نقل بياناته وقفل اسم مسئول البيع تلقائياً.</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <button type="button" id="btn-builder-go-crm" class="px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm">👥 الذهاب للمتابعة</button>
+              <button type="button" id="btn-builder-admin-unlock" class="px-3 py-2 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold">🔑 فتح للإدارة (PIN)</button>
+            </div>
+          `;
+          document.getElementById("btn-builder-go-crm")?.addEventListener("click", () => switchTab("crm"));
+          document.getElementById("btn-builder-admin-unlock")?.addEventListener("click", () => {
+            unlockAdminWithPinPrompt(() => renderBuilderAll());
+          });
+        }
+        if (repHint) {
+          repHint.className = "text-[10px] font-bold text-amber-800 mt-1";
+          repHint.innerHTML = `<span>🔒 يُحدَّد تلقائياً من كارت المتابعة</span>`;
+        }
+      } else {
+        nameEl.disabled = false;
+        phoneEl.disabled = false;
+        repSelect.disabled = !isAdminUnlocked;
+        if (banner) {
+          if (draft.sourceLeadId) {
+            banner.className = "mb-4 px-3.5 py-2.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-900 flex flex-wrap items-center justify-between gap-2 text-xs font-bold";
+            banner.innerHTML = `
+              <span>🔗 <strong>العقد مرتبط بكارت المتابعة</strong> — مسئول البيع المعتمد: <span class="font-black text-ink-900">${draft.salesRep}</span></span>
+              ${!isAdminUnlocked ? `<span class="text-[11px] bg-white px-2 py-0.5 rounded-lg border border-emerald-200 text-emerald-800 font-extrabold">🔒 الاسم مقفول لحفظ حق الموظف</span>` : `<span class="text-[11px] bg-amber-100 px-2 py-0.5 rounded-lg text-amber-900 font-extrabold">🛡️ وضع الإدارة مفعّل</span>`}
+            `;
+          } else {
+            banner.className = "hidden mb-4";
+            banner.innerHTML = "";
+          }
+        }
+        if (repHint) {
+          if (!isAdminUnlocked) {
+            repHint.className = "text-[10px] font-bold text-amber-800 mt-1 flex items-center justify-between gap-1";
+            repHint.innerHTML = `
+              <span>🔒 مقفول على صاحب الكارت</span>
+              <button type="button" id="btn-contract-rep-pin-unlock" class="underline text-ink-900 hover:text-brand-600 font-black shrink-0">🔑 فك بالـ PIN</button>
+            `;
+            document.getElementById("btn-contract-rep-pin-unlock")?.addEventListener("click", () => {
+              unlockAdminWithPinPrompt(() => renderBuilderAll());
+            });
+          } else {
+            repHint.className = "hidden text-[10px] font-bold mt-1";
+            repHint.innerHTML = "";
+          }
+        }
+      }
     }
 
     function renderBuilderAll() {
@@ -4096,6 +4260,19 @@ notify pgrst, 'reload schema';</pre>
 
     function saveCurrentContract(mode = "active") {
       const saveMode = (mode === "draft") ? "draft" : "active";
+      if (!isContractBuilderAllowed()) {
+        showToast("⚠️ ممنوع إنشاء عقد يدوي في وضع المبيعات — افتح كارت العميل في «المتابعة» واضغط «تحويل لعقد»", "error");
+        switchTab("crm");
+        return false;
+      }
+      if (!isAdminUnlocked && draft.sourceLeadId) {
+        const linkedLead = crmLeads.find(l => l.id === draft.sourceLeadId);
+        if (linkedLead && linkedLead.salesRep) {
+          draft.salesRep = config.salesReps.includes(linkedLead.salesRep)
+            ? linkedLead.salesRep
+            : (String(linkedLead.salesRep).includes("رجب") ? getRepByKeyword("رجب", config.salesReps[1] || config.salesReps[0]) : getRepByKeyword("نبهان", config.salesReps[0]));
+        }
+      }
       if (!draft.clientName.trim()) {
         showToast("يرجى إدخال اسم العميل أولاً", "error");
         switchTab("builder");
@@ -4160,6 +4337,9 @@ notify pgrst, 'reload schema';</pre>
       }
 
       safeSave(STORAGE_KEYS.ARCHIVE, archive);
+      if (!isDraftSave) {
+        markLinkedLeadWon(record);
+      }
       updateArchiveBadges();
       cloudPushArchive();
       return true;
@@ -4376,11 +4556,12 @@ notify pgrst, 'reload schema';</pre>
           ctr.p1Paid = true;
           ctr.activatedAt = new Date().toISOString();
           safeSave(STORAGE_KEYS.ARCHIVE, archive);
+          markLinkedLeadWon(ctr);
           cloudPushArchive();
           renderArchive();
           updateArchiveBadges();
           if (typeof renderCrmView === "function") renderCrmView();
-          showToast(`تم تفعيل عقد (${ctr.clientName}) وإضافته للتارجت وتنبيهات الدفعات بنجاح ✅`);
+          showToast(`تم تفعيل عقد (${ctr.clientName}) وإضافته للتارجت وتحديث كارت المتابعة لـ «تم التعاقد» ✅`);
         });
       });
 
@@ -4967,6 +5148,7 @@ notify pgrst, 'reload schema';</pre>
         : "تعديل بيانات ومتابعة العميل";
       document.getElementById("crm-save-btn-text").textContent = focusPhone ? "حفظ الرقم وتحديث الكارت" : "حفظ التعديلات";
       document.getElementById("btn-crm-cancel-edit").classList.remove("hidden");
+      updateCrmRepLockUI(lead);
       checkCrmPhoneDuplicateUI();
       window.scrollTo({ top: 0, behavior: "smooth" });
       if (focusPhone && phoneInput) {
@@ -4993,9 +5175,10 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").textContent = "تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب)";
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v25)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
+      updateCrmRepLockUI(null);
       setCrmIdMode("phone", false);
     }
 
@@ -6620,7 +6803,8 @@ notify pgrst, 'reload schema';</pre>
                 ${leadHasRealPhone && !rule.closed ? `<button type="button" data-call-no-reply-chat="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-900 border border-teal-300 text-xs font-extrabold">📵 رنّيت ومردش (شات)</button>` : ""}
                 ${!leadHasRealPhone ? `<button type="button" data-add-phone="${l.id}" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">📱 إضافة رقم الموبايل</button><a href="https://app.botista.io/" target="_blank" rel="noopener" class="px-2.5 py-1.5 rounded-lg bg-purple-700 hover:bg-purple-800 text-white text-xs font-extrabold no-underline">🔗 Botista</a>` : ""}
               </div>
-              <div class="flex items-center gap-1.5">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isLeadClaimable48h(l) ? `<button type="button" data-claim-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-xs">🤝 استلام العميل (+48س)</button>` : ""}
                 <button type="button" data-quote-lead="${l.id}" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">عرض سعر</button>
                 <button type="button" data-convert-lead="${l.id}" class="px-3 py-1.5 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold">تحويل لعقد</button>
                 <button type="button" data-edit-lead="${l.id}" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
@@ -6754,10 +6938,46 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      listEl.querySelectorAll("[data-claim-lead]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const lead = crmLeads.find(x => x.id === btn.dataset.claimLead);
+          if (!lead) return;
+          if (!isAdminUnlocked && !isLeadClaimable48h(lead)) {
+            showToast("هذا العميل متابَع خلال آخر 48 ساعة ومقفول لصاحبه", "warning");
+            return;
+          }
+          const reps = Array.isArray(config.salesReps) && config.salesReps.length ? config.salesReps : ["م. محمد نبهان", "م. رجب الوكيل"];
+          const currentRep = lead.salesRep || reps[0];
+          const otherRep = reps.find(r => !repNamesMatch(r, currentRep)) || reps[0];
+          openConfirmModal(
+            `🤝 استلام العميل من ${currentRep}`,
+            `العميل «${lead.name || lead.phone || lead.waUsername || "بدون اسم"}» متأخر بدون متابعة/تعديل منذ أكثر من 48 ساعة.\n\nهل تريد تحويل مسئولية الكارت إلى «${otherRep}» وتصفير عداد الـ 48 ساعة وتوثيق التحويل في الملاحظات؟`,
+            () => {
+              const nowIso = new Date().toISOString();
+              const todayStr = formatDateISO(new Date());
+              const auditLine = `[تحويل مسئول: تم الاستلام بواسطة ${otherRep} بدلاً من ${currentRep} (بعد تأخر +48 ساعة) — ${formatArabicDateTime(nowIso, todayStr)}]`;
+              lead.salesRep = otherRep;
+              lead.date = todayStr;
+              lead.lastContactAt = nowIso;
+              lead.updatedAt = nowIso;
+              lead.reassignDismissedAt = nowIso;
+              lead.reassignBaseCount = Number(lead.contactCount) || 1;
+              lead.notes = lead.notes ? `${lead.notes}\n${auditLine}` : auditLine;
+              lastLocalCrmWriteAt = Date.now();
+              safeSave(STORAGE_KEYS.CRM, crmLeads);
+              cloudPushCrm(null, lead.id);
+              renderCrmView();
+              showToast(`تم استلام العميل باسم «${otherRep}» وتوثيق التحويل في الملاحظات ✅`, "success");
+            }
+          );
+        });
+      });
+
       listEl.querySelectorAll("[data-quote-lead]").forEach(btn => {
         btn.addEventListener("click", () => {
           const lead = crmLeads.find(x => x.id === btn.dataset.quoteLead);
           if (!lead) return;
+          quoteDraft.sourceLeadId = lead.id;
           quoteDraft.clientName = lead.name || "";
           quoteDraft.clientPhone = lead.phone || "";
           quoteDraft.salesRep = lead.salesRep || quoteDraft.salesRep;
@@ -6771,13 +6991,20 @@ notify pgrst, 'reload schema';</pre>
           const lead = crmLeads.find(x => x.id === btn.dataset.convertLead);
           if (lead) {
             draft = createFreshDraft();
+            draft.sourceLeadId = lead.id;
             draft.clientName = lead.name || "";
             draft.clientPhone = lead.phone || "";
-            if (lead.salesRep && config.salesReps.includes(lead.salesRep)) {
-              draft.salesRep = lead.salesRep;
+            if (lead.salesRep) {
+              if (config.salesReps.includes(lead.salesRep)) {
+                draft.salesRep = lead.salesRep;
+              } else if (String(lead.salesRep).includes("رجب")) {
+                draft.salesRep = getRepByKeyword("رجب", config.salesReps[1] || config.salesReps[0]);
+              } else if (String(lead.salesRep).includes("نبهان")) {
+                draft.salesRep = getRepByKeyword("نبهان", config.salesReps[0]);
+              }
             }
             switchTab("builder");
-            showToast("تم نقل بيانات العميل لشاشة العقد بنجاح");
+            showToast(`تم نقل بيانات العميل لشاشة العقد (المسئول المقفول: ${draft.salesRep}) ✓`);
           }
         });
       });
@@ -8836,7 +9063,7 @@ notify pgrst, 'reload schema';</pre>
         draft.clientCode = e.target.value;
         document.getElementById("client-code-display").textContent = e.target.value || "---";
       });
-      document.getElementById("input-sales-rep").addEventListener("change", e => { draft.salesRep = e.target.value; });
+      document.getElementById("input-sales-rep").addEventListener("change", e => { if (!isAdminUnlocked && draft.sourceLeadId) { syncClientInputsFromDraft(); return; } draft.salesRep = e.target.value; });
       document.getElementById("input-contract-date").addEventListener("change", e => { draft.contractDate = e.target.value; });
       document.getElementById("input-delivery-from").addEventListener("change", e => {
         draft.deliveryFrom = e.target.value;
@@ -9387,9 +9614,19 @@ notify pgrst, 'reload schema';</pre>
         } else if (repliedVal && statusVal === "no_answer") {
           statusVal = "followup";
         }
-        const notesVal = document.getElementById("crm-notes").value.trim();
+        let notesVal = document.getElementById("crm-notes").value.trim();
+        const nowIso = new Date().toISOString();
         const todayStr = formatDateISO(new Date());
-        const selectedRep = document.getElementById("crm-rep").value || getRepByKeyword("نبهان", config.salesReps[0]);
+        let selectedRep = document.getElementById("crm-rep").value || getRepByKeyword("نبهان", config.salesReps[0]);
+        if (existingLead && !isAdminUnlocked && !isLeadClaimable48h(existingLead)) {
+          selectedRep = existingLead.salesRep || selectedRep;
+        }
+        const repChangedOnEdit = Boolean(existingLead && existingLead.salesRep && !repNamesMatch(existingLead.salesRep, selectedRep));
+        if (repChangedOnEdit) {
+          const reasonTag = isAdminUnlocked ? "(بقرار الإدارة)" : "(بعد تأخر +48 ساعة)";
+          const auditLine = `[تحويل مسئول: تم الاستلام بواسطة ${selectedRep} بدلاً من ${existingLead.salesRep} ${reasonTag} — ${formatArabicDateTime(nowIso, todayStr)}]`;
+          notesVal = notesVal ? `${notesVal}\n${auditLine}` : auditLine;
+        }
         let entryDate = document.getElementById("crm-date").value || todayStr;
         const firstDate = existingLead ? (existingLead.firstDate || existingLead.date || entryDate) : entryDate;
 
@@ -9433,8 +9670,9 @@ notify pgrst, 'reload schema';</pre>
           nextFollowupDate: document.getElementById("crm-next-followup")?.value || "",
           inspectionDate: document.getElementById("crm-inspection-date")?.value || "",
           notes: notesVal,
-          lastContactAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          ...(repChangedOnEdit ? { reassignDismissedAt: nowIso, reassignBaseCount: existingLead ? (Number(existingLead.contactCount) || 1) : 1 } : {}),
+          lastContactAt: nowIso,
+          updatedAt: nowIso
         };
         if (entryHasRealPhone && channelVal === "call") {
           appendLeadCallLog(entry, entryDate, selectedRep, repliedVal);
@@ -9659,11 +9897,25 @@ notify pgrst, 'reload schema';</pre>
       });
 
       document.getElementById("btn-quote-to-contract")?.addEventListener("click", () => {
+        const matchedLead = findMatchingLeadForContract({
+          sourceLeadId: quoteDraft.sourceLeadId || draft.sourceLeadId,
+          clientPhone: quoteDraft.clientPhone || draft.clientPhone
+        });
+        if (!isAdminUnlocked && !matchedLead && !draft.id) {
+          showToast("⚠️ لتحويل عرض السعر لعقد في وضع المبيعات، افتح كارت العميل من «المتابعة» أولاً", "warning");
+          switchTab("crm");
+          return;
+        }
         const t = calculateQuoteTotals();
+        if (matchedLead) {
+          draft.sourceLeadId = matchedLead.id;
+        }
         draft.clientName = quoteDraft.clientName || draft.clientName;
         draft.clientPhone = quoteDraft.clientPhone || draft.clientPhone;
         draft.clientAddress = quoteDraft.clientAddress || draft.clientAddress;
-        draft.salesRep = quoteDraft.salesRep || draft.salesRep;
+        draft.salesRep = (!isAdminUnlocked && matchedLead && matchedLead.salesRep)
+          ? (config.salesReps.includes(matchedLead.salesRep) ? matchedLead.salesRep : (String(matchedLead.salesRep).includes("رجب") ? getRepByKeyword("رجب", config.salesReps[1] || config.salesReps[0]) : getRepByKeyword("نبهان", config.salesReps[0])))
+          : (quoteDraft.salesRep || draft.salesRep);
         draft.pricingTier = quoteDraft.pricingTier || "normal";
         draft.discountPercent = quoteDraft.discountPercent || 0;
         draft.includeShipping = quoteDraft.includeShipping;
@@ -9735,6 +9987,11 @@ notify pgrst, 'reload schema';</pre>
         showToast("تم الانتقال لشاشة عرض السعر — أضف الوحدة بالمقاس المختار");
       });
       document.getElementById("btn-cad-to-contract")?.addEventListener("click", () => {
+        if (!isContractBuilderAllowed()) {
+          showToast("⚠️ في وضع المبيعات يجب فتح كارت العميل من «المتابعة» والضغط على «تحويل لعقد» أولاً", "warning");
+          switchTab("crm");
+          return;
+        }
         const st = getCadState();
         if (st.clientName) draft.clientName = st.clientName;
         switchTab("builder");
