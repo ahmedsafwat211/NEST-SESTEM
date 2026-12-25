@@ -387,10 +387,35 @@
                   <p class="text-xs text-slate-500">اختر نوع المنتج والمقاس والتشطيب مع اللون والإضافات</p>
                 </div>
               </div>
-              <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+              <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
                 <button type="button" data-builder-ptype="unit" class="builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-brand-600 shadow-sm">وحدة حوض</button>
                 <button type="button" data-builder-ptype="cabinet" class="builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">دولاب تخزين / معلق</button>
+                <button type="button" data-builder-ptype="standalone" class="builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600">🚰 قطع منفصلة (حوض / مراية / خلاط)</button>
               </div>
+            </div>
+
+            <!-- Standalone Product Panel (حوض / مراية / خلاط — إدخال حر) -->
+            <div id="builder-standalone-panel" class="hidden mb-4 p-4 rounded-xl bg-teal-50/70 border border-teal-200 space-y-3">
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <div class="sm:col-span-5">
+                  <label class="block text-xs font-extrabold text-teal-950 mb-1.5">اسم الصنف / البند <span class="text-red-500">*</span></label>
+                  <input type="text" id="builder-standalone-custom-name" placeholder="مثال: حوض صان بيور / حوض ديورافيت / مراية ليد / خلاط..." class="w-full px-3 py-2.5 rounded-xl border border-teal-300 bg-white text-sm font-bold focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-extrabold text-teal-950 mb-1.5">الكمية</label>
+                  <input type="number" id="builder-standalone-qty" value="1" min="1" max="50" class="w-full px-2.5 py-2.5 rounded-xl border border-teal-300 bg-white text-sm font-extrabold text-center focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label class="block text-xs font-extrabold text-emerald-900 mb-1.5">سعر البيع (للقطعة) <span class="text-red-500">*</span></label>
+                  <input type="number" id="builder-standalone-custom-price" min="0" step="10" placeholder="0" class="w-full px-2.5 py-2.5 rounded-xl border border-emerald-300 bg-white text-sm font-extrabold text-center focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+                </div>
+                <div class="sm:col-span-3">
+                  <label class="block text-xs font-extrabold text-amber-900 mb-1.5">🔒 سعر الشراء (داخلي فقط)</label>
+                  <input type="number" id="builder-standalone-buy-price" min="0" step="10" placeholder="التكلفة (لا تظهر للعميل)" class="w-full px-2.5 py-2.5 rounded-xl border border-amber-300 bg-amber-50/70 text-sm font-extrabold text-center focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                </div>
+              </div>
+              <div id="builder-standalone-profit-preview" class="hidden text-xs font-extrabold px-3 py-2 rounded-lg bg-white border border-amber-200 text-amber-950"></div>
+              <p class="text-[11px] font-bold text-teal-800">🔒 <strong>سعر الشراء داخلي بين المبيعات والإدارة فقط ولا يظهر نهائياً في العقد أو PDF العميل</strong> — والقطع المنفصلة خارج عروض الوحدات (1+1 / خصم 2,000 ج).</p>
             </div>
 
             <!-- Cabinet Product Panel (when الدولاب is selected) -->
@@ -893,10 +918,11 @@
               <i data-lucide="package-plus" class="w-4 h-4 text-brand-500"></i>
               <span>إضافة وحدة حمام أو دولاب بمقاساته لعرض السعر</span>
             </h3>
-            <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
+            <div class="flex flex-wrap items-center gap-1 bg-slate-100 p-1 rounded-xl">
               <button type="button" data-qt-type="unit" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-white text-brand-600 shadow-sm">وحدة حمام</button>
               <button type="button" data-qt-type="cabinet" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600">دولاب / معلق</button>
               <button type="button" data-qt-type="package" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600">باكدج 1+1</button>
+              <button type="button" data-qt-type="standalone" class="qt-type-btn px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold text-slate-600">🚰 قطع منفصلة</button>
             </div>
           </div>
 
@@ -983,6 +1009,29 @@
             </div>
           </div>
 
+          <!-- Mode 4: Standalone Item (حوض / مراية / خلاط — إدخال حر) -->
+          <div id="qt-panel-standalone" class="hidden space-y-2 p-3 rounded-xl bg-teal-50/60 border border-teal-200">
+            <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+              <div class="sm:col-span-5">
+                <label class="block text-[11px] font-extrabold text-teal-900 mb-1">اسم الصنف / البند <span class="text-red-500">*</span></label>
+                <input type="text" id="qt-standalone-custom-name" placeholder="مثال: حوض صان بيور / حوض ديورافيت / مراية / خلاط..." class="w-full px-2.5 py-2 rounded-xl border border-teal-300 bg-white text-xs font-bold" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-extrabold text-teal-900 mb-1">الكمية</label>
+                <input type="number" id="qt-standalone-qty" value="1" min="1" max="50" class="w-full px-2 py-2 rounded-xl border border-teal-300 bg-white text-xs font-extrabold text-center" />
+              </div>
+              <div class="sm:col-span-2">
+                <label class="block text-[11px] font-extrabold text-emerald-900 mb-1">سعر البيع <span class="text-red-500">*</span></label>
+                <input type="number" id="qt-standalone-custom-price" min="0" step="10" placeholder="0" class="w-full px-2 py-2 rounded-xl border border-emerald-300 bg-white text-xs font-extrabold text-center" />
+              </div>
+              <div class="sm:col-span-3">
+                <label class="block text-[11px] font-extrabold text-amber-900 mb-1">🔒 سعر الشراء (داخلي)</label>
+                <input type="number" id="qt-standalone-buy-price" min="0" step="10" placeholder="لا يظهر للعميل" class="w-full px-2 py-2 rounded-xl border border-amber-300 bg-amber-50/70 text-xs font-extrabold text-center" />
+              </div>
+            </div>
+            <p class="text-[10px] font-bold text-teal-800">🔒 سعر الشراء داخلي للإدارة فقط ولا يظهر أبداً في عرض السعر المطبوع أو PDF للعميل.</p>
+          </div>
+
           <!-- Shared Color + Notes -->
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
@@ -1047,6 +1096,23 @@
       <!-- Strict Daily Performance & 24h Alarm Monitor -->
       <div id="crm-strict-monitor" class="space-y-3"></div>
 
+      <!-- Daily Rep Work Audit Card (v26) -->
+      <div id="crm-daily-audit-card"></div>
+
+      <!-- Daily Rep Work Audit Drill-Down Modal -->
+      <div id="crm-audit-modal" class="no-print hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+        <div class="bg-white rounded-2xl max-w-2xl w-full max-h-[85vh] flex flex-col overflow-hidden shadow-2xl border border-slate-200">
+          <div class="flex items-center justify-between px-4 py-3 border-b border-slate-200 bg-slate-50">
+            <div>
+              <h3 id="crm-audit-modal-title" class="text-sm sm:text-base font-extrabold text-ink-900">كشف تفاصيل شغل اليوم</h3>
+              <p id="crm-audit-modal-sub" class="text-[11px] font-bold text-slate-500"></p>
+            </div>
+            <button type="button" id="btn-close-audit-modal" class="w-8 h-8 rounded-lg bg-slate-200 hover:bg-slate-300 text-ink-900 font-black">×</button>
+          </div>
+          <div id="crm-audit-modal-body" class="p-4 overflow-y-auto space-y-2 text-xs"></div>
+        </div>
+      </div>
+
       <!-- Ad Conversations vs Recorded Leads Comparison (Count Only — No Spend) -->
       <div id="crm-ad-conversations-card"></div>
       <div id="crm-auto-inbox-card"></div>
@@ -1080,7 +1146,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v25)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v27)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1788,6 +1854,31 @@
               </div>
             </div>
           </div>
+
+          <!-- Standalone Items Catalog (حوض / مراية / خلاط) -->
+          <div class="md:col-span-2 bg-white rounded-2xl border border-teal-200 p-4 sm:p-5 shadow-sm space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="text-base font-extrabold text-teal-950">🚰 كتالوج القطع المنفصلة (أحواض / مرايات / خلاطات)</h3>
+                <p class="text-xs text-slate-500 mt-0.5">أضف أو عدّل أسعار الأحواض والمرايات والخلاطات التي تُباع منفردة — تظهر مباشرة في شاشة العقد وعرض السعر</p>
+              </div>
+            </div>
+            <div id="admin-standalone-list" class="grid grid-cols-1 md:grid-cols-2 gap-2.5"></div>
+            <div class="pt-3 border-t border-slate-100">
+              <p class="text-xs font-extrabold text-ink-900 mb-2">إضافة صنف منفصل جديد</p>
+              <div class="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                <select id="adm-new-st-cat" class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+                  <option value="حوض">حوض</option>
+                  <option value="مراية">مراية</option>
+                  <option value="خلاط">خلاط</option>
+                  <option value="إكسسوار">إكسسوار</option>
+                </select>
+                <input type="text" id="adm-new-st-label" placeholder="اسم الصنف والمقاس (مثال: خلاط جروهي عالي)" class="sm:col-span-6 px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold" />
+                <input type="number" id="adm-new-st-price" placeholder="السعر (ج.م)" class="sm:col-span-2 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-bold text-center" />
+                <button type="button" id="btn-adm-add-standalone" class="sm:col-span-2 px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-extrabold">إضافة الصنف</button>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- ===== ADMIN SUBTAB 4: CUSTOM FIELDS, TEAM & SETTINGS ===== -->
@@ -2039,6 +2130,19 @@ notify pgrst, 'reload schema';</pre>
         { id: "cab_50_200_35", label: "دولاب عمود 50×200×35 سم (ضرفتين فوق بعض)", w: 50, h: 200, d: 35, doors: 2, shelves: 5, normal: 14800, offer2: 12800 },
         { id: "cab_60_200_40", label: "دولاب تخزين كبير 60×200×40 سم (ضرفتين)", w: 60, h: 200, d: 40, doors: 2, shelves: 5, normal: 18150, offer2: 16150 },
         { id: "cab_60_220_40", label: "دولاب تخزين كبير 60×220×40 سم (4 ضرف/طويل)", w: 60, h: 220, d: 40, doors: 4, shelves: 5, normal: 19300, offer2: 17300 }
+      ],
+      standaloneItems: [
+        { id: "st_sink_60", category: "حوض", label: "حوض كوريان / بورسلين 60 سم", price: 2200 },
+        { id: "st_sink_80", category: "حوض", label: "حوض كوريان / بورسلين 80 سم", price: 2800 },
+        { id: "st_sink_100", category: "حوض", label: "حوض كوريان / بورسلين 100 سم", price: 3500 },
+        { id: "st_sink_counter", category: "حوض", label: "حوض فوق الرخامة (كاونتر)", price: 2500 },
+        { id: "st_mir_60", category: "مراية", label: "مراية ليد تاتش 60×80 سم", price: 1400 },
+        { id: "st_mir_80", category: "مراية", label: "مراية ليد تاتش 80×80 سم", price: 1800 },
+        { id: "st_mir_100", category: "مراية", label: "مراية ليد تاتش 100×80 سم", price: 2200 },
+        { id: "st_mir_round", category: "مراية", label: "مراية دائرية ليد تاتش 70 سم", price: 1700 },
+        { id: "st_mix_tall", category: "خلاط", label: "خلاط حوض عالي (مودرن)", price: 1850 },
+        { id: "st_mix_short", category: "خلاط", label: "خلاط حوض قصير (عادي)", price: 1350 },
+        { id: "st_mix_concealed", category: "خلاط", label: "خلاط حوض دفن / شجرة", price: 2600 }
       ],
       packages1plus1: [
         { id: "pkg_1", label: "80 سم (2 ضرفة) + 60 سم (2 ضرفة) مجاناً", normalSum: 15700, price: 9600 },
@@ -2597,6 +2701,11 @@ notify pgrst, 'reload schema';</pre>
 
     let builderUnit = {
       productType: "unit",
+      standaloneId: "custom_standalone",
+      standaloneQty: 1,
+      standaloneCustomName: "",
+      standaloneCustomPrice: 0,
+      standaloneBuyPrice: 0,
       bodyFinish: "white",
       cabinetId: "cab_35_80_25",
       cabW: 35,
@@ -2629,8 +2738,23 @@ notify pgrst, 'reload schema';</pre>
       return config.tiers.find(t => t.id === tierId) || config.tiers[0];
     }
 
+    function getStandaloneCatalog() {
+      return (Array.isArray(config.standaloneItems) && config.standaloneItems.length)
+        ? config.standaloneItems
+        : DEFAULT_CONFIG.standaloneItems;
+    }
+
     function calculateUnitBasePrice(unitSpec, tierId) {
       const tierObj = getTierObj(tierId);
+      if (unitSpec.productType === "standalone") {
+        const qty = Math.max(1, Number(unitSpec.standaloneQty) || 1);
+        if (Number(unitSpec.standaloneCustomPrice) > 0 || !unitSpec.standaloneId || unitSpec.standaloneId === "custom_standalone") {
+          return Math.max(0, Number(unitSpec.standaloneCustomPrice) || 0) * qty;
+        }
+        const stObj = getStandaloneCatalog().find(x => x.id === unitSpec.standaloneId);
+        const unitP = stObj ? (Number(stObj.price) || 0) : (Number(unitSpec.standaloneUnitPrice) || 0);
+        return unitP * qty;
+      }
       if (unitSpec.productType === "cabinet") {
         const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
         const cab = cabs.find(c => c.id === unitSpec.cabinetId);
@@ -2681,6 +2805,7 @@ notify pgrst, 'reload schema';</pre>
       let offer1Count = 0;
       let offer2Count = 0;
       (Array.isArray(items) ? items : []).forEach(it => {
+        if (it.productType === "standalone") return;
         const t = it.itemTier || draft.pricingTier || "normal";
         const tObj = getTierObj(t);
         if (tObj && tObj.type === "bogo") offer1Count++;
@@ -2708,9 +2833,10 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function getEffectiveItemTotal(item, fallbackTierId) {
-      const tierId = item.itemTier || fallbackTierId || "normal";
+      const isStandalone = item.productType === "standalone";
+      const tierId = isStandalone ? "normal" : (item.itemTier || fallbackTierId || "normal");
       const tierObj = getTierObj(tierId);
-      const isBogoItem = tierObj && tierObj.type === "bogo";
+      const isBogoItem = !isStandalone && tierObj && tierObj.type === "bogo";
       let baseOfficial = calculateUnitBasePrice(item, tierId);
       if (isBogoItem && item.bogoSecondKey && item.bogoSecondKey !== "same") {
         if (item.bogoSecondKey === "custom_second") {
@@ -3152,18 +3278,31 @@ notify pgrst, 'reload schema';</pre>
       });
 
       const isCab = builderUnit.productType === "cabinet";
+      const isStandalone = builderUnit.productType === "standalone";
       document.querySelectorAll(".builder-ptype-btn").forEach(btn => {
         const active = btn.dataset.builderPtype === builderUnit.productType;
         btn.className = active
           ? "builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white text-brand-600 shadow-sm"
           : "builder-ptype-btn px-3 py-1.5 rounded-lg text-xs font-extrabold text-slate-600 hover:text-ink-900";
       });
+      document.getElementById("builder-standalone-panel")?.classList.toggle("hidden", !isStandalone);
       document.getElementById("builder-cabinet-panel")?.classList.toggle("hidden", !isCab);
-      document.getElementById("builder-unit-size-wrap")?.classList.toggle("hidden", isCab);
-      if (isCab) {
+      document.getElementById("builder-unit-size-wrap")?.classList.toggle("hidden", isCab || isStandalone);
+      if (isCab || isStandalone) {
         document.getElementById("custom-size-panel")?.classList.add("hidden");
         document.getElementById("variant-selector-wrap")?.classList.add("hidden");
         document.getElementById("standard-dims-wrap")?.classList.add("hidden");
+      }
+      const stSel = document.getElementById("builder-standalone-select");
+      if (stSel) {
+        const stList = getStandaloneCatalog();
+        stSel.innerHTML = stList.map(s => `<option value="${s.id}">[${s.category || "قطعة"}] ${s.label} — ${formatEGP(s.price)} ج.م</option>`).join("")
+          + `<option value="custom_standalone">➕ صنف خاص (اكتب الاسم والسعر يدوياً)</option>`;
+        if (builderUnit.standaloneId !== "custom_standalone" && !stList.some(x => x.id === builderUnit.standaloneId)) {
+          builderUnit.standaloneId = stList[0]?.id || "custom_standalone";
+        }
+        stSel.value = builderUnit.standaloneId;
+        document.getElementById("builder-standalone-custom-box")?.classList.toggle("hidden", builderUnit.standaloneId !== "custom_standalone");
       }
       const cabSel = document.getElementById("builder-cabinet-select");
       if (cabSel) {
@@ -3184,7 +3323,7 @@ notify pgrst, 'reload schema';</pre>
       let officialTotal = liveBase + liveAddons;
       const curTierLive = getTierObj(draft.pricingTier);
       const bCustomBox = document.getElementById("bogo-second-custom-box");
-      if (curTierLive && curTierLive.type === "bogo") {
+      if (builderUnit.productType !== "standalone" && curTierLive && curTierLive.type === "bogo") {
         const bSel = document.getElementById("bogo-second-unit-select");
         const isCustom2 = Boolean(bSel && bSel.value === "custom_second");
         if (bCustomBox) bCustomBox.classList.toggle("hidden", !isCustom2);
@@ -3241,6 +3380,11 @@ notify pgrst, 'reload schema';</pre>
 
     function getUnitDescriptionText(item) {
       const finishStr = "";
+      if (item.productType === "standalone") {
+        const qty = Math.max(1, Number(item.standaloneQty) || 1);
+        const name = (item.standaloneCustomName || item.standaloneLabel || "قطعة منفصلة").trim();
+        return `${name}${qty > 1 ? ` (الكمية: ${qty})` : ""}`;
+      }
       if (item.productType === "cabinet") {
         const cabs = config.cabinets || DEFAULT_CONFIG.cabinets;
         const cab = cabs.find(c => c.id === item.cabinetId);
@@ -3300,7 +3444,18 @@ notify pgrst, 'reload schema';</pre>
                   <span class="w-5 h-5 rounded-full bg-brand-500 text-white text-[11px] font-black flex items-center justify-center shrink-0">${idx + 1}</span>
                   <p class="text-sm font-extrabold text-ink-900">${getUnitDescriptionText(item)}</p>
                 </div>
-                <p class="text-xs font-bold text-slate-600 mt-1">الخامة واللون: <span class="text-ink-900">بورديوم كود ${item.colorCode} (${item.colorName})</span></p>
+                ${item.productType === "standalone"
+                  ? (() => {
+                      const q = Math.max(1, Number(item.standaloneQty) || 1);
+                      const buyU = Math.max(0, Number(item.standaloneBuyPrice) || 0);
+                      const buyTot = buyU * q;
+                      const profit = priceInfo.effective - buyTot;
+                      return `
+                        <p class="text-xs font-bold text-teal-700 mt-1">🚰 قطعة منفصلة (الكمية: ${q} • سعر البيع للقطعة: ${formatEGP(Math.round(priceInfo.effective / q))} ج.م)</p>
+                        ${buyU > 0 ? `<div class="mt-1 text-[11px] font-extrabold px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-950">🔒 داخلي للإدارة (لا يظهر للعميل): سعر الشراء ${formatEGP(buyU)} ج × ${q} = <strong>${formatEGP(buyTot)} ج.م</strong> • صافي الربح: <strong class="${profit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(profit)} ج.م</strong></div>` : `<div class="mt-1 text-[10px] font-bold text-slate-400">🔒 لم يُسجّل سعر شراء داخلي لهذه القطعة</div>`}
+                      `;
+                    })()
+                  : `<p class="text-xs font-bold text-slate-600 mt-1">الخامة واللون: <span class="text-ink-900">بورديوم كود ${item.colorCode} (${item.colorName})</span></p>`}
                 ${item.notes ? `<p class="text-xs text-slate-500 mt-0.5">ملاحظات: ${item.notes}</p>` : ""}
                 ${addonBadges ? `<div class="flex flex-wrap gap-1.5 mt-2">${addonBadges}</div>` : ""}
                 ${overrideBadge}
@@ -4521,6 +4676,30 @@ notify pgrst, 'reload schema';</pre>
               </div>
             `;
           })()}
+          ${(() => {
+            const stItems = (Array.isArray(c.items) ? c.items : []).filter(it => it && it.productType === "standalone");
+            if (!stItems.length) return "";
+            let totSell = 0, totBuy = 0;
+            const rows = stItems.map(it => {
+              const q = Math.max(1, Number(it.standaloneQty) || 1);
+              const sellTot = (Number(it.customUnitTotal) > 0) ? Number(it.customUnitTotal) : (Math.max(0, Number(it.standaloneCustomPrice || it.standaloneUnitPrice) || 0) * q);
+              const buyU = Math.max(0, Number(it.standaloneBuyPrice) || 0);
+              const buyTot = buyU * q;
+              totSell += sellTot;
+              totBuy += buyTot;
+              const nm = (it.standaloneCustomName || it.standaloneLabel || "قطعة منفصلة").trim();
+              return `• <strong>${nm}</strong> (×${q}): بيع <strong>${formatEGP(sellTot)} ج</strong> ${buyU > 0 ? `| شراء <strong class="text-amber-900">${formatEGP(buyTot)} ج</strong> | ربح <strong class="${sellTot - buyTot >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(sellTot - buyTot)} ج</strong>` : `(بدون سعر شراء مسجل)`}`;
+            }).join("<br>");
+            return `
+              <div class="mt-2 p-2.5 rounded-xl bg-amber-50/80 border border-amber-200 text-[11px] text-amber-950 space-y-1">
+                <div class="font-black text-amber-900 flex flex-wrap items-center justify-between gap-1">
+                  <span>🔒 تفاصيل القطع المنفصلة (داخلي للإدارة — لا يظهر للعميل)</span>
+                  ${totBuy > 0 ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-black">إجمالي الشراء: ${formatEGP(totBuy)} ج • صافي الربح: ${formatEGP(totSell - totBuy)} ج</span>` : ""}
+                </div>
+                <div class="font-bold leading-relaxed">${rows}</div>
+              </div>
+            `;
+          })()}
           ${internalNoteBox}
         </div>
       `;
@@ -5175,11 +5354,249 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v25)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 25-12 (v27)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
       setCrmIdMode("phone", false);
+    }
+
+    let crmAuditSelectedDate = formatDateISO(new Date());
+
+    function appendLeadActivity(lead, rep, type, detail = "") {
+      if (!lead) return;
+      if (!Array.isArray(lead.activityLog)) lead.activityLog = [];
+      const nowIso = new Date().toISOString();
+      const todayStr = formatDateISO(new Date());
+      lead.activityLog.push({
+        at: nowIso,
+        date: todayStr,
+        rep: rep || lead.salesRep || "",
+        type,
+        detail
+      });
+      if (lead.activityLog.length > 35) {
+        lead.activityLog = lead.activityLog.slice(-35);
+      }
+    }
+
+    function getRepActivityEventsForDate(repName, targetDate) {
+      const events = [];
+      const uniqueLeads = new Set();
+      let newLeadsCount = 0;
+      let editedOldCount = 0;
+      let callsAnswered = 0;
+      let callsNoAnswer = 0;
+      let chatsCount = 0;
+      let claimsCount = 0;
+
+      const ACTION_META = {
+        new_lead: { icon: "🆕", label: "عميل جديد", cls: "bg-emerald-100 text-emerald-800 border-emerald-200" },
+        edit_lead: { icon: "✏️", label: "تعديل ومتابعة", cls: "bg-blue-100 text-blue-800 border-blue-200" },
+        call_answered: { icon: "📞", label: "مكالمة (ردّ)", cls: "bg-green-100 text-green-800 border-green-200" },
+        call_no_answer: { icon: "📵", label: "مكالمة (لم يرد)", cls: "bg-orange-100 text-orange-800 border-orange-200" },
+        call_no_answer_chat: { icon: "💬", label: "رنّ ومردش + شات", cls: "bg-teal-100 text-teal-800 border-teal-200" },
+        chat_followup: { icon: "💬", label: "متابعة شات", cls: "bg-sky-100 text-sky-800 border-sky-200" },
+        status_change: { icon: "🔄", label: "تغيير حالة", cls: "bg-purple-100 text-purple-800 border-purple-200" },
+        claim_48h: { icon: "🤝", label: "استلام (+48س)", cls: "bg-indigo-100 text-indigo-800 border-indigo-200" }
+      };
+
+      for (const l of crmLeads) {
+        const log = Array.isArray(l.activityLog) ? l.activityLog : [];
+        const dayEntries = log.filter(ev => ev && ev.date === targetDate && repNamesMatch(ev.rep, repName));
+
+        if (dayEntries.length > 0) {
+          uniqueLeads.add(l.id);
+          let leadHadNew = false;
+          let leadHadEdit = false;
+          for (const ev of dayEntries) {
+            const meta = ACTION_META[ev.type] || ACTION_META.edit_lead;
+            events.push({
+              leadId: l.id,
+              leadName: l.name || l.phone || l.waUsername || "عميل",
+              leadPhone: l.phone || l.waUsername || "",
+              at: ev.at || `${targetDate}T12:00:00`,
+              type: ev.type,
+              icon: meta.icon,
+              label: meta.label,
+              cls: meta.cls,
+              detail: ev.detail || ""
+            });
+            if (ev.type === "new_lead") leadHadNew = true;
+            else leadHadEdit = true;
+            if (ev.type === "call_answered") callsAnswered++;
+            if (ev.type === "call_no_answer" || ev.type === "call_no_answer_chat") callsNoAnswer++;
+            if (ev.type === "chat_followup" || ev.type === "call_no_answer_chat") chatsCount++;
+            if (ev.type === "claim_48h") claimsCount++;
+          }
+          if (leadHadNew) newLeadsCount++;
+          else if (leadHadEdit) editedOldCount++;
+          continue;
+        }
+
+        // Backwards-compatible fallback for activity logged before v26
+        if (!repNamesMatch(l.salesRep, repName)) continue;
+        const firstDay = l.firstDate || l.date || "";
+        const updatedDay = l.updatedAt ? formatDateISO(new Date(l.updatedAt)) : (l.date || "");
+        const calledYes = didRepCallLeadOnDate(l, repName, targetDate, true);
+        const calledNo = didRepCallLeadOnDate(l, repName, targetDate, false);
+        const chatted = didRepChatLeadOnDate(l, repName, targetDate);
+        const touchedToday = (firstDay === targetDate) || (updatedDay === targetDate) || calledYes || calledNo || chatted;
+        if (!touchedToday) continue;
+
+        uniqueLeads.add(l.id);
+        const isNew = firstDay === targetDate;
+        if (isNew) newLeadsCount++;
+        else editedOldCount++;
+        if (calledYes) callsAnswered++;
+        if (calledNo) callsNoAnswer++;
+        if (chatted) chatsCount++;
+
+        const fallbackType = isNew ? "new_lead" : (calledYes ? "call_answered" : (calledNo ? "call_no_answer" : (chatted ? "chat_followup" : "edit_lead")));
+        const meta = ACTION_META[fallbackType] || ACTION_META.edit_lead;
+        events.push({
+          leadId: l.id,
+          leadName: l.name || l.phone || l.waUsername || "عميل",
+          leadPhone: l.phone || l.waUsername || "",
+          at: l.updatedAt || l.lastContactAt || `${targetDate}T12:00:00`,
+          type: fallbackType,
+          icon: meta.icon,
+          label: meta.label,
+          cls: meta.cls,
+          detail: (CRM_STATUS_META[l.status]?.label || "")
+        });
+      }
+
+      events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+      return {
+        repName,
+        totalUniqueLeads: uniqueLeads.size,
+        newLeadsCount,
+        editedOldCount,
+        callsAnswered,
+        callsNoAnswer,
+        chatsCount,
+        claimsCount,
+        events
+      };
+    }
+
+    function openDailyAuditModal(repName, targetDate) {
+      const modal = document.getElementById("crm-audit-modal");
+      const titleEl = document.getElementById("crm-audit-modal-title");
+      const subEl = document.getElementById("crm-audit-modal-sub");
+      const bodyEl = document.getElementById("crm-audit-modal-body");
+      if (!modal || !bodyEl) return;
+
+      const data = getRepActivityEventsForDate(repName, targetDate);
+      if (titleEl) titleEl.textContent = `📋 تفاصيل شغل ${repName} — يوم ${targetDate}`;
+      if (subEl) subEl.textContent = `إجمالي ${data.totalUniqueLeads} عميل (${data.newLeadsCount} جديد • ${data.editedOldCount} كارت قديم اتعدّل • ${data.callsAnswered} مكالمة ردّ • ${data.callsNoAnswer} لم يرد)`;
+
+      if (!data.events.length) {
+        bodyEl.innerHTML = `<div class="text-center py-8 text-slate-400 font-bold">لا توجد أي حركات مسجلة لهذا الموظف في يوم ${targetDate}</div>`;
+      } else {
+        bodyEl.innerHTML = data.events.map(ev => {
+          const timeStr = formatArabicDateTime(ev.at, targetDate);
+          return `
+            <div class="p-2.5 rounded-xl border border-slate-200 bg-slate-50/70 hover:bg-white flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5 flex-wrap">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold border ${ev.cls}">${ev.icon} ${ev.label}</span>
+                  <span class="font-extrabold text-ink-900 truncate">${ev.leadName}</span>
+                  ${ev.leadPhone && ev.leadPhone !== ev.leadName ? `<span dir="ltr" class="font-mono text-[11px] text-slate-500">${ev.leadPhone}</span>` : ""}
+                </div>
+                ${ev.detail ? `<p class="text-[11px] text-slate-600 font-semibold mt-1">${ev.detail}</p>` : ""}
+              </div>
+              <div class="text-left shrink-0 flex flex-col items-end gap-1">
+                <span dir="ltr" class="text-[10px] font-mono font-bold text-slate-500">${timeStr}</span>
+                <button type="button" data-audit-jump="${ev.leadId}" class="text-[10px] font-extrabold text-brand-600 hover:underline">عرض الكارت ←</button>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        bodyEl.querySelectorAll("[data-audit-jump]").forEach(b => {
+          b.addEventListener("click", () => {
+            modal.classList.add("hidden");
+            jumpToExistingLead(b.dataset.auditJump);
+          });
+        });
+      }
+      modal.classList.remove("hidden");
+    }
+
+    function renderDailyWorkAudit() {
+      const box = document.getElementById("crm-daily-audit-card");
+      if (!box) return;
+      const todayStr = formatDateISO(new Date());
+      const yestDate = new Date();
+      yestDate.setDate(yestDate.getDate() - 1);
+      const yestStr = formatDateISO(yestDate);
+      if (!crmAuditSelectedDate) crmAuditSelectedDate = todayStr;
+
+      const reps = Array.isArray(config.salesReps) && config.salesReps.length ? config.salesReps : ["م. محمد نبهان", "م. رجب الوكيل"];
+      const summaries = reps.map(r => getRepActivityEventsForDate(r, crmAuditSelectedDate));
+
+      box.innerHTML = `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-extrabold text-ink-900">📊 تقرير إنجاز اليوم لكل موظف (كروت اتعدّلت / عملاء جداد / مكالمات)</h3>
+              <p class="text-[11px] font-bold text-slate-500">اضغط «كشف التفاصيل» لأي موظف لمراجعة كل عميل اشتغل عليه بالساعة الدقيقة</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button type="button" id="btn-audit-today" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold border ${crmAuditSelectedDate === todayStr ? 'bg-brand-500 text-white border-brand-500' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">اليوم</button>
+              <button type="button" id="btn-audit-yest" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold border ${crmAuditSelectedDate === yestStr ? 'bg-brand-500 text-white border-brand-500' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">أمس</button>
+              <input type="date" id="crm-audit-date" value="${crmAuditSelectedDate}" class="px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${summaries.map(s => `
+              <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/70 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2">
+                    <span class="font-black text-sm text-ink-900">${s.repName}</span>
+                    <span class="px-2 py-0.5 rounded-full bg-ink-900 text-white text-[11px] font-extrabold">${s.totalUniqueLeads} عميل إجمالاً</span>
+                  </div>
+                  <button type="button" data-open-audit="${s.repName.replace(/"/g, '&quot;')}" class="px-3 py-1.5 rounded-lg bg-white hover:bg-brand-50 text-brand-700 border border-brand-200 text-[11px] font-extrabold shadow-xs">📋 كشف التفاصيل (${s.events.length})</button>
+                </div>
+                <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5 text-center">
+                  <div class="p-2 rounded-lg bg-white border border-emerald-200">
+                    <div class="text-[10px] font-bold text-slate-500">عملاء جداد</div>
+                    <div class="text-base font-black text-emerald-700">${s.newLeadsCount}</div>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-blue-200">
+                    <div class="text-[10px] font-bold text-slate-500">كروت اتعدّلت</div>
+                    <div class="text-base font-black text-blue-700">${s.editedOldCount}</div>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-green-200">
+                    <div class="text-[10px] font-bold text-slate-500">مكالمات ردّ</div>
+                    <div class="text-base font-black text-green-700">${s.callsAnswered}</div>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-orange-200">
+                    <div class="text-[10px] font-bold text-slate-500">لم يرد</div>
+                    <div class="text-base font-black text-orange-600">${s.callsNoAnswer}</div>
+                  </div>
+                  <div class="p-2 rounded-lg bg-white border border-indigo-200">
+                    <div class="text-[10px] font-bold text-slate-500">شات / استلام</div>
+                    <div class="text-base font-black text-indigo-700">${s.chatsCount}${s.claimsCount ? ` / ${s.claimsCount}` : ""}</div>
+                  </div>
+                </div>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+      `;
+
+      document.getElementById("btn-audit-today")?.addEventListener("click", () => { crmAuditSelectedDate = todayStr; renderDailyWorkAudit(); });
+      document.getElementById("btn-audit-yest")?.addEventListener("click", () => { crmAuditSelectedDate = yestStr; renderDailyWorkAudit(); });
+      document.getElementById("crm-audit-date")?.addEventListener("change", e => {
+        if (e.target.value) { crmAuditSelectedDate = e.target.value; renderDailyWorkAudit(); }
+      });
+      box.querySelectorAll("[data-open-audit]").forEach(btn => {
+        btn.addEventListener("click", () => openDailyAuditModal(btn.dataset.openAudit, crmAuditSelectedDate));
+      });
     }
 
     function renderStrictDailyMonitor(selectedRep) {
@@ -6619,6 +7036,7 @@ notify pgrst, 'reload schema';</pre>
       }
 
       renderStrictDailyMonitor(filterRepSel.value);
+      renderDailyWorkAudit();
       renderAdConversationsCard();
       renderAutoInboxCard();
 
@@ -6831,6 +7249,7 @@ notify pgrst, 'reload schema';</pre>
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
           appendLeadCallLog(item, todayStr, item.salesRep, true);
+          appendLeadActivity(item, item.salesRep, "call_answered", "تأكيد مكالمة تليفونية (تحويل من شات)");
           lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
           cloudPushCrm(null, item.id);
@@ -6851,6 +7270,7 @@ notify pgrst, 'reload schema';</pre>
           item.replied = false;
           item.chatAfterCall = "replied";
           item.date = todayStr;
+          appendLeadActivity(item, item.salesRep, "call_no_answer_chat", "رنّ ولم يرد — متابعة شات");
           item.contactCount = (Number(item.contactCount) || 1) + 1;
           item.lastContactAt = nowIso;
           item.updatedAt = nowIso;
@@ -6929,6 +7349,7 @@ notify pgrst, 'reload schema';</pre>
             item.status = sel.value;
             if (sel.value === "no_answer") item.replied = false;
             item.updatedAt = new Date().toISOString();
+            appendLeadActivity(item, item.salesRep, "status_change", `تغيير الحالة إلى: ${(CRM_STATUS_META[sel.value]?.label || sel.value)}`);
             lastLocalCrmWriteAt = Date.now();
             safeSave(STORAGE_KEYS.CRM, crmLeads);
             cloudPushCrm(null, item.id);
@@ -6963,6 +7384,7 @@ notify pgrst, 'reload schema';</pre>
               lead.reassignDismissedAt = nowIso;
               lead.reassignBaseCount = Number(lead.contactCount) || 1;
               lead.notes = lead.notes ? `${lead.notes}\n${auditLine}` : auditLine;
+              appendLeadActivity(lead, otherRep, "claim_48h", `استلام من ${currentRep} بعد تأخر +48 ساعة`);
               lastLocalCrmWriteAt = Date.now();
               safeSave(STORAGE_KEYS.CRM, crmLeads);
               cloudPushCrm(null, lead.id);
@@ -7289,6 +7711,15 @@ notify pgrst, 'reload schema';</pre>
 
     function calculateQuoteItemSystemPrice(item, tierId) {
       const addonsTotal = calculateAddonsTotal(item.selectedAddons || {});
+      if (item.itemType === "standalone") {
+        const qty = Math.max(1, Number(item.standaloneQty) || 1);
+        if (Number(item.standaloneCustomPrice) > 0 || !item.standaloneId || item.standaloneId === "custom_standalone") {
+          return Math.max(0, Number(item.standaloneCustomPrice) || 0) * qty + addonsTotal;
+        }
+        const stObj = getStandaloneCatalog().find(x => x.id === item.standaloneId);
+        const unitP = stObj ? (Number(stObj.price) || 0) : (Number(item.standaloneUnitPrice) || 0);
+        return unitP * qty + addonsTotal;
+      }
       if (item.itemType === "package") {
         const pkg = (config.packages1plus1 || DEFAULT_CONFIG.packages1plus1).find(p => p.id === item.packageId);
         return (pkg ? pkg.price : 0) + addonsTotal;
@@ -7385,6 +7816,17 @@ notify pgrst, 'reload schema';</pre>
         pkgSel.innerHTML = pkgs.map(p => `<option value="${p.id}">${p.label} — ${formatEGP(p.price)} ج.م (بدلاً من ${formatEGP(p.normalSum)})</option>`).join("");
         pkgSel.value = qtUnitDraft.packageId || pkgs[0].id;
       }
+      const qtStSel = document.getElementById("qt-standalone-model");
+      if (qtStSel) {
+        const stList = getStandaloneCatalog();
+        qtStSel.innerHTML = stList.map(s => `<option value="${s.id}">[${s.category || "قطعة"}] ${s.label} — ${formatEGP(s.price)} ج.م</option>`).join("")
+          + `<option value="custom_standalone">➕ صنف خاص (اكتب الاسم والسعر)</option>`;
+        if (!qtUnitDraft.standaloneId || (qtUnitDraft.standaloneId !== "custom_standalone" && !stList.some(x => x.id === qtUnitDraft.standaloneId))) {
+          qtUnitDraft.standaloneId = stList[0]?.id || "custom_standalone";
+        }
+        qtStSel.value = qtUnitDraft.standaloneId;
+        document.getElementById("qt-standalone-custom-box")?.classList.toggle("hidden", qtUnitDraft.standaloneId !== "custom_standalone");
+      }
       updateQuoteVariantOptions();
       renderQuoteAddonsPicker();
     }
@@ -7400,6 +7842,7 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("qt-panel-unit")?.classList.toggle("hidden", t !== "unit");
       document.getElementById("qt-panel-cabinet")?.classList.toggle("hidden", t !== "cabinet");
       document.getElementById("qt-panel-package")?.classList.toggle("hidden", t !== "package");
+      document.getElementById("qt-panel-standalone")?.classList.toggle("hidden", t !== "standalone");
       updateQuoteLiveUnitPrice(true);
     }
 
@@ -7473,6 +7916,11 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function describeQuoteItem(item) {
+      if (item.itemType === "standalone") {
+        const qty = Math.max(1, Number(item.standaloneQty) || 1);
+        const name = (item.standaloneCustomName || item.standaloneLabel || "قطعة منفصلة").trim();
+        return `${name}${qty > 1 ? ` (الكمية: ${qty})` : ""}`;
+      }
       if (item.itemType === "package") {
         const pkg = (config.packages1plus1 || DEFAULT_CONFIG.packages1plus1).find(p => p.id === item.packageId);
         return `باكدج عرض (1+1 مجاناً): ${pkg ? pkg.label : ""}`;
@@ -7523,7 +7971,18 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-xs font-extrabold text-ink-900">${idx + 1}. ${desc}</div>
-                <div class="text-[11px] font-semibold text-slate-500">اللون: ${colorObj.code} (${colorObj.name})${addonNames ? ` • إضافات: ${addonNames}` : ""}${item.notes ? ` • ملاحظة: ${item.notes}` : ""}</div>
+                ${item.itemType === "standalone"
+                  ? (() => {
+                      const q = Math.max(1, Number(item.standaloneQty) || 1);
+                      const buyU = Math.max(0, Number(item.standaloneBuyPrice) || 0);
+                      const buyTot = buyU * q;
+                      const profit = effPrice - buyTot;
+                      return `
+                        <div class="text-[11px] font-bold text-teal-700">🚰 قطعة منفصلة • الكمية: ${q}${item.notes ? ` • ملاحظة: ${item.notes}` : ""}</div>
+                        ${buyU > 0 ? `<div class="mt-1 text-[10px] font-extrabold px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-950 inline-block">🔒 داخلي للإدارة (لا يظهر للعميل): الشراء ${formatEGP(buyU)} ج × ${q} = ${formatEGP(buyTot)} ج.م • الربح: <span class="${profit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(profit)} ج.م</span></div>` : ""}
+                      `;
+                    })()
+                  : `<div class="text-[11px] font-semibold text-slate-500">اللون: ${colorObj.code} (${colorObj.name})${addonNames ? ` • إضافات: ${addonNames}` : ""}${item.notes ? ` • ملاحظة: ${item.notes}` : ""}</div>`}
               </div>
               <button type="button" data-qt-remove="${idx}" class="p-1 rounded-lg text-red-500 hover:bg-red-50 text-xs font-bold shrink-0">حذف</button>
             </div>
@@ -8862,6 +9321,29 @@ notify pgrst, 'reload schema';</pre>
           persistConfigAndRefresh("تم حذف كود اللون");
         });
       });
+
+      const stListEl = document.getElementById("admin-standalone-list");
+      if (stListEl) {
+        if (!Array.isArray(config.standaloneItems) || !config.standaloneItems.length) {
+          config.standaloneItems = JSON.parse(JSON.stringify(DEFAULT_CONFIG.standaloneItems));
+        }
+        stListEl.innerHTML = config.standaloneItems.map((s, idx) => `
+          <div class="flex items-center gap-1.5 p-2 rounded-xl bg-teal-50/40 border border-teal-200/70">
+            <select data-adm-st-cat="${idx}" class="w-20 px-1.5 py-1.5 rounded-lg border border-slate-300 bg-white text-[11px] font-bold">
+              ${["حوض", "مراية", "خلاط", "إكسسوار"].map(c => `<option value="${c}" ${s.category === c ? "selected" : ""}>${c}</option>`).join("")}
+            </select>
+            <input type="text" data-adm-st-label="${idx}" value="${String(s.label || "").replace(/"/g, '&quot;')}" class="flex-1 min-w-0 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white" />
+            <input type="number" data-adm-st-price="${idx}" value="${Number(s.price) || 0}" class="w-20 px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-extrabold text-center bg-white" />
+            <button type="button" data-del-st="${s.id}" class="text-xs font-bold text-red-600 hover:bg-red-50 px-2 py-1.5 rounded-lg shrink-0">حذف</button>
+          </div>
+        `).join("");
+        stListEl.querySelectorAll("[data-del-st]").forEach(btn => {
+          btn.addEventListener("click", () => {
+            config.standaloneItems = config.standaloneItems.filter(x => x.id !== btn.dataset.delSt);
+            persistConfigAndRefresh("تم حذف الصنف من كتالوج القطع المنفصلة");
+          });
+        });
+      }
     }
 
     function renderAdminFieldsAndTeam() {
@@ -8938,6 +9420,18 @@ notify pgrst, 'reload schema';</pre>
           config.units[sKey].variants[vKey][tierId] = val;
         }
       });
+
+      // Standalone items prices
+      if (Array.isArray(config.standaloneItems)) {
+        config.standaloneItems.forEach((s, idx) => {
+          const catEl = document.querySelector(`[data-adm-st-cat="${idx}"]`);
+          const lblEl = document.querySelector(`[data-adm-st-label="${idx}"]`);
+          const prEl = document.querySelector(`[data-adm-st-price="${idx}"]`);
+          if (catEl && catEl.value) s.category = catEl.value;
+          if (lblEl && lblEl.value.trim()) s.label = lblEl.value.trim();
+          if (prEl && !isNaN(Number(prEl.value))) s.price = Math.max(0, Number(prEl.value));
+        });
+      }
 
       // Cabinets table prices
       if (!Array.isArray(config.cabinets)) {
@@ -9157,15 +9651,70 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      function updateStandaloneProfitPreview() {
+        const box = document.getElementById("builder-standalone-profit-preview");
+        if (!box) return;
+        const qty = Math.max(1, Number(document.getElementById("builder-standalone-qty")?.value) || 1);
+        const sellU = Math.max(0, Number(document.getElementById("builder-standalone-custom-price")?.value) || 0);
+        const buyU = Math.max(0, Number(document.getElementById("builder-standalone-buy-price")?.value) || 0);
+        if (sellU > 0 || buyU > 0) {
+          const sellTot = sellU * qty;
+          const buyTot = buyU * qty;
+          const profit = sellTot - buyTot;
+          box.classList.remove("hidden");
+          box.innerHTML = `إجمالي البيع: <span class="text-emerald-700">${formatEGP(sellTot)} ج.م</span> • إجمالي الشراء (داخلي): <span class="text-amber-800">${formatEGP(buyTot)} ج.م</span> • صافي الربح: <span class="${profit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(profit)} ج.م</span>`;
+        } else {
+          box.classList.add("hidden");
+        }
+      }
+
+      document.getElementById("builder-standalone-qty")?.addEventListener("input", e => {
+        builderUnit.standaloneQty = Math.max(1, Number(e.target.value) || 1);
+        updateStandaloneProfitPreview();
+        updateBuilderUnitPriceUI();
+      });
+      document.getElementById("builder-standalone-custom-name")?.addEventListener("input", e => {
+        builderUnit.standaloneCustomName = e.target.value;
+      });
+      document.getElementById("builder-standalone-custom-price")?.addEventListener("input", e => {
+        builderUnit.standaloneCustomPrice = Math.max(0, Number(e.target.value) || 0);
+        updateStandaloneProfitPreview();
+        updateBuilderUnitPriceUI();
+      });
+      document.getElementById("builder-standalone-buy-price")?.addEventListener("input", e => {
+        builderUnit.standaloneBuyPrice = Math.max(0, Number(e.target.value) || 0);
+        updateStandaloneProfitPreview();
+      });
+
       document.getElementById("btn-add-unit").addEventListener("click", () => {
+        const isStandaloneAdd = builderUnit.productType === "standalone";
+        if (isStandaloneAdd) {
+          const cName = (document.getElementById("builder-standalone-custom-name")?.value || "").trim();
+          const cPrice = Number(document.getElementById("builder-standalone-custom-price")?.value) || 0;
+          const cBuy = Math.max(0, Number(document.getElementById("builder-standalone-buy-price")?.value) || 0);
+          if (!cName) {
+            showToast("يرجى كتابة اسم الصنف / البند أولاً (مثال: حوض صان بيور)", "error");
+            document.getElementById("builder-standalone-custom-name")?.focus();
+            return;
+          }
+          if (cPrice <= 0) {
+            showToast("يرجى كتابة سعر البيع للقطعة أولاً", "error");
+            document.getElementById("builder-standalone-custom-price")?.focus();
+            return;
+          }
+          builderUnit.standaloneId = "custom_standalone";
+          builderUnit.standaloneCustomName = cName;
+          builderUnit.standaloneCustomPrice = cPrice;
+          builderUnit.standaloneBuyPrice = cBuy;
+        }
         const counts = getContractOfferCounts(draft.items);
-        let chosenTier = draft.pricingTier || "normal";
+        let chosenTier = isStandaloneAdd ? "normal" : (draft.pricingTier || "normal");
         const chosenTierObj = getTierObj(chosenTier);
-        if (chosenTierObj?.type === "bogo" && counts.offer1Left <= 0) {
+        if (!isStandaloneAdd && chosenTierObj?.type === "bogo" && counts.offer1Left <= 0) {
           showToast("عرض (1+1) متاح مرة واحدة فقط في العقد — اختر خصم 2,000 ج أو نورمال", "warning");
           return;
         }
-        if ((chosenTier === "offer2" || chosenTierObj?.type === "discount_fixed") && counts.offer2Left <= 0) {
+        if (!isStandaloneAdd && (chosenTier === "offer2" || chosenTierObj?.type === "discount_fixed") && counts.offer2Left <= 0) {
           showToast("عرض خصم 2,000 ج متاح لوحدتين فقط في العقد — الباقي نورمال فقط", "warning");
           return;
         }
@@ -9197,6 +9746,11 @@ notify pgrst, 'reload schema';</pre>
           bogoSecondLabel,
           bogoSecondCustomPrice,
           productType: builderUnit.productType || "unit",
+          standaloneId: "custom_standalone",
+          standaloneQty: Math.max(1, Number(document.getElementById("builder-standalone-qty")?.value) || builderUnit.standaloneQty || 1),
+          standaloneCustomName: (document.getElementById("builder-standalone-custom-name")?.value || builderUnit.standaloneCustomName || "").trim(),
+          standaloneCustomPrice: Math.max(0, Number(document.getElementById("builder-standalone-custom-price")?.value) || builderUnit.standaloneCustomPrice || 0),
+          standaloneBuyPrice: Math.max(0, Number(document.getElementById("builder-standalone-buy-price")?.value) || builderUnit.standaloneBuyPrice || 0),
           bodyFinish: builderUnit.bodyFinish || "white",
           cabinetId: builderUnit.cabinetId,
           cabW: Number(document.getElementById("builder-cab-w")?.value) || builderUnit.cabW || 35,
@@ -9377,6 +9931,24 @@ notify pgrst, 'reload schema';</pre>
       });
 
       document.getElementById("btn-admin-save-all").addEventListener("click", collectAndSaveAdminInputs);
+
+      // Admin: Add new Standalone Item
+      document.getElementById("btn-adm-add-standalone")?.addEventListener("click", () => {
+        const cat = document.getElementById("adm-new-st-cat")?.value || "حوض";
+        const label = (document.getElementById("adm-new-st-label")?.value || "").trim();
+        const price = Number(document.getElementById("adm-new-st-price")?.value) || 0;
+        if (!label || price <= 0) {
+          showToast("أدخل اسم الصنف وسعره أولاً", "error");
+          return;
+        }
+        if (!Array.isArray(config.standaloneItems)) {
+          config.standaloneItems = JSON.parse(JSON.stringify(DEFAULT_CONFIG.standaloneItems));
+        }
+        config.standaloneItems.push({ id: `st_${Date.now()}`, category: cat, label, price });
+        document.getElementById("adm-new-st-label").value = "";
+        document.getElementById("adm-new-st-price").value = "";
+        persistConfigAndRefresh(`تمت إضافة الصنف: ${label}`);
+      });
 
       // Admin: Add new Offer
       document.getElementById("btn-add-offer").addEventListener("click", () => {
@@ -9677,6 +10249,18 @@ notify pgrst, 'reload schema';</pre>
         if (entryHasRealPhone && channelVal === "call") {
           appendLeadCallLog(entry, entryDate, selectedRep, repliedVal);
         }
+        const stMetaLbl = CRM_STATUS_META[statusVal]?.label || statusVal;
+        if (!editingLeadId) {
+          appendLeadActivity(entry, selectedRep, "new_lead", `تسجيل جديد (${channelVal === "call" ? (repliedVal ? "مكالمة ردّ" : "مكالمة لم يرد") : "شات"} — ${stMetaLbl})`);
+        } else if (repChangedOnEdit) {
+          appendLeadActivity(entry, selectedRep, "claim_48h", `استلام من ${existingLead.salesRep} — ${stMetaLbl}`);
+        } else if (entryHasRealPhone && channelVal === "call") {
+          appendLeadActivity(entry, selectedRep, repliedVal ? "call_answered" : (chatAfterCallVal === "replied" ? "call_no_answer_chat" : "call_no_answer"), `تعديل ومتابعة (${stMetaLbl})`);
+        } else if (channelVal === "chat") {
+          appendLeadActivity(entry, selectedRep, "chat_followup", `تعديل ومتابعة شات (${stMetaLbl})`);
+        } else {
+          appendLeadActivity(entry, selectedRep, "edit_lead", `تحديث الكارت (${stMetaLbl})`);
+        }
 
         if (editingLeadId) {
           const idx = crmLeads.findIndex(x => x.id === editingLeadId);
@@ -9797,6 +10381,28 @@ notify pgrst, 'reload schema';</pre>
       const qtPkgSel = document.getElementById("qt-package-model");
       if (qtPkgSel) qtPkgSel.addEventListener("change", () => { qtUnitDraft.packageId = qtPkgSel.value; updateQuoteLiveUnitPrice(true); });
 
+      const qtStSelEl = document.getElementById("qt-standalone-model");
+      if (qtStSelEl) qtStSelEl.addEventListener("change", () => {
+        qtUnitDraft.standaloneId = qtStSelEl.value;
+        document.getElementById("qt-standalone-custom-box")?.classList.toggle("hidden", qtUnitDraft.standaloneId !== "custom_standalone");
+        updateQuoteLiveUnitPrice(true);
+      });
+      document.getElementById("qt-standalone-qty")?.addEventListener("input", e => {
+        qtUnitDraft.standaloneQty = Math.max(1, Number(e.target.value) || 1);
+        updateQuoteLiveUnitPrice(true);
+      });
+      document.getElementById("qt-standalone-custom-name")?.addEventListener("input", e => {
+        qtUnitDraft.standaloneCustomName = e.target.value;
+      });
+      document.getElementById("qt-standalone-custom-price")?.addEventListener("input", e => {
+        qtUnitDraft.standaloneId = "custom_standalone";
+        qtUnitDraft.standaloneCustomPrice = Math.max(0, Number(e.target.value) || 0);
+        updateQuoteLiveUnitPrice(true);
+      });
+      document.getElementById("qt-standalone-buy-price")?.addEventListener("input", e => {
+        qtUnitDraft.standaloneBuyPrice = Math.max(0, Number(e.target.value) || 0);
+      });
+
       const qtPropPriceInp = document.getElementById("qt-custom-price-input");
       if (qtPropPriceInp) qtPropPriceInp.addEventListener("input", () => {
         qtUnitDraft.proposedPrice = qtPropPriceInp.value === "" ? null : Math.max(0, Number(qtPropPriceInp.value));
@@ -9807,6 +10413,24 @@ notify pgrst, 'reload schema';</pre>
       });
 
       document.getElementById("btn-qt-add-item")?.addEventListener("click", () => {
+        if (qtUnitDraft.itemType === "standalone") {
+          const stName = (document.getElementById("qt-standalone-custom-name")?.value || "").trim();
+          const stSell = Number(document.getElementById("qt-standalone-custom-price")?.value) || 0;
+          if (!stName) {
+            showToast("يرجى كتابة اسم الصنف / البند أولاً (مثال: حوض صان بيور)", "error");
+            document.getElementById("qt-standalone-custom-name")?.focus();
+            return;
+          }
+          if (stSell <= 0) {
+            showToast("يرجى كتابة سعر البيع للقطعة أولاً", "error");
+            document.getElementById("qt-standalone-custom-price")?.focus();
+            return;
+          }
+          qtUnitDraft.standaloneId = "custom_standalone";
+          qtUnitDraft.standaloneCustomName = stName;
+          qtUnitDraft.standaloneCustomPrice = stSell;
+          qtUnitDraft.standaloneBuyPrice = Math.max(0, Number(document.getElementById("qt-standalone-buy-price")?.value) || 0);
+        }
         const sysPrice = calculateQuoteItemSystemPrice(qtUnitDraft, quoteDraft.pricingTier);
         const propInp = document.getElementById("qt-custom-price-input");
         const effPrice = (propInp && propInp.value !== "") ? Math.max(0, Number(propInp.value)) : sysPrice;
@@ -9831,6 +10455,11 @@ notify pgrst, 'reload schema';</pre>
           cabDoors: Number(document.getElementById("qt-cab-doors")?.value) || 1,
           cabShelves: Number(document.getElementById("qt-cab-shelves")?.value) || 2,
           packageId: qtUnitDraft.packageId,
+          standaloneId: "custom_standalone",
+          standaloneQty: Math.max(1, Number(document.getElementById("qt-standalone-qty")?.value) || qtUnitDraft.standaloneQty || 1),
+          standaloneCustomName: (document.getElementById("qt-standalone-custom-name")?.value || qtUnitDraft.standaloneCustomName || "").trim(),
+          standaloneCustomPrice: Math.max(0, Number(document.getElementById("qt-standalone-custom-price")?.value) || qtUnitDraft.standaloneCustomPrice || 0),
+          standaloneBuyPrice: Math.max(0, Number(document.getElementById("qt-standalone-buy-price")?.value) || qtUnitDraft.standaloneBuyPrice || 0),
           colorIndex: Number(document.getElementById("qt-unit-color")?.value) || 0,
           selectedAddons: { ...qtUnitDraft.selectedAddons },
           notes: (document.getElementById("qt-unit-notes")?.value || "").trim(),
@@ -9922,12 +10551,12 @@ notify pgrst, 'reload schema';</pre>
         draft.freeShipping = quoteDraft.freeShipping;
         draft.includeInstall = quoteDraft.includeInstall;
         draft.freeInstall = quoteDraft.freeInstall;
-        const transferable = quoteDraft.items.filter(it => it.itemType === "unit" || it.itemType === "cabinet").map(it => {
+        const transferable = quoteDraft.items.filter(it => it.itemType === "unit" || it.itemType === "cabinet" || it.itemType === "standalone").map(it => {
           const cObj = config.colors[it.colorIndex] || config.colors[0] || { code: "102", name: "أبيض لامع" };
           return {
             ...JSON.parse(JSON.stringify(it)),
             uid: `U-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
-            productType: it.itemType === "cabinet" ? "cabinet" : "unit",
+            productType: it.itemType === "standalone" ? "standalone" : (it.itemType === "cabinet" ? "cabinet" : "unit"),
             bodyFinish: it.itemType === "cabinet" ? (it.cabFinish || "white") : (it.bodyFinish || "white"),
             depth: it.dimD || 50,
             height: it.dimH || 50,
@@ -10002,6 +10631,14 @@ notify pgrst, 'reload schema';</pre>
       });
       document.getElementById("design-lightbox")?.addEventListener("click", e => {
         if (e.target.id === "design-lightbox") document.getElementById("design-lightbox")?.classList.add("hidden");
+      });
+
+      // Daily Audit Modal close
+      document.getElementById("btn-close-audit-modal")?.addEventListener("click", () => {
+        document.getElementById("crm-audit-modal")?.classList.add("hidden");
+      });
+      document.getElementById("crm-audit-modal")?.addEventListener("click", e => {
+        if (e.target.id === "crm-audit-modal") document.getElementById("crm-audit-modal")?.classList.add("hidden");
       });
 
       // Confirm Modal
