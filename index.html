@@ -273,7 +273,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v36</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v37</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1214,7 +1214,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v36)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v37)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2867,6 +2867,7 @@ notify pgrst, 'reload schema';</pre>
 
     function nhAllowedTabsForRole(role) {
       if (role === "admin") return ["builder", "quote", "crm", "opportunities", "designs", "contract", "archive", "workshop", "accounts", "admin"];
+      if (role === "supervisor") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive"];
       if (role === "sales") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive"];
       if (role === "workshop") return ["workshop"];
       if (role === "accounts") return ["accounts"];
@@ -3219,7 +3220,7 @@ notify pgrst, 'reload schema';</pre>
         }
         localStorage.setItem("nh_last_uid", prof.id);
 
-        if (prof.role === "admin") {
+        if (prof.role === "admin" || prof.role === "supervisor") {
           const { data: allProfs } = await client.from("nh_profiles").select("*");
           if (Array.isArray(allProfs)) nhProfilesCache = allProfs;
         }
@@ -3501,7 +3502,7 @@ notify pgrst, 'reload schema';</pre>
 
         if (client && nhProfile) {
           const recentlyEditedArchive = (Date.now() - lastLocalArchiveWriteAt) < 8000;
-          if (!isPushingArchive && !recentlyEditedArchive && (nhProfile.role === "admin" || nhProfile.role === "sales" || nhProfile.role === "accounts")) {
+          if (!isPushingArchive && !recentlyEditedArchive && (nhProfile.role === "admin" || nhProfile.role === "supervisor" || nhProfile.role === "sales" || nhProfile.role === "accounts")) {
             const { data: ctrRows, error: ctrErr } = await client
               .from("nh_contracts")
               .select("*")
@@ -3513,13 +3514,13 @@ notify pgrst, 'reload schema';</pre>
           }
 
           const recentlyEditedCrm = (Date.now() - lastLocalCrmWriteAt) < 8000;
-          if (!isPushingCrm && !recentlyEditedCrm && (nhProfile.role === "admin" || nhProfile.role === "sales")) {
+          if (!isPushingCrm && !recentlyEditedCrm && (nhProfile.role === "admin" || nhProfile.role === "supervisor" || nhProfile.role === "sales")) {
             const { data: leadRows, error: leadErr } = await client
               .from("nh_leads")
               .select("*")
               .order("updated_at", { ascending: false });
             if (!leadErr && Array.isArray(leadRows)) {
-              if (nhProfile.role === "admin") {
+              if (nhProfile.role === "admin" || nhProfile.role === "supervisor") {
                 crmLeads = leadRows.map(nhRowToLead);
                 nhOpportunities = leadRows.filter(nhIsLeadAvailableJS).map(nhRowToLead);
               } else {
@@ -6342,7 +6343,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v36)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v37)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
@@ -6921,7 +6922,7 @@ notify pgrst, 'reload schema';</pre>
     function renderAdConversationsCard() {
       const card = document.getElementById("crm-ad-conversations-card");
       if (!card) return;
-      if (nhProfile && nhProfile.role !== "admin") { card.innerHTML = ""; return; }
+      if (nhProfile && nhProfile.role !== "admin" && nhProfile.role !== "supervisor") { card.innerHTML = ""; return; }
       const ad = config.adConversations || { campaignName: "20-12-2026", count: 115, startDate: "2026-12-20", updatedAt: "" };
       const adCount = Math.max(0, Number(ad.count) || 0);
       const startDate = (ad.startDate || "").trim();
@@ -10029,13 +10030,16 @@ notify pgrst, 'reload schema';</pre>
     function updateRoleBadge() {
       const badge = document.getElementById("role-status-badge");
       if (!badge) return;
-      const roleLabels = { admin: "أدمن", sales: "مبيعات", workshop: "ورشة", accounts: "حسابات" };
+      const roleLabels = { admin: "أدمن", supervisor: "مشرف", sales: "مبيعات", workshop: "ورشة", accounts: "حسابات" };
       if (nhProfile) {
         const rTxt = roleLabels[nhProfile.role] || nhProfile.role;
         const isAdm = nhProfile.role === "admin";
+        const isSup = nhProfile.role === "supervisor";
         badge.className = isAdm
           ? "whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-extrabold"
-          : "whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-extrabold";
+          : (isSup
+            ? "whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-indigo-50 border border-indigo-200 text-indigo-900 text-[11px] font-extrabold"
+            : "whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-extrabold");
         badge.innerHTML = `<i data-lucide="${isAdm ? "shield-check" : "user-check"}" class="w-3.5 h-3.5"></i><span>${nhProfile.full_name} (${rTxt})</span>`;
       } else {
         badge.className = "flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-xs font-bold";
