@@ -273,7 +273,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v35</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v36</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1214,7 +1214,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v35)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v36)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -6342,7 +6342,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v35)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v36)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
@@ -6628,7 +6628,6 @@ notify pgrst, 'reload schema';</pre>
         hasRealPhone(l) &&
         isLeadNotCalledByPhone(l) &&
         !isLeadActionTaken(l) &&
-        !nhWasLeadTouchedRecently24h(l) &&
         (selectedRep === "all" || repNamesMatch(l.salesRep, selectedRep))
       );
       const chatOnlyPendingCount = scopedChatOnlyLeads.length;
@@ -7317,6 +7316,37 @@ notify pgrst, 'reload schema';</pre>
           showToast("تم فتح كارت العميل الموجود للتعديل بدلاً من التكرار");
         });
         return { blocked: true, kind: "username_dup", dups: userDups };
+      }
+
+      // 4. Cross-rep team duplicate check (RLS-safe via nhSharedRegKeys)
+      if (nhSharedRegKeys && nhSharedRegKeys.loaded) {
+        if (rawPhone && !phoneUnchanged && hasRealPhone({ phone: rawPhone })) {
+          const pKeys = nhExtractPhoneKeys(rawPhone);
+          const takenByTeam = pKeys.some(k => nhSharedRegKeys.phones.has(k));
+          if (takenByTeam) {
+            phoneInput.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+            alertBox.classList.remove("hidden");
+            alertBox.innerHTML = `
+              <div class="space-y-1">
+                <div class="font-black text-red-700 text-sm">🚫 تنبيه: الرقم ده مسجّل بالفعل عند زميل آخر في الفريق! (ممنوع التكرار)</div>
+                <div class="font-bold text-red-900">العميل ده متسجّل ومربوط بحساب زميلك — مش هتقدر تسجّله تاني عشان مفيش تعارض بين المبيعات. (لو فات عليه +48 ساعة بدون متابعة هتلاقيه في تبويب «فرص متاحة»).</div>
+              </div>
+            `;
+            return { blocked: true, kind: "team_phone_dup", dups: [] };
+          }
+        }
+        const normU = normalizeWaUsername(rawUser);
+        if (normU && normU.length >= 2 && !userUnchanged && nhSharedRegKeys.users.has(normU)) {
+          if (userInput) userInput.classList.add("border-red-500", "bg-red-50", "ring-2", "ring-red-300");
+          alertBox.classList.remove("hidden");
+          alertBox.innerHTML = `
+            <div class="space-y-1">
+              <div class="font-black text-red-700 text-sm">🚫 تنبيه: يوزر الواتساب (@${normU}) مسجّل بالفعل عند زميل آخر في الفريق! (ممنوع التكرار)</div>
+              <div class="font-bold text-red-900">العميل ده متسجّل عند زميلك وممنوع تسجيله مرة تانية.</div>
+            </div>
+          `;
+          return { blocked: true, kind: "team_user_dup", dups: [] };
+        }
       }
 
       return res;
