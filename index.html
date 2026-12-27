@@ -12506,6 +12506,7 @@ notify pgrst, 'reload schema';</pre>
       { key: "tricycle_transport", label: "🚚 نقل وشحن / تروسيكل", defaultVendor: "" },
       { key: "labor", label: "👷 مصنعية وتركيب", defaultVendor: "" },
       { key: "contract_payment", label: "💰 تحصيل دفعة", defaultVendor: "" },
+      { key: "opening_reconciliation", label: "⚖️ رصيد افتتاحي / تسوية خزنة سابقة", defaultVendor: "خزنة سابقة" },
       { key: "other", label: "📌 مصاريف وحركات أخرى", defaultVendor: "" }
     ];
 
@@ -12551,49 +12552,194 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    function nhGetItemAddonsText(it) {
+      if (!it || !it.selectedAddons || typeof it.selectedAddons !== "object") return [];
+      const out = [];
+      const addonsList = (typeof config !== "undefined" && Array.isArray(config.addons)) ? config.addons : [];
+      Object.entries(it.selectedAddons).forEach(([aid, qty]) => {
+        const q = Number(qty) || 0;
+        if (q <= 0) return;
+        const found = addonsList.find(a => a.id === aid);
+        const lbl = found ? found.label : aid;
+        out.push(q > 1 ? `${lbl} ×${q}` : lbl);
+      });
+      return out;
+    }
+
+    function nhIsBogoItem(it, contract) {
+      if (!it || it.productType === "standalone" || it.productType === "cabinet") return false;
+      const tier = it.pricingTier || (contract && contract.pricingTier) || "normal";
+      return tier === "bogo";
+    }
+
+    function nhGetSlideSizeByDepth(depthCm) {
+      const d = Number(depthCm) || 46;
+      if (d <= 30) return 25;
+      if (d <= 36) return 30;
+      if (d <= 41) return 35;
+      if (d <= 48) return 40;
+      return 45;
+    }
+
     function nhBuildContractSpecsSummary(c) {
       const items = Array.isArray(c.items) ? c.items : [];
       if (!items.length) return "بدون بنود مسجّلة";
       return items.map((it, idx) => {
-        const title = it.displayName || it.name || it.modelName || it.type || `وحدة ${idx + 1}`;
-        const dims = (it.width || it.height || it.depth)
-          ? `(${it.width || "-"}×${it.height || "-"}×${it.depth || "-"} سم)`
-          : "";
-        const qty = Number(it.qty) > 1 ? ` × ${it.qty}` : "";
-        const color = it.colorCode || it.color || "";
-        return `${idx + 1}) ${title} ${dims}${qty}${color ? ` — لون: ${color}` : ""}`.trim();
+        let baseDesc = "";
+        try {
+          if (typeof getUnitDescriptionText === "function" && (it.productType || it.size)) {
+            baseDesc = getUnitDescriptionText(it);
+          }
+        } catch {}
+        if (!baseDesc) {
+          const title = it.displayName || it.name || it.modelName || it.type || `وحدة ${idx + 1}`;
+          const w = it.customWidth || it.cabW || it.width || it.size || "";
+          const d = it.customDepth || it.cabD || it.depth || "";
+          const h = it.customHeight || it.cabH || it.height || "";
+          const dims = (w || d || h) ? ` (${w || "-"} عرض × ${d || "-"} عمق × ${h || "-"} ارتفاع سم)` : "";
+          baseDesc = `${title}${dims}`;
+        }
+        const parts = [`${idx + 1}) ${baseDesc}`];
+        if (it.productType !== "standalone" && (it.colorCode || it.colorName || it.color)) {
+          const cCode = it.colorCode || it.color || "";
+          const cName = it.colorName ? ` (${it.colorName})` : "";
+          parts.push(`خامة/لون: بورديوم كود ${cCode}${cName}`);
+        }
+        const addonsArr = nhGetItemAddonsText(it);
+        if (addonsArr.length) parts.push(`إضافات: ${addonsArr.join(" + ")}`);
+        if (it.notes && String(it.notes).trim()) parts.push(`ملاحظات: ${String(it.notes).trim()}`);
+        if (nhIsBogoItem(it, c)) {
+          parts.push(`+ وحدة ثانية (${it.bogoSecondLabel || "مطابقة تماماً"})`);
+        }
+        return parts.join(" — ");
       }).join("\n");
     }
 
     function nhAutoGenerateAccessoriesFromContract(c) {
       const items = Array.isArray(c.items) ? c.items : [];
-      let totalDrawers = 0;
+      const slidesBySize = {};
       let totalDoors = 0;
-      let totalUnits = 0;
+      let totalFloorUnits = 0;
+      let totalWallUnits = 0;
+      const handlesByType = {};
+
+      const addCount = (map, key, n) => {
+        if (!n || n <= 0) return;
+        map[key] = (map[key] || 0) + n;
+      };
+
       items.forEach(it => {
-        const qty = Math.max(1, Number(it.qty) || 1);
-        totalUnits += qty;
-        const txt = `${it.displayName || ""} ${it.name || ""} ${it.modelName || ""} ${it.notes || ""}`;
-        const drMatch = txt.match(/(\d+)\s*درج|درجين/);
-        const doMatch = txt.match(/(\d+)\s*(?:ضلفة|درفة)|ضلف(?:تين|ه)|درفتين/);
-        let dr = 0, drf = 0;
-        if (drMatch) dr = drMatch[0].includes("درجين") ? 2 : (Number(drMatch[1]) || 0);
-        else if (/درج/.test(txt)) dr = 1;
-        if (doMatch) drf = /ضلف(?:تين)|درفتين/.test(doMatch[0]) ? 2 : (Number(doMatch[1]) || 1);
-        else if (/ضلفة|درفة|دولاب|خزانة/.test(txt)) drf = 2;
-        if (dr === 0 && drf === 0) {
-          // Reasonable default for standard bathroom vanity
-          dr = 2;
-          drf = 0;
+        if (!it || it.productType === "standalone") return;
+        const isBogo = nhIsBogoItem(it, c);
+        const qty = (Math.max(1, Number(it.qty) || 1)) * (isBogo ? 2 : 1);
+
+        let desc = "";
+        try {
+          if (typeof getUnitDescriptionText === "function" && (it.productType || it.size)) desc = getUnitDescriptionText(it);
+        } catch {}
+        const addonsTxt = nhGetItemAddonsText(it).join(" ");
+        const fullTxt = `${desc} ${it.variantLabel || ""} ${it.displayName || ""} ${it.name || ""} ${addonsTxt} ${it.notes || ""}`;
+
+        // 1) Depth for slide sizing
+        let depthCm = 46;
+        if (it.productType === "cabinet") depthCm = Number(it.cabD) || 20;
+        else if (it.size === "custom") depthCm = Number(it.customDepth) || 46;
+        else depthCm = Number(it.depth) || 46;
+
+        // 2) Doors & Drawers count
+        let drawers = 0;
+        let doors = 0;
+        if (it.productType === "cabinet") {
+          doors = Math.max(1, Number(it.cabDoors) || 1);
+          const drM = fullTxt.match(/(\d+)\s*درج|درجين/);
+          if (drM) drawers = drM[0].includes("درجين") ? 2 : (Number(drM[1]) || 0);
+        } else if (it.size === "custom") {
+          drawers = Number(it.customDrawers) || 0;
+          doors = Number(it.customDoors) || 0;
+        } else {
+          // Standard unit: parse variant label + base desc
+          const sizeObj = (typeof config !== "undefined" && config.units) ? config.units[it.size] : null;
+          const vObj = sizeObj?.variants?.[it.variant] || (sizeObj ? Object.values(sizeObj.variants)[0] : null);
+          const vTxt = `${vObj ? vObj.label : ""} ${it.variantLabel || ""} ${desc}`;
+          const drM = vTxt.match(/(\d+)\s*درج|درجين/);
+          const doM = vTxt.match(/(\d+)\s*(?:ضلفة|درفة|ضلف|درف)|ضلف(?:تين)|درفتين/);
+          if (drM) drawers = drM[0].includes("درجين") ? 2 : (Number(drM[1]) || 0);
+          else if (/درج/.test(vTxt)) drawers = 1;
+          if (doM) doors = /ضلف(?:تين)|درفتين/.test(doM[0]) ? 2 : (Number(doM[1]) || 1);
+          else if (/ضلفة|درفة/.test(vTxt)) doors = 1;
         }
-        totalDrawers += dr * qty;
-        totalDoors += drf * qty;
+
+        // Check addons/notes for extra doors or drawers (e.g. "إضافة درفة شمال")
+        const extraTxt = `${addonsTxt} ${it.notes || ""}`;
+        if (/إضافة\s*(?:درفة|ضلفة)|اضافة\s*(?:درفة|ضلفة)/.test(extraTxt)) {
+          const exDo = extraTxt.match(/(\d+)\s*(?:ضلفة|درفة)/);
+          doors += exDo ? Number(exDo[1]) : 1;
+        }
+        if (/إضافة\s*درج|اضافة\s*درج/.test(extraTxt)) {
+          const exDr = extraTxt.match(/(\d+)\s*درج/);
+          drawers += exDr ? Number(exDr[1]) : 1;
+        }
+
+        if (drawers === 0 && doors === 0) {
+          // Fallback parse from fullTxt
+          if (/درجين/.test(fullTxt)) drawers = 2;
+          else if (/درج/.test(fullTxt)) drawers = 1;
+          if (/ضلف(?:تين)|درفتين/.test(fullTxt)) doors = 2;
+          else if (/ضلفة|درفة/.test(fullTxt)) doors = 1;
+          if (drawers === 0 && doors === 0) drawers = 2;
+        }
+
+        // 3) Drawer slides by depth (25, 30, 35, 40, 45 cm)
+        if (drawers > 0) {
+          const slideSize = nhGetSlideSizeByDepth(depthCm);
+          addCount(slidesBySize, slideSize, drawers * qty);
+        }
+
+        // 4) Doors -> 2 hinges per door
+        totalDoors += doors * qty;
+
+        // 5) Handles rule
+        const openings = (drawers + doors) * qty;
+        if (openings > 0) {
+          if (/من\s*نفس\s*الخام|نفس\s*الخامة|بدون\s*مقبض|مقبض\s*داخلي/.test(fullTxt)) {
+            // Same-material machined handle -> 0 purchased handles
+          } else if (/تاتش|بوش/.test(fullTxt)) {
+            addCount(handlesByType, "بوش أوبن / تاتش (بدون مقبض)", openings);
+          } else if (/زرار/.test(fullTxt)) {
+            addCount(handlesByType, "مقبض زرار", openings);
+          } else if (/بروفيل/.test(fullTxt)) {
+            addCount(handlesByType, "مقبض بروفيل", openings);
+          } else if (/معدن/.test(fullTxt)) {
+            addCount(handlesByType, "مقبض معدن", openings);
+          } else {
+            addCount(handlesByType, "مقبض (معدن / زرار — عدّل النوع)", openings);
+          }
+        }
+
+        // 6) Floor-standing legs (4 metal legs) vs wall-mounted hanging kit
+        if (/رجول|أرجل|ارجل|أرضي|ارضي/.test(fullTxt)) {
+          totalFloorUnits += qty;
+        } else {
+          totalWallUnits += qty;
+        }
       });
+
       const bom = [];
-      if (totalDrawers > 0) bom.push({ item: "مجرى درج سوفت كلوز (طقم)", qty: totalDrawers, unitPrice: 0, vendor: "المهندس" });
-      if (totalDoors > 0) bom.push({ item: "مفصلة باكم سوفت كلوز", qty: totalDoors * 2, unitPrice: 0, vendor: "المهندس" });
-      if (totalDrawers + totalDoors > 0) bom.push({ item: "مقبض / بروفيل فتح", qty: totalDrawers + totalDoors, unitPrice: 0, vendor: "المهندس" });
-      if (totalUnits > 0) bom.push({ item: "مسامير تثبيت حائط + فيشر + زوايا تعليق (طقم)", qty: totalUnits, unitPrice: 0, vendor: "المهندس" });
+      Object.keys(slidesBySize).map(Number).sort((a, b) => a - b).forEach(sz => {
+        bom.push({ item: `مجرى درج سوفت كلوز مقاس ${sz} سم (طقم)`, qty: slidesBySize[sz], unitPrice: 0, vendor: "المهندس" });
+      });
+      if (totalDoors > 0) {
+        bom.push({ item: "مفصلة باكم سوفت كلوز (2 لكل ضلفة)", qty: totalDoors * 2, unitPrice: 0, vendor: "المهندس" });
+      }
+      Object.entries(handlesByType).forEach(([hLabel, hQty]) => {
+        bom.push({ item: hLabel, qty: hQty, unitPrice: 0, vendor: "المهندس" });
+      });
+      if (totalFloorUnits > 0) {
+        bom.push({ item: "رجل معدن (4 لكل وحدة أرضية)", qty: totalFloorUnits * 4, unitPrice: 0, vendor: "المهندس" });
+      }
+      if (totalWallUnits > 0) {
+        bom.push({ item: "طقم تعليق حائط (زوايا + مسامير + فيشر)", qty: totalWallUnits, unitPrice: 0, vendor: "المهندس" });
+      }
       return bom;
     }
 
@@ -12819,8 +12965,11 @@ notify pgrst, 'reload schema';</pre>
         </div>
 
         <div>
-          <label class="block text-xs font-extrabold text-slate-700 mb-1">مواصفات الوحدات (مسحوبة من العقد)</label>
-          <textarea id="wsm-specs" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml(ws.specs_summary || "")}</textarea>
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <label class="block text-xs font-extrabold text-slate-700">مواصفات الوحدات (مسحوبة من العقد)</label>
+            <button type="button" id="wsm-refresh-specs" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold">🔄 تحديث المواصفات من العقد</button>
+          </div>
+          <textarea id="wsm-specs" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml((ws.specs_summary && !ws.specs_summary.includes("(-×")) ? ws.specs_summary : nhBuildContractSpecsSummary(c))}</textarea>
         </div>
 
         <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
@@ -12991,9 +13140,16 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      document.getElementById("wsm-refresh-specs")?.addEventListener("click", () => {
+        ws.specs_summary = nhBuildContractSpecsSummary(c);
+        const spEl = document.getElementById("wsm-specs");
+        if (spEl) spEl.value = ws.specs_summary;
+        showToast("تم سحب المواصفات الدقيقة من العقد ✓");
+      });
       document.getElementById("wsm-autogen-acc")?.addEventListener("click", () => {
         ws.accessories_bom = nhAutoGenerateAccessoriesFromContract(c);
         nhRenderWorkshopModalBody(c);
+        showToast("تم حساب الإكسسوارات تلقائياً (يمكنك تعديل أي بند يدوياً) ✓");
       });
       document.getElementById("wsm-add-acc")?.addEventListener("click", () => {
         ws.accessories_bom.push({ item: "", qty: 1, unitPrice: 0, vendor: "المهندس" });
@@ -13175,8 +13331,19 @@ notify pgrst, 'reload schema';</pre>
 
     function nhCalcContractCostSummary(c) {
       const saved = nhContractCosts[c.id] || {};
-      const linkedOut = nhTreasuryTx.filter(t => t.contract_id === c.id && t.tx_type === "out");
-      const sumCat = (cat) => linkedOut.filter(t => t.category === cat).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const sumCat = (cat) => {
+        let total = 0;
+        (nhTreasuryTx || []).forEach(t => {
+          if (!t || t.tx_type !== "out" || t.category !== cat) return;
+          if (Array.isArray(t.allocations) && t.allocations.length > 0) {
+            const alloc = t.allocations.find(a => a && a.contract_id === c.id);
+            if (alloc) total += (Number(alloc.amount) || 0);
+          } else if (t.contract_id === c.id) {
+            total += (Number(t.amount) || 0);
+          }
+        });
+        return total;
+      };
 
       // Pull workshop boards estimate if no manual/treasury boards cost yet
       const ws = nhWorkshopOrders[c.id];
@@ -13202,11 +13369,13 @@ notify pgrst, 'reload schema';</pre>
     }
 
     async function nhAddTreasuryTx(tx) {
+      const allocs = Array.isArray(tx.allocations) ? tx.allocations.filter(a => a && a.contract_id && Number(a.amount) > 0) : [];
       const payload = {
         tx_date: tx.tx_date || formatDateISO(new Date()),
         tx_type: tx.tx_type === "in" ? "in" : "out",
         category: tx.category || "other",
-        contract_id: tx.contract_id || null,
+        contract_id: allocs.length > 0 ? null : (tx.contract_id || null),
+        allocations: allocs,
         vendor_name: tx.vendor_name || "",
         amount: Math.max(0, Number(tx.amount) || 0),
         notes: tx.notes || "",
@@ -13219,7 +13388,22 @@ notify pgrst, 'reload schema';</pre>
       }
       const client = getSupabaseClient();
       if (client) {
-        const { data, error } = await client.from("nh_treasury_transactions").insert(payload).select().single();
+        let { data, error } = await client.from("nh_treasury_transactions").insert(payload).select().single();
+        if (error && String(error.message || "").includes("allocations")) {
+          const fallbackPayload = { ...payload };
+          delete fallbackPayload.allocations;
+          if (allocs.length > 0) {
+            const allocSummary = allocs.map(a => `${a.client_name}: ${Math.round(a.amount)}`).join(" | ");
+            fallbackPayload.notes = `${fallbackPayload.notes ? fallbackPayload.notes + " — " : ""}[توزيع: ${allocSummary}]`;
+          }
+          const retry = await client.from("nh_treasury_transactions").insert(fallbackPayload).select().single();
+          data = retry.data;
+          error = retry.error;
+          if (!error && data) {
+            data.allocations = allocs;
+            showToast("تم الحفظ (شغّل ملف SQL التحديث لحفظ توزيع العقود سحابياً)", "warning");
+          }
+        }
         if (error) {
           showToast(`تعذر حفظ الحركة في الخزنة: ${error.message}`, "error");
           return false;
@@ -13325,6 +13509,7 @@ notify pgrst, 'reload schema';</pre>
               </select>
               <select id="tx-contract" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
                 <option value="">مصروف عام (غير مربوط بعقد)</option>
+                <option value="__multi__">📦 فاتورة مجمّعة لأكثر من عقد (توزيع التكلفة)</option>
                 ${ctrOpts}
               </select>
               <input id="tx-vendor" list="nh-vendors-dl" type="text" placeholder="المورد / الجهة (اكتب أو اختر)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
@@ -13338,8 +13523,35 @@ notify pgrst, 'reload schema';</pre>
               <input id="tx-amount" type="number" min="1" placeholder="المبلغ (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-black" />
               <input id="tx-date" type="date" value="${formatDateISO(new Date())}" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
             </div>
+            <div id="tx-multi-box" class="hidden p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200 space-y-2.5 text-xs">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="font-black text-indigo-900">📦 توزيع الفاتورة المجمّعة على العقود (تظهر كفاتورة واحدة في الخزنة وتُقسَّم تلقائياً في تكلفة العقود)</div>
+                <div class="flex items-center gap-2">
+                  <select id="tx-split-mode" class="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white font-bold text-[11px]">
+                    <option value="units">توزيع تلقائي بعدد الوحدات</option>
+                    <option value="manual">توزيع يدوي بمبلغ لكل عقد</option>
+                  </select>
+                  <button type="button" id="tx-select-all-ctrs" class="px-2.5 py-1 rounded-lg bg-indigo-100 hover:bg-indigo-200 text-indigo-800 font-extrabold text-[11px]">تحديد الكل</button>
+                </div>
+              </div>
+              <div id="tx-multi-list" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                ${activeContracts.map(c => {
+                  const u = Math.max(1, Number(c.totalPhysicalUnits) || 1);
+                  return `
+                    <label class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white border border-indigo-100 cursor-pointer hover:border-indigo-300">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" class="tx-multi-chk rounded" value="${c.id}" data-units="${u}" data-name="${escapeHtml(c.clientName || "")}" data-code="${escapeHtml(c.clientCode || "")}" />
+                        <span class="truncate font-bold text-slate-800">${escapeHtml(c.clientName)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(c.clientCode || "")} • ${u} وحدة)</span></span>
+                      </span>
+                      <input type="number" min="0" data-alloc-amt="${c.id}" placeholder="0" class="tx-alloc-amt w-20 px-2 py-1 rounded-lg border border-slate-200 text-center font-black text-indigo-700 bg-slate-50" disabled />
+                    </label>
+                  `;
+                }).join("")}
+              </div>
+              <div id="tx-multi-summary" class="text-[11px] font-extrabold text-indigo-800">اختر العقود المشتركة في الفاتورة واكتب إجمالي الفاتورة بالأعلى ليتم التوزيع تلقائياً.</div>
+            </div>
             <div class="flex flex-col sm:flex-row gap-2">
-              <input id="tx-notes" type="text" placeholder="تفاصيل الفاتورة أو المصروف (مثلاً: 4 ألواح كيميت أبيض + نقل تروسيكل للشيخ)..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium" />
+              <input id="tx-notes" type="text" placeholder="تفاصيل الفاتورة أو المصروف (مثلاً: فاتورة ألواح نور الدين مجمّعة لـ 6 عقود)..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium" />
               <button type="button" id="btn-save-tx" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">💾 تسجيل في الخزنة</button>
             </div>
           </div>
@@ -13372,7 +13584,11 @@ notify pgrst, 'reload schema';</pre>
                         <td class="p-2.5 font-mono text-[11px]">${escapeHtml(t.tx_date || "")}</td>
                         <td class="p-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isIn ? "وارد +" : "منصرف −"}</span></td>
                         <td class="p-2.5 font-bold">${escapeHtml(nhGetTxCatLabel(t.category))}</td>
-                        <td class="p-2.5 font-bold text-indigo-700">${ctr ? escapeHtml(ctr.clientName) : "عام"}</td>
+                        <td class="p-2.5 font-bold text-indigo-700">${
+                          (Array.isArray(t.allocations) && t.allocations.length > 0)
+                            ? `<div><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">📦 ${t.allocations.length} عقود</span><div class="text-[10px] text-slate-500 font-bold mt-0.5">${t.allocations.map(a => `${escapeHtml(a.client_name || "")}: ${formatEGP(a.amount)}`).join(" • ")}</div></div>`
+                            : (ctr ? escapeHtml(ctr.clientName) : "عام")
+                        }</td>
                         <td class="p-2.5 font-bold">${escapeHtml(t.vendor_name || "—")}</td>
                         <td class="p-2.5 font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(t.amount)} ج.م</td>
                         <td class="p-2.5 text-slate-600">${escapeHtml(t.notes || "—")}</td>
@@ -13393,13 +13609,107 @@ notify pgrst, 'reload schema';</pre>
           const found = NH_TX_CATEGORIES.find(x => x.key === catSel.value);
           if (found && found.defaultVendor && !vendorInp.value) vendorInp.value = found.defaultVendor;
         });
+        const txCtrSel = document.getElementById("tx-contract");
+        const txMultiBox = document.getElementById("tx-multi-box");
+        const txSplitMode = document.getElementById("tx-split-mode");
+        const txAmtInp = document.getElementById("tx-amount");
+        const txMultiSummary = document.getElementById("tx-multi-summary");
+
+        const recalcMultiSplit = () => {
+          const mode = txSplitMode?.value || "units";
+          const totalAmt = Math.max(0, Number(txAmtInp?.value) || 0);
+          const chks = Array.from(panel.querySelectorAll(".tx-multi-chk"));
+          const selected = chks.filter(c => c.checked);
+          const totalUnits = selected.reduce((s, c) => s + (Number(c.dataset.units) || 1), 0);
+          let assignedSum = 0;
+
+          chks.forEach(chk => {
+            const amtEl = panel.querySelector(`[data-alloc-amt="${chk.value}"]`);
+            if (!amtEl) return;
+            if (!chk.checked) {
+              amtEl.disabled = true;
+              amtEl.value = "";
+              return;
+            }
+            if (mode === "units") {
+              amtEl.disabled = true;
+              const u = Number(chk.dataset.units) || 1;
+              const share = totalUnits > 0 ? Math.round((totalAmt * u) / totalUnits) : 0;
+              amtEl.value = share || "";
+            } else {
+              amtEl.disabled = false;
+            }
+          });
+
+          // Adjust rounding diff on last selected contract in units mode
+          if (mode === "units" && selected.length > 0 && totalAmt > 0) {
+            const vals = selected.map(chk => Number(panel.querySelector(`[data-alloc-amt="${chk.value}"]`)?.value) || 0);
+            const sum = vals.reduce((a, b) => a + b, 0);
+            const diff = totalAmt - sum;
+            if (diff !== 0) {
+              const lastEl = panel.querySelector(`[data-alloc-amt="${selected[selected.length - 1].value}"]`);
+              if (lastEl) lastEl.value = Math.max(0, (Number(lastEl.value) || 0) + diff);
+            }
+          }
+
+          selected.forEach(chk => {
+            assignedSum += Number(panel.querySelector(`[data-alloc-amt="${chk.value}"]`)?.value) || 0;
+          });
+          if (txMultiSummary) {
+            if (!selected.length) {
+              txMultiSummary.textContent = "اختر العقود المشتركة في الفاتورة واكتب إجمالي الفاتورة بالأعلى ليتم التوزيع تلقائياً.";
+            } else {
+              const diff = totalAmt - assignedSum;
+              txMultiSummary.innerHTML = `تم تحديد <strong>${selected.length} عقود</strong> (${totalUnits} وحدة) • الموزّع: <strong>${formatEGP(assignedSum)} ج.م</strong> من إجمالي <strong>${formatEGP(totalAmt)} ج.م</strong> ${diff !== 0 ? `<span class="text-rose-700">(فرق ${formatEGP(diff)} ج.م)</span>` : `<span class="text-emerald-700">✓ مطابق 100%</span>`}`;
+            }
+          }
+        };
+
+        txCtrSel?.addEventListener("change", () => {
+          const isMulti = txCtrSel.value === "__multi__";
+          if (txMultiBox) txMultiBox.classList.toggle("hidden", !isMulti);
+          if (isMulti) recalcMultiSplit();
+        });
+        txSplitMode?.addEventListener("change", recalcMultiSplit);
+        txAmtInp?.addEventListener("input", recalcMultiSplit);
+        panel.querySelectorAll(".tx-multi-chk").forEach(chk => chk.addEventListener("change", recalcMultiSplit));
+        panel.querySelectorAll(".tx-alloc-amt").forEach(inp => inp.addEventListener("input", recalcMultiSplit));
+        document.getElementById("tx-select-all-ctrs")?.addEventListener("click", () => {
+          const chks = Array.from(panel.querySelectorAll(".tx-multi-chk"));
+          const allChecked = chks.every(c => c.checked);
+          chks.forEach(c => { c.checked = !allChecked; });
+          recalcMultiSplit();
+        });
+
         document.getElementById("btn-save-tx")?.addEventListener("click", () => {
+          const ctrVal = document.getElementById("tx-contract")?.value || "";
+          const totalAmt = Math.max(0, Number(document.getElementById("tx-amount")?.value) || 0);
+          let allocations = [];
+          if (ctrVal === "__multi__") {
+            const selected = Array.from(panel.querySelectorAll(".tx-multi-chk:checked"));
+            if (!selected.length) {
+              showToast("اختر عقداً واحداً على الأقل لتوزيع الفاتورة المجمّعة", "error");
+              return;
+            }
+            allocations = selected.map(chk => ({
+              contract_id: chk.value,
+              client_name: chk.dataset.name || "",
+              client_code: chk.dataset.code || "",
+              amount: Math.max(0, Number(panel.querySelector(`[data-alloc-amt="${chk.value}"]`)?.value) || 0)
+            })).filter(a => a.amount > 0);
+            const allocSum = allocations.reduce((s, a) => s + a.amount, 0);
+            if (Math.abs(allocSum - totalAmt) > 1) {
+              showToast(`مجموع توزيع العقود (${formatEGP(allocSum)}) لا يساوي إجمالي الفاتورة (${formatEGP(totalAmt)})`, "error");
+              return;
+            }
+          }
           nhAddTreasuryTx({
             tx_type: document.getElementById("tx-type")?.value,
             category: document.getElementById("tx-cat")?.value,
-            contract_id: document.getElementById("tx-contract")?.value || null,
+            contract_id: ctrVal === "__multi__" ? null : (ctrVal || null),
+            allocations,
             vendor_name: document.getElementById("tx-vendor")?.value.trim(),
-            amount: document.getElementById("tx-amount")?.value,
+            amount: totalAmt,
             tx_date: document.getElementById("tx-date")?.value,
             notes: document.getElementById("tx-notes")?.value.trim()
           });
