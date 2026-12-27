@@ -260,12 +260,10 @@
         <button data-tab="workshop" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-900">
           <i data-lucide="hammer" class="w-3.5 h-3.5 shrink-0"></i>
           <span>الورشة</span>
-          <span class="text-[9px] px-1 py-0.5 rounded bg-slate-200 text-slate-600 font-black">قريباً</span>
         </button>
         <button data-tab="accounts" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-900">
           <i data-lucide="wallet" class="w-3.5 h-3.5 shrink-0"></i>
           <span>الحسابات</span>
-          <span class="text-[9px] px-1 py-0.5 rounded bg-slate-200 text-slate-600 font-black">قريباً</span>
         </button>
         <button data-tab="admin" class="nav-tab whitespace-nowrap flex items-center gap-1.5 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
           <i data-lucide="lock" class="w-3.5 h-3.5 shrink-0"></i>
@@ -1792,28 +1790,74 @@
     </section>
 
     <!-- ==================== TAB: WORKSHOP (COMING SOON) ==================== -->
-    <section id="view-workshop" class="tab-view hidden">
-      <div class="max-w-xl mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-sm mt-6">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-indigo-50 border border-indigo-200 text-3xl mb-4">🛠️</div>
-        <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black mb-3">Coming Soon • قريباً</span>
-        <h2 class="text-xl font-black text-slate-900 mb-2">أوامر التشغيل والورشة</h2>
-        <p class="text-sm font-medium text-slate-600 leading-relaxed">
-          جاري تجهيز قسم أوامر التشغيل وملفات التقطيع (PDF) ومتابعة مراحل التصنيع (قيد التقطيع / التجميع / جاهز للتسليم) ليتم تفعيله في المرحلة القادمة.
-        </p>
+    <section id="view-workshop" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-ink-900 flex items-center gap-2">
+              <span>🛠️</span>
+              <span>إدارة الورشة وأوامر التشغيل والتقطيع</span>
+            </h2>
+            <p class="text-xs font-bold text-slate-500 mt-0.5">كارت تشغيل مستقل لكل عقد مفعّل — صور، ملف التقطيع، توزيع الألواح، الإكسسوار التلقائي، وملفات PDF لأحمد كمال ومصنع الشيخ</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <select id="ws-status-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
+              <option value="all">كل حالات التشغيل</option>
+              <option value="pending">⏳ قيد التجهيز</option>
+              <option value="cutting">🪚 في التقطيع (مصنع الشيخ)</option>
+              <option value="assembling">🔨 تجميع وتشطيب</option>
+              <option value="ready">✅ جاهز للتركيب</option>
+              <option value="delivered">🚚 تم التسليم</option>
+            </select>
+            <input id="ws-search" type="text" placeholder="بحث باسم العميل أو الكود..." class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 w-44 sm:w-56" />
+          </div>
+        </div>
+        <div id="ws-kpi-strip" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
       </div>
+
+      <div id="ws-orders-list" class="space-y-4"></div>
     </section>
 
-    <!-- ==================== TAB: ACCOUNTS (COMING SOON) ==================== -->
-    <section id="view-accounts" class="tab-view hidden">
-      <div class="max-w-xl mx-auto bg-white rounded-3xl border border-slate-200 p-8 sm:p-10 text-center shadow-sm mt-6">
-        <div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-emerald-50 border border-emerald-200 text-3xl mb-4">💼</div>
-        <span class="inline-block px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-black mb-3">Coming Soon • قريباً</span>
-        <h2 class="text-xl font-black text-slate-900 mb-2">الحسابات والتكاليف والأرباح</h2>
-        <p class="text-sm font-medium text-slate-600 leading-relaxed">
-          جاري تجهيز قسم الحسابات والتحصيلات وبطاقة التكلفة والربحية لكل عقد ليتم تفعيله في المرحلة القادمة.
-        </p>
+    <!-- ==================== TAB: ACCOUNTS & TREASURY ==================== -->
+    <section id="view-accounts" class="tab-view hidden space-y-5">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h2 class="text-lg sm:text-xl font-black text-ink-900 flex items-center gap-2">
+              <span>💼</span>
+              <span>الحسابات والخزنة وتكلفة العقود</span>
+            </h2>
+            <p class="text-xs font-bold text-slate-500 mt-0.5">متابعة الخزنة اليومية (الدفعات المحصّلة والمصاريف)، تكلفة كل وحدة، وصافي ربح كل عقد لحظياً</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5" id="acc-subtabs">
+            <button type="button" data-acc-tab="treasury" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-emerald-600 text-white border-emerald-600 shadow-sm">🏦 الخزنة اليومية</button>
+            <button type="button" data-acc-tab="costing" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">📊 تكلفة وأرباح العقود</button>
+            <button type="button" data-acc-tab="collections" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">💳 التحصيلات المتبقية</button>
+          </div>
+        </div>
+        <div id="acc-kpi-strip" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
       </div>
+
+      <div id="acc-panel-body" class="space-y-4"></div>
     </section>
+
+    <!-- ==================== WORKSHOP DETAIL / EDIT MODAL ==================== -->
+    <div id="nh-ws-modal" class="no-print hidden fixed inset-0 z-[125] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-4xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-5 my-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+          <div>
+            <h3 id="ws-modal-title" class="text-base sm:text-lg font-black text-ink-900">تجهيز كارت الورشة</h3>
+            <p id="ws-modal-sub" class="text-xs font-bold text-slate-500 mt-0.5"></p>
+          </div>
+          <button type="button" id="ws-modal-close" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">إغلاق ✕</button>
+        </div>
+        <div id="ws-modal-body" class="space-y-5"></div>
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
+          <button type="button" id="ws-modal-cancel" class="px-4 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-extrabold hover:bg-slate-50">إلغاء</button>
+          <button type="button" id="ws-modal-save" class="px-5 py-2.5 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs sm:text-sm font-extrabold shadow-sm">💾 حفظ كارت الورشة</button>
+        </div>
+      </div>
+    </div>
 
     <!-- ==================== SMART 48H FOLLOW-UP MODAL ==================== -->
     <div id="nh-followup-modal" class="no-print hidden fixed inset-0 z-[120] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
@@ -3503,6 +3547,11 @@ notify pgrst, 'reload schema';</pre>
         updateCloudStatusUI(true, false);
         if (activeTab === "crm") renderCrmView();
         if (activeTab === "analytics") renderCustomerAnalyticsView();
+        if (nhProfile && (nhProfile.role === "admin" || nhProfile.role === "workshop" || nhProfile.role === "accounts")) {
+          await nhPullPhase2Data(true);
+          if (activeTab === "workshop") renderWorkshopView();
+          if (activeTab === "accounts") renderAccountsView();
+        }
         return true;
       } catch (e) {
         updateCloudStatusUI(false, false, e.message);
@@ -4548,6 +4597,8 @@ notify pgrst, 'reload schema';</pre>
       else if (tabName === "designs") renderDesignsCatalog();
       else if (tabName === "archive") { renderArchive(); cloudPullAll(true); }
       else if (tabName === "analytics") { renderCustomerAnalyticsView(); cloudPullAll(true).then(() => renderCustomerAnalyticsView()); }
+      else if (tabName === "workshop") { renderWorkshopView(); nhPullPhase2Data(true).then(() => renderWorkshopView()); }
+      else if (tabName === "accounts") { renderAccountsView(); nhPullPhase2Data(true).then(() => renderAccountsView()); }
       else if (tabName === "admin") renderAdminView();
       else if (tabName === "builder") renderBuilderAll();
 
@@ -12406,6 +12457,996 @@ notify pgrst, 'reload schema';</pre>
       document.querySelectorAll(".nh-auth-protected").forEach(el => el.classList.add("hidden"));
       if (typeof lucide !== "undefined") lucide.createIcons();
     });
+  
+    // ==================== PHASE 2: WORKSHOP + ACCOUNTS & TREASURY ENGINE ====================
+    function escapeHtml(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+    
+    let nhWorkshopOrders = safeLoad("nh_workshop_orders_v1", {});
+    let nhContractCosts = safeLoad("nh_contract_costs_v1", {});
+    let nhTreasuryTx = safeLoad("nh_treasury_tx_v1", []);
+    let nhActiveAccTab = "treasury";
+    let nhEditingWsContractId = null;
+    let nhEditingWsDraft = null;
+    let nhWsEventsBound = false;
+    let nhAccEventsBound = false;
+
+    const NH_WS_STATUSES = [
+      { key: "pending", label: "⏳ قيد التجهيز", cls: "bg-slate-100 text-slate-800 border-slate-300" },
+      { key: "cutting", label: "🪚 في التقطيع (مصنع الشيخ)", cls: "bg-amber-100 text-amber-900 border-amber-300" },
+      { key: "assembling", label: "🔨 تجميع وتشطيب", cls: "bg-blue-100 text-blue-900 border-blue-300" },
+      { key: "ready", label: "✅ جاهز للتركيب", cls: "bg-indigo-100 text-indigo-900 border-indigo-300" },
+      { key: "delivered", label: "🚚 تم التسليم", cls: "bg-emerald-100 text-emerald-900 border-emerald-300" }
+    ];
+
+    const NH_TX_CATEGORIES = [
+      { key: "boards", label: "🪵 ألواح (نور الدين)", defaultVendor: "نور الدين" },
+      { key: "accessories", label: "🔩 إكسسوار (المهندس)", defaultVendor: "المهندس" },
+      { key: "cutting_factory", label: "🪚 تقطيع وشريط (مصنع الشيخ)", defaultVendor: "مصنع الشيخ" },
+      { key: "supplies", label: "🧰 مستلزمات ومسامير", defaultVendor: "" },
+      { key: "tricycle_transport", label: "🛺 تروسيكل / نقل وشحن", defaultVendor: "تروسيكل" },
+      { key: "labor", label: "👷 مصنعية / تركيب", defaultVendor: "" },
+      { key: "contract_payment", label: "💰 تحصيل دفعة عقد", defaultVendor: "" },
+      { key: "other", label: "📌 مصاريف / حركات أخرى", defaultVendor: "" }
+    ];
+
+    function nhGetTxCatLabel(catKey) {
+      const f = NH_TX_CATEGORIES.find(x => x.key === catKey);
+      return f ? f.label : catKey;
+    }
+
+    async function nhPullPhase2Data(silent = true) {
+      if (!nhProfile) return;
+      const role = nhProfile.role;
+      if (role !== "admin" && role !== "workshop" && role !== "accounts") return;
+      const client = getSupabaseClient();
+      if (!client) return;
+      try {
+        // Pull workshop orders
+        const { data: wsRows, error: wsErr } = await client.from("nh_workshop_orders").select("*");
+        if (!wsErr && Array.isArray(wsRows)) {
+          const map = {};
+          wsRows.forEach(r => { if (r && r.contract_id) map[r.contract_id] = r; });
+          nhWorkshopOrders = map;
+          safeSave("nh_workshop_orders_v1", nhWorkshopOrders);
+        }
+        // Pull contract costs & treasury (admin & accounts only)
+        if (role === "admin" || role === "accounts") {
+          const [cRes, tRes] = await Promise.all([
+            client.from("nh_contract_costs").select("*"),
+            client.from("nh_treasury_transactions").select("*").order("tx_date", { ascending: false }).order("id", { ascending: false })
+          ]);
+          if (!cRes.error && Array.isArray(cRes.data)) {
+            const cmap = {};
+            cRes.data.forEach(r => { if (r && r.contract_id) cmap[r.contract_id] = r; });
+            nhContractCosts = cmap;
+            safeSave("nh_contract_costs_v1", nhContractCosts);
+          }
+          if (!tRes.error && Array.isArray(tRes.data)) {
+            nhTreasuryTx = tRes.data;
+            safeSave("nh_treasury_tx_v1", nhTreasuryTx);
+          }
+        }
+      } catch (e) {
+        if (!silent) showToast(`تعذر مزامنة بيانات المرحلة 2: ${e.message}`, "error");
+      }
+    }
+
+    function nhBuildContractSpecsSummary(c) {
+      const items = Array.isArray(c.items) ? c.items : [];
+      if (!items.length) return "بدون بنود مسجّلة";
+      return items.map((it, idx) => {
+        const title = it.displayName || it.name || it.modelName || it.type || `وحدة ${idx + 1}`;
+        const dims = (it.width || it.height || it.depth)
+          ? `(${it.width || "-"}×${it.height || "-"}×${it.depth || "-"} سم)`
+          : "";
+        const qty = Number(it.qty) > 1 ? ` × ${it.qty}` : "";
+        const color = it.colorCode || it.color || "";
+        return `${idx + 1}) ${title} ${dims}${qty}${color ? ` — لون: ${color}` : ""}`.trim();
+      }).join("\n");
+    }
+
+    function nhAutoGenerateAccessoriesFromContract(c) {
+      const items = Array.isArray(c.items) ? c.items : [];
+      let totalDrawers = 0;
+      let totalDoors = 0;
+      let totalUnits = 0;
+      items.forEach(it => {
+        const qty = Math.max(1, Number(it.qty) || 1);
+        totalUnits += qty;
+        const txt = `${it.displayName || ""} ${it.name || ""} ${it.modelName || ""} ${it.notes || ""}`;
+        const drMatch = txt.match(/(\d+)\s*درج|درجين/);
+        const doMatch = txt.match(/(\d+)\s*(?:ضلفة|درفة)|ضلف(?:تين|ه)|درفتين/);
+        let dr = 0, drf = 0;
+        if (drMatch) dr = drMatch[0].includes("درجين") ? 2 : (Number(drMatch[1]) || 0);
+        else if (/درج/.test(txt)) dr = 1;
+        if (doMatch) drf = /ضلف(?:تين)|درفتين/.test(doMatch[0]) ? 2 : (Number(doMatch[1]) || 1);
+        else if (/ضلفة|درفة|دولاب|خزانة/.test(txt)) drf = 2;
+        if (dr === 0 && drf === 0) {
+          // Reasonable default for standard bathroom vanity
+          dr = 2;
+          drf = 0;
+        }
+        totalDrawers += dr * qty;
+        totalDoors += drf * qty;
+      });
+      const bom = [];
+      if (totalDrawers > 0) bom.push({ item: "مجرى درج سوفت كلوز (طقم)", qty: totalDrawers, unitPrice: 0, vendor: "المهندس" });
+      if (totalDoors > 0) bom.push({ item: "مفصلة باكم سوفت كلوز", qty: totalDoors * 2, unitPrice: 0, vendor: "المهندس" });
+      if (totalDrawers + totalDoors > 0) bom.push({ item: "مقبض / بروفيل فتح", qty: totalDrawers + totalDoors, unitPrice: 0, vendor: "المهندس" });
+      if (totalUnits > 0) bom.push({ item: "مسامير تثبيت حائط + فيشر + زوايا تعليق (طقم)", qty: totalUnits, unitPrice: 0, vendor: "المهندس" });
+      return bom;
+    }
+
+    function nhGetOrInitWsOrder(c) {
+      const existing = nhWorkshopOrders[c.id];
+      if (existing) {
+        return {
+          ...existing,
+          cutlist_data: Array.isArray(existing.cutlist_data) ? existing.cutlist_data : [],
+          boards_summary: Array.isArray(existing.boards_summary) ? existing.boards_summary : [],
+          accessories_bom: Array.isArray(existing.accessories_bom) ? existing.accessories_bom : [],
+          drawing_images: Array.isArray(existing.drawing_images) ? existing.drawing_images : []
+        };
+      }
+      return {
+        contract_id: c.id,
+        client_name: c.clientName || "",
+        client_code: c.clientCode || "",
+        delivery_from: c.deliveryFrom || "",
+        delivery_to: c.deliveryTo || "",
+        specs_summary: nhBuildContractSpecsSummary(c),
+        color_codes: "",
+        cutlist_pdf_url: "",
+        cutlist_version: 1,
+        cutlist_data: [],
+        boards_summary: [],
+        accessories_bom: nhAutoGenerateAccessoriesFromContract(c),
+        cutlist_file_name: "",
+        cutlist_file_data: "",
+        drawing_images: [],
+        workshop_notes: "",
+        workshop_status: "pending"
+      };
+    }
+
+    async function nhSaveWorkshopOrder(orderObj, silent = false) {
+      const payload = {
+        contract_id: orderObj.contract_id,
+        client_name: orderObj.client_name || "",
+        client_code: orderObj.client_code || "",
+        delivery_from: orderObj.delivery_from || "",
+        delivery_to: orderObj.delivery_to || "",
+        specs_summary: orderObj.specs_summary || "",
+        color_codes: orderObj.color_codes || "",
+        cutlist_pdf_url: orderObj.cutlist_pdf_url || "",
+        cutlist_version: Number(orderObj.cutlist_version) || 1,
+        cutlist_data: Array.isArray(orderObj.cutlist_data) ? orderObj.cutlist_data : [],
+        boards_summary: Array.isArray(orderObj.boards_summary) ? orderObj.boards_summary : [],
+        accessories_bom: Array.isArray(orderObj.accessories_bom) ? orderObj.accessories_bom : [],
+        cutlist_file_name: orderObj.cutlist_file_name || "",
+        cutlist_file_data: orderObj.cutlist_file_data || "",
+        drawing_images: Array.isArray(orderObj.drawing_images) ? orderObj.drawing_images : [],
+        workshop_notes: orderObj.workshop_notes || "",
+        workshop_status: orderObj.workshop_status || "pending",
+        updated_by: nhProfile ? nhProfile.id : null,
+        updated_at: new Date().toISOString()
+      };
+      nhWorkshopOrders[payload.contract_id] = payload;
+      safeSave("nh_workshop_orders_v1", nhWorkshopOrders);
+
+      const client = getSupabaseClient();
+      if (client) {
+        const { error } = await client.from("nh_workshop_orders").upsert(payload, { onConflict: "contract_id" });
+        if (error) {
+          showToast(`تعذر حفظ كارت الورشة في السحابة: ${error.message}`, "error");
+          return false;
+        }
+      }
+      if (!silent) showToast("تم حفظ كارت الورشة ومزامنته ✓");
+      return true;
+    }
+
+    function nhCompressImageFile(file, maxW = 900, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / Math.max(img.width, img.height, 1));
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL("image/jpeg", quality));
+          };
+          img.onerror = reject;
+          img.src = reader.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function nhPrintWorkshopPdf(contractId, mode) {
+      const c = archive.find(x => x.id === contractId);
+      if (!c) return;
+      const ws = nhGetOrInitWsOrder(c);
+      const isFactory = (mode === "factory");
+      const title = isFactory
+        ? `أمر تقطيع مصنع الشيخ — ${c.clientName} (${c.clientCode || ""})`
+        : `كارت تشغيل الورشة (أحمد كمال) — ${c.clientName} (${c.clientCode || ""})`;
+
+      const boardsHtml = (ws.boards_summary || []).length ? `
+        <h3>🪵 بيان الألواح المطلوبة</h3>
+        <table>
+          <thead><tr><th>نوع / كود اللوح</th><th>عدد الألواح</th><th>الوحدات المشاركة</th><th>ملاحظات</th></tr></thead>
+          <tbody>
+            ${ws.boards_summary.map(b => `<tr><td>${escapeHtml(b.boardType || "—")}</td><td>${b.sheets || 0}</td><td>${b.sharedUnits || 1} وحدة</td><td>${escapeHtml(b.note || "")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : `<p style="color:#64748b">لم يتم إدخال بيان ألواح بعد.</p>`;
+
+      const cutlistHtml = (ws.cutlist_data || []).length ? `
+        <h3>🪚 جدول التقطيع (Cutlist)</h3>
+        <table>
+          <thead><tr><th>#</th><th>القطعة</th><th>الطول (سم)</th><th>العرض (سم)</th><th>العدد</th><th>الشريط / اللون</th></tr></thead>
+          <tbody>
+            ${ws.cutlist_data.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.part || "")}</td><td>${escapeHtml(r.len || "")}</td><td>${escapeHtml(r.wid || "")}</td><td>${escapeHtml(r.qty || "1")}</td><td>${escapeHtml(r.edge || "")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : (ws.cutlist_file_name ? `<p><strong>ملف التقطيع المرفق:</strong> ${escapeHtml(ws.cutlist_file_name)}</p>` : "");
+
+      const accHtml = (!isFactory && (ws.accessories_bom || []).length) ? `
+        <h3>🔩 بيان الإكسسوار المطلوب</h3>
+        <table>
+          <thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>المورد</th></tr></thead>
+          <tbody>
+            ${ws.accessories_bom.map((a, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(a.item || "")}</td><td>${a.qty || 0}</td><td>${escapeHtml(a.vendor || "المهندس")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
+
+      const imgsHtml = (!isFactory && (ws.drawing_images || []).length) ? `
+        <h3>🖼️ صور ورسومات الوحدة</h3>
+        <div class="imgs">${ws.drawing_images.map(src => `<img src="${src}" />`).join("")}</div>` : "";
+
+      const w = window.open("", "_blank");
+      if (!w) { showToast("يرجى السماح بالنوافذ المنبثقة للطباعة", "error"); return; }
+      w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+        <style>
+          body{font-family:'Cairo',Tahoma,Arial,sans-serif;padding:24px;color:#0f172a;line-height:1.6}
+          .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #ea580c;padding-bottom:12px;margin-bottom:18px}
+          .badge{background:#fff7ed;color:#9a3412;border:1px solid #fdba74;padding:4px 10px;border-radius:8px;font-weight:800;font-size:12px}
+          h1{margin:0;font-size:20px} h3{margin:18px 0 8px;font-size:15px;color:#1e293b;border-right:4px solid #ea580c;padding-right:8px}
+          .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:10px;font-size:13px}
+          table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+          th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:right} th{background:#f1f5f9;font-weight:800}
+          pre{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;white-space:pre-wrap;font-family:inherit;font-size:13px}
+          .imgs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px} .imgs img{width:100%;max-height:260px;object-fit:contain;border:1px solid #cbd5e1;border-radius:8px}
+          @media print{.no-print{display:none}}
+        </style></head><body>
+        <div class="hdr">
+          <div>
+            <h1>${isFactory ? "🪚 أمر تقطيع وشريط — مصنع الشيخ" : "🛠️ كارت تشغيل وتسليم الورشة — أحمد كمال"}</h1>
+            <div style="font-size:12px;color:#64748b">سيستم شركة نست هوم • نسخة تشغيل بدون أسعار</div>
+          </div>
+          <div class="badge">${escapeHtml(c.clientCode || "")} • ${new Date().toLocaleDateString("ar-EG")}</div>
+        </div>
+        <div class="meta">
+          <div><strong>العميل:</strong> ${escapeHtml(c.clientName || "—")}</div>
+          <div><strong>ميعاد التسليم:</strong> ${escapeHtml(c.deliveryFrom || "—")} إلى ${escapeHtml(c.deliveryTo || "—")}</div>
+          <div><strong>أكواد الألوان:</strong> ${escapeHtml(ws.color_codes || "حسب العقد")}</div>
+        </div>
+        <h3>📐 مواصفات الوحدات من العقد</h3>
+        <pre>${escapeHtml(ws.specs_summary || nhBuildContractSpecsSummary(c))}</pre>
+        ${boardsHtml}
+        ${cutlistHtml}
+        ${accHtml}
+        ${imgsHtml}
+        ${ws.workshop_notes ? `<h3>📝 ملاحظات التشغيل</h3><pre>${escapeHtml(ws.workshop_notes)}</pre>` : ""}
+        <div class="no-print" style="margin-top:20px;text-align:center">
+          <button onclick="window.print()" style="background:#ea580c;color:#fff;border:none;padding:10px 24px;border-radius:10px;font-weight:800;cursor:pointer;font-size:14px">🖨️ طباعة / حفظ PDF</button>
+        </div>
+        </body></html>`);
+      w.document.close();
+    }
+
+    function nhOpenWorkshopModal(contractId) {
+      const c = archive.find(x => x.id === contractId);
+      if (!c) return;
+      nhEditingWsContractId = contractId;
+      nhEditingWsDraft = JSON.parse(JSON.stringify(nhGetOrInitWsOrder(c)));
+      const modal = document.getElementById("nh-ws-modal");
+      document.getElementById("ws-modal-title").textContent = `🛠️ تجهيز كارت الورشة — ${c.clientName || "عميل"}`;
+      document.getElementById("ws-modal-sub").textContent = `${c.clientCode || ""} • ${c.totalPhysicalUnits || 1} وحدة • تسليم: ${c.deliveryFrom || "—"} إلى ${c.deliveryTo || "—"}`;
+      nhRenderWorkshopModalBody(c);
+      modal.classList.remove("hidden");
+    }
+
+    function nhRenderWorkshopModalBody(c) {
+      const ws = nhEditingWsDraft;
+      const body = document.getElementById("ws-modal-body");
+      if (!body || !ws) return;
+      const isAdmin = nhProfile && nhProfile.role === "admin";
+      const totalUnits = Math.max(1, Number(c.totalPhysicalUnits) || (Array.isArray(c.items) ? c.items.length : 1));
+      const totalBoardsCost = (ws.boards_summary || []).reduce((s, b) => {
+        const sheets = Number(b.sheets) || 0;
+        const price = Number(b.sheetPrice) || 0;
+        const shared = Math.max(1, Number(b.sharedUnits) || 1);
+        const usedByThis = Math.min(shared, Math.max(1, Number(b.contractUnitsShare) || 1));
+        return s + ((sheets * price) * (usedByThis / shared));
+      }, 0);
+      const totalAccCost = (ws.accessories_bom || []).reduce((s, a) => s + ((Number(a.qty) || 0) * (Number(a.unitPrice) || 0)), 0);
+
+      body.innerHTML = `
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة التنفيذ</label>
+            <select id="wsm-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
+              ${NH_WS_STATUSES.map(st => `<option value="${st.key}" ${ws.workshop_status === st.key ? "selected" : ""}>${st.label}</option>`).join("")}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">أكواد الألوان والخامات</label>
+            <input id="wsm-colors" type="text" value="${escapeHtml(ws.color_codes || "")}" placeholder="مثال: AW-705 + شاسيه أبيض" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">مواصفات الوحدات (مسحوبة من العقد)</label>
+          <textarea id="wsm-specs" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml(ws.specs_summary || "")}</textarea>
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-black text-slate-800">🖼️ صور التصميم وملف التقطيع</h4>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-extrabold">
+                📷 رفع صور
+                <input id="wsm-img-input" type="file" accept="image/*" multiple class="hidden" />
+              </label>
+              <label class="cursor-pointer px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold">
+                📄 رفع ملف تقطيع (PDF/CSV)
+                <input id="wsm-cutfile-input" type="file" accept=".pdf,.csv,.txt,.xlsx,.xls" class="hidden" />
+              </label>
+            </div>
+          </div>
+          ${ws.cutlist_file_name ? `
+            <div class="flex items-center justify-between bg-white px-3 py-2 rounded-xl border border-amber-200 text-xs">
+              <span class="font-bold text-amber-900">📎 ملف التقطيع: ${escapeHtml(ws.cutlist_file_name)}</span>
+              <div class="flex items-center gap-2">
+                ${ws.cutlist_file_data ? `<a href="${ws.cutlist_file_data}" download="${escapeHtml(ws.cutlist_file_name)}" class="text-indigo-600 font-extrabold hover:underline">تحميل</a>` : ""}
+                <button type="button" id="wsm-rm-cutfile" class="text-red-600 font-bold">حذف</button>
+              </div>
+            </div>
+          ` : `<p class="text-[11px] text-slate-500 font-bold">يمكنك رفع صور SketchUp أو ملف التقطيع مباشرة هنا.</p>`}
+          ${(ws.drawing_images || []).length ? `
+            <div class="grid grid-cols-3 sm:grid-cols-5 gap-2">
+              ${ws.drawing_images.map((src, idx) => `
+                <div class="relative group rounded-xl overflow-hidden border border-slate-200 bg-white">
+                  <img src="${src}" class="w-full h-20 object-cover" />
+                  <button type="button" data-rm-img="${idx}" class="absolute top-1 left-1 bg-red-600 text-white rounded-full w-5 h-5 text-[10px] font-black">✕</button>
+                </div>
+              `).join("")}
+            </div>
+          ` : ""}
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h4 class="text-xs font-black text-amber-950">🪵 الألواح وتقسيم الألواح المشتركة على الوحدات</h4>
+              <p class="text-[10px] font-bold text-amber-800">لو لوح أبيض مشترك بين 3 وحدات، اكتب «الوحدات المشاركة: 3» عشان يتحسب نصيب العقد ده بالظبط</p>
+            </div>
+            <button type="button" id="wsm-add-board" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-extrabold">+ إضافة لوح</button>
+          </div>
+          <div class="space-y-2" id="wsm-boards-list">
+            ${(ws.boards_summary || []).map((b, i) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-amber-200 text-xs">
+                <input data-bf="boardType" data-bi="${i}" value="${escapeHtml(b.boardType || "")}" placeholder="نوع/لون اللوح (مثلاً شاسيه أبيض)" class="col-span-4 px-2 py-1.5 rounded-lg border border-slate-200 font-bold" />
+                <input data-bf="sheets" data-bi="${i}" type="number" step="0.25" value="${b.sheets || 1}" placeholder="العدد" title="عدد الألواح" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />
+                ${isAdmin ? `<input data-bf="sheetPrice" data-bi="${i}" type="number" value="${b.sheetPrice || 0}" placeholder="سعر اللوح" title="سعر اللوح ج.م" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />` : `<div class="col-span-2 text-center text-[10px] text-slate-400">—</div>`}
+                <input data-bf="sharedUnits" data-bi="${i}" type="number" min="1" value="${b.sharedUnits || 1}" placeholder="مشترك بين" title="إجمالي الوحدات المشاركة في الألواح دي" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />
+                <input data-bf="contractUnitsShare" data-bi="${i}" type="number" min="1" value="${b.contractUnitsShare || 1}" placeholder="نصيب العقد" title="كام وحدة من العقد ده" class="col-span-1 px-1.5 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />
+                <button type="button" data-rm-board="${i}" class="col-span-1 text-red-600 font-black text-center">✕</button>
+              </div>
+            `).join("") || `<p class="text-[11px] text-slate-500 font-bold">اضغط «+ إضافة لوح» لتسجيل ألواح العقد وحساب نصيب كل وحدة.</p>`}
+          </div>
+          ${isAdmin ? `<div class="text-[11px] font-black text-amber-950 flex justify-between pt-1"><span>نصيب هذا العقد من الألواح: ${formatEGP(Math.round(totalBoardsCost))} ج.م</span><span>متوسط الألواح للوحدة (${totalUnits} وحدة): ${formatEGP(Math.round(totalBoardsCost / totalUnits))} ج.م</span></div>` : ""}
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-emerald-50/50 border border-emerald-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-black text-emerald-950">🔩 لستة الإكسسوار (تلقائية من العقد وقابلة للتعديل)</h4>
+            <div class="flex items-center gap-1.5">
+              <button type="button" id="wsm-autogen-acc" class="px-3 py-1.5 rounded-xl bg-white border border-emerald-300 text-emerald-800 hover:bg-emerald-50 text-[11px] font-extrabold">⚙️ إعادة توليد من العقد</button>
+              <button type="button" id="wsm-add-acc" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">+ إضافة إكسسوار</button>
+            </div>
+          </div>
+          <div class="space-y-1.5">
+            ${(ws.accessories_bom || []).map((a, i) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-emerald-200 text-xs">
+                <input data-af="item" data-ai="${i}" value="${escapeHtml(a.item || "")}" placeholder="الصنف (مجرى / مفصلة...)" class="col-span-5 px-2 py-1.5 rounded-lg border border-slate-200 font-bold" />
+                <input data-af="qty" data-ai="${i}" type="number" min="0" value="${a.qty || 1}" placeholder="الكمية" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />
+                ${isAdmin ? `<input data-af="unitPrice" data-ai="${i}" type="number" min="0" value="${a.unitPrice || 0}" placeholder="سعر القطعة" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold text-center" />` : `<div class="col-span-2 text-center text-[10px] text-slate-400">—</div>`}
+                <input data-af="vendor" data-ai="${i}" value="${escapeHtml(a.vendor || "المهندس")}" placeholder="المورد" class="col-span-2 px-2 py-1.5 rounded-lg border border-slate-200 font-bold" />
+                <button type="button" data-rm-acc="${i}" class="col-span-1 text-red-600 font-black text-center">✕</button>
+              </div>
+            `).join("")}
+          </div>
+          ${isAdmin ? `<div class="text-[11px] font-black text-emerald-950">إجمالي الإكسسوار التقديري: ${formatEGP(Math.round(totalAccCost))} ج.م</div>` : ""}
+        </div>
+
+        <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200 space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h4 class="text-xs font-black text-slate-800">🪚 بنود جدول التقطيع (اختياري لطباعة PDF مصنع الشيخ)</h4>
+            <button type="button" id="wsm-add-cutrow" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold">+ إضافة قطعة</button>
+          </div>
+          <div class="space-y-1.5">
+            ${(ws.cutlist_data || []).map((r, i) => `
+              <div class="grid grid-cols-12 gap-1.5 items-center bg-white p-2 rounded-xl border border-slate-200 text-xs">
+                <input data-cf="part" data-ci="${i}" value="${escapeHtml(r.part || "")}" placeholder="اسم القطعة (مثلاً جنب يمين)" class="col-span-4 px-2 py-1 rounded-lg border border-slate-200 font-bold" />
+                <input data-cf="len" data-ci="${i}" value="${escapeHtml(r.len || "")}" placeholder="طول سم" class="col-span-2 px-2 py-1 rounded-lg border border-slate-200 font-bold text-center" />
+                <input data-cf="wid" data-ci="${i}" value="${escapeHtml(r.wid || "")}" placeholder="عرض سم" class="col-span-2 px-2 py-1 rounded-lg border border-slate-200 font-bold text-center" />
+                <input data-cf="qty" data-ci="${i}" value="${escapeHtml(r.qty || "1")}" placeholder="عدد" class="col-span-1 px-1.5 py-1 rounded-lg border border-slate-200 font-bold text-center" />
+                <input data-cf="edge" data-ci="${i}" value="${escapeHtml(r.edge || "")}" placeholder="شريط/لون" class="col-span-2 px-2 py-1 rounded-lg border border-slate-200 font-bold" />
+                <button type="button" data-rm-cut="${i}" class="col-span-1 text-red-600 font-black text-center">✕</button>
+              </div>
+            `).join("")}
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">ملاحظات الورشة والتشطيب</label>
+          <textarea id="wsm-notes" rows="2" placeholder="أي ملاحظات خاصة لأحمد كمال أو مصنع الشيخ..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium">${escapeHtml(ws.workshop_notes || "")}</textarea>
+        </div>
+      `;
+
+      // Bind live modal inputs
+      document.getElementById("wsm-status")?.addEventListener("change", e => { ws.workshop_status = e.target.value; });
+      document.getElementById("wsm-colors")?.addEventListener("input", e => { ws.color_codes = e.target.value; });
+      document.getElementById("wsm-specs")?.addEventListener("input", e => { ws.specs_summary = e.target.value; });
+      document.getElementById("wsm-notes")?.addEventListener("input", e => { ws.workshop_notes = e.target.value; });
+
+      document.getElementById("wsm-img-input")?.addEventListener("change", async (e) => {
+        const files = Array.from(e.target.files || []);
+        for (const f of files.slice(0, 6)) {
+          try {
+            const dataUrl = await nhCompressImageFile(f);
+            ws.drawing_images.push(dataUrl);
+          } catch {}
+        }
+        nhRenderWorkshopModalBody(c);
+      });
+      body.querySelectorAll("[data-rm-img]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          ws.drawing_images.splice(Number(btn.dataset.rmImg), 1);
+          nhRenderWorkshopModalBody(c);
+        });
+      });
+
+      document.getElementById("wsm-cutfile-input")?.addEventListener("change", (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        if (file.size > 2.5 * 1024 * 1024) {
+          showToast("حجم ملف التقطيع كبير (الحد الأقصى 2.5 ميجا)", "error");
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          ws.cutlist_file_name = file.name;
+          ws.cutlist_file_data = reader.result;
+          nhRenderWorkshopModalBody(c);
+        };
+        reader.readAsDataURL(file);
+      });
+      document.getElementById("wsm-rm-cutfile")?.addEventListener("click", () => {
+        ws.cutlist_file_name = "";
+        ws.cutlist_file_data = "";
+        nhRenderWorkshopModalBody(c);
+      });
+
+      document.getElementById("wsm-add-board")?.addEventListener("click", () => {
+        ws.boards_summary.push({ boardType: "", sheets: 1, sheetPrice: 0, sharedUnits: 1, contractUnitsShare: 1, note: "" });
+        nhRenderWorkshopModalBody(c);
+      });
+      body.querySelectorAll("[data-bf]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.bi);
+          const f = inp.dataset.bf;
+          ws.boards_summary[idx][f] = (f === "boardType" || f === "note") ? inp.value : (Number(inp.value) || 0);
+        });
+      });
+      body.querySelectorAll("[data-rm-board]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          ws.boards_summary.splice(Number(btn.dataset.rmBoard), 1);
+          nhRenderWorkshopModalBody(c);
+        });
+      });
+
+      document.getElementById("wsm-autogen-acc")?.addEventListener("click", () => {
+        ws.accessories_bom = nhAutoGenerateAccessoriesFromContract(c);
+        nhRenderWorkshopModalBody(c);
+      });
+      document.getElementById("wsm-add-acc")?.addEventListener("click", () => {
+        ws.accessories_bom.push({ item: "", qty: 1, unitPrice: 0, vendor: "المهندس" });
+        nhRenderWorkshopModalBody(c);
+      });
+      body.querySelectorAll("[data-af]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.ai);
+          const f = inp.dataset.af;
+          ws.accessories_bom[idx][f] = (f === "item" || f === "vendor") ? inp.value : (Number(inp.value) || 0);
+        });
+      });
+      body.querySelectorAll("[data-rm-acc]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          ws.accessories_bom.splice(Number(btn.dataset.rmAcc), 1);
+          nhRenderWorkshopModalBody(c);
+        });
+      });
+
+      document.getElementById("wsm-add-cutrow")?.addEventListener("click", () => {
+        ws.cutlist_data.push({ part: "", len: "", wid: "", qty: "1", edge: "" });
+        nhRenderWorkshopModalBody(c);
+      });
+      body.querySelectorAll("[data-cf]").forEach(inp => {
+        inp.addEventListener("input", () => {
+          const idx = Number(inp.dataset.ci);
+          ws.cutlist_data[idx][inp.dataset.cf] = inp.value;
+        });
+      });
+      body.querySelectorAll("[data-rm-cut]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          ws.cutlist_data.splice(Number(btn.dataset.rmCut), 1);
+          nhRenderWorkshopModalBody(c);
+        });
+      });
+    }
+
+    function nhBindWorkshopEventsOnce() {
+      if (nhWsEventsBound) return;
+      nhWsEventsBound = true;
+      document.getElementById("ws-status-filter")?.addEventListener("change", renderWorkshopView);
+      document.getElementById("ws-search")?.addEventListener("input", renderWorkshopView);
+      const closeModal = () => {
+        document.getElementById("nh-ws-modal")?.classList.add("hidden");
+        nhEditingWsContractId = null;
+        nhEditingWsDraft = null;
+      };
+      document.getElementById("ws-modal-close")?.addEventListener("click", closeModal);
+      document.getElementById("ws-modal-cancel")?.addEventListener("click", closeModal);
+      document.getElementById("ws-modal-save")?.addEventListener("click", async () => {
+        if (!nhEditingWsDraft) return;
+        const ok = await nhSaveWorkshopOrder(nhEditingWsDraft);
+        if (ok) {
+          closeModal();
+          renderWorkshopView();
+        }
+      });
+    }
+
+    function renderWorkshopView() {
+      nhBindWorkshopEventsOnce();
+      const activeContracts = archive.filter(isContractActive);
+      const stFilter = document.getElementById("ws-status-filter")?.value || "all";
+      const q = (document.getElementById("ws-search")?.value || "").trim().toLowerCase();
+
+      const counts = { pending: 0, cutting: 0, assembling: 0, ready: 0, delivered: 0 };
+      const enriched = activeContracts.map(c => {
+        const ws = nhGetOrInitWsOrder(c);
+        if (counts.hasOwnProperty(ws.workshop_status)) counts[ws.workshop_status]++;
+        return { c, ws };
+      });
+
+      const kpiEl = document.getElementById("ws-kpi-strip");
+      if (kpiEl) {
+        kpiEl.innerHTML = NH_WS_STATUSES.map(st => `
+          <div class="p-3 rounded-xl border ${st.cls} text-center">
+            <div class="text-[11px] font-extrabold">${st.label}</div>
+            <div class="text-xl font-black mt-0.5">${counts[st.key] || 0}</div>
+          </div>
+        `).join("");
+      }
+
+      const filtered = enriched.filter(({ c, ws }) => {
+        if (stFilter !== "all" && ws.workshop_status !== stFilter) return false;
+        if (q) {
+          const hay = `${c.clientName || ""} ${c.clientCode || ""} ${ws.color_codes || ""}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const listEl = document.getElementById("ws-orders-list");
+      if (!listEl) return;
+      if (!filtered.length) {
+        listEl.innerHTML = `<div class="bg-white rounded-2xl border border-slate-200 p-10 text-center text-sm font-bold text-slate-500">لا توجد أوامر تشغيل مطابقة حالياً</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(({ c, ws }) => {
+        const stObj = NH_WS_STATUSES.find(x => x.key === ws.workshop_status) || NH_WS_STATUSES[0];
+        const imgCount = (ws.drawing_images || []).length;
+        const accCount = (ws.accessories_bom || []).length;
+        const boardCount = (ws.boards_summary || []).length;
+        return `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="text-base font-black text-ink-900">${escapeHtml(c.clientName || "عميل")}</span>
+                  <span class="text-[11px] font-mono font-bold bg-slate-100 text-slate-700 px-2 py-0.5 rounded">${escapeHtml(c.clientCode || "")}</span>
+                  <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${stObj.cls}">${stObj.label}</span>
+                </div>
+                <p class="text-xs font-bold text-slate-500 mt-1">
+                  📅 التسليم: ${escapeHtml(c.deliveryFrom || "—")} إلى ${escapeHtml(c.deliveryTo || "—")} • الوحدات: ${c.totalPhysicalUnits || 1} • ألوان: ${escapeHtml(ws.color_codes || "حسب العقد")}
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-ws-edit="${c.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm">✏️ تجهيز / تعديل الكارت</button>
+                <button type="button" data-ws-pdf-kamal="${c.id}" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">📄 PDF أحمد كمال</button>
+                <button type="button" data-ws-pdf-factory="${c.id}" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">🪚 PDF مصنع الشيخ</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-2.5 text-xs">
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="font-black text-slate-700 mb-1">📐 الوحدات</div>
+                <div class="text-[11px] text-slate-600 whitespace-pre-line leading-relaxed">${escapeHtml(ws.specs_summary || nhBuildContractSpecsSummary(c))}</div>
+              </div>
+              <div class="p-3 rounded-xl bg-amber-50/40 border border-amber-200">
+                <div class="font-black text-amber-950 mb-1">🪵 التقطيع والألواح (${boardCount})</div>
+                <div class="text-[11px] text-amber-900 font-bold">
+                  ${ws.cutlist_file_name ? `📎 ${escapeHtml(ws.cutlist_file_name)}<br>` : ""}
+                  ${boardCount ? ws.boards_summary.map(b => `• ${escapeHtml(b.boardType || "لوح")}: ${b.sheets || 0} لوح${Number(b.sharedUnits) > 1 ? ` (مشترك على ${b.sharedUnits})` : ""}`).join("<br>") : "لم يُدخل بيان ألواح بعد"}
+                </div>
+              </div>
+              <div class="p-3 rounded-xl bg-emerald-50/40 border border-emerald-200">
+                <div class="font-black text-emerald-950 mb-1">🔩 الإكسسوار (${accCount} صنف) • 🖼️ ${imgCount} صورة</div>
+                <div class="text-[11px] text-emerald-900 font-bold">
+                  ${accCount ? ws.accessories_bom.slice(0, 4).map(a => `• ${escapeHtml(a.item)}: ${a.qty}`).join("<br>") : "اضغط تجهيز لتوليد الإكسسوار"}
+                </div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-slate-100">
+              <span class="text-[11px] font-extrabold text-slate-500 ml-1">تحديث المرحلة سريعاً:</span>
+              ${NH_WS_STATUSES.map(st => `
+                <button type="button" data-ws-quick-st="${c.id}:${st.key}" class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold border transition-all ${ws.workshop_status === st.key ? st.cls + ' ring-2 ring-offset-1 ring-slate-400' : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'}">${st.label}</button>
+              `).join("")}
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      listEl.querySelectorAll("[data-ws-edit]").forEach(b => b.addEventListener("click", () => nhOpenWorkshopModal(b.dataset.wsEdit)));
+      listEl.querySelectorAll("[data-ws-pdf-kamal]").forEach(b => b.addEventListener("click", () => nhPrintWorkshopPdf(b.dataset.wsPdfKamal, "kamal")));
+      listEl.querySelectorAll("[data-ws-pdf-factory]").forEach(b => b.addEventListener("click", () => nhPrintWorkshopPdf(b.dataset.wsPdfFactory, "factory")));
+      listEl.querySelectorAll("[data-ws-quick-st]").forEach(b => {
+        b.addEventListener("click", async () => {
+          const [cid, newSt] = b.dataset.wsQuickSt.split(":");
+          const c = archive.find(x => x.id === cid);
+          if (!c) return;
+          const ws = nhGetOrInitWsOrder(c);
+          ws.workshop_status = newSt;
+          await nhSaveWorkshopOrder(ws);
+          renderWorkshopView();
+        });
+      });
+    }
+
+    // ==================== ACCOUNTS & TREASURY MODULE ====================
+    function nhCalcContractCollected(c) {
+      const ps = getContractPaymentStatus(c);
+      let col = 0;
+      if (ps.p1Paid) col += ps.p1Amt;
+      if (ps.p2Paid) col += ps.p2Amt;
+      if (ps.p3Paid) col += ps.p3Amt;
+      return Math.round(col);
+    }
+
+    function nhCalcContractCostSummary(c) {
+      const saved = nhContractCosts[c.id] || {};
+      const linkedOut = nhTreasuryTx.filter(t => t.contract_id === c.id && t.tx_type === "out");
+      const sumCat = (cat) => linkedOut.filter(t => t.category === cat).reduce((s, t) => s + (Number(t.amount) || 0), 0);
+
+      // Pull workshop boards estimate if no manual/treasury boards cost yet
+      const ws = nhWorkshopOrders[c.id];
+      const wsBoardsEst = ws && Array.isArray(ws.boards_summary)
+        ? ws.boards_summary.reduce((s, b) => s + ((Number(b.sheets) || 0) * (Number(b.sheetPrice) || 0) * (Math.max(1, Number(b.contractUnitsShare) || 1) / Math.max(1, Number(b.sharedUnits) || 1))), 0)
+        : 0;
+      const wsAccEst = ws && Array.isArray(ws.accessories_bom)
+        ? ws.accessories_bom.reduce((s, a) => s + ((Number(a.qty) || 0) * (Number(a.unitPrice) || 0)), 0)
+        : 0;
+
+      const boards = sumCat("boards") || Number(saved.materials_cost) || Math.round(wsBoardsEst);
+      const accessories = sumCat("accessories") || Number(saved.standalone_buy_cost) || Math.round(wsAccEst);
+      const cuttingAndLabor = sumCat("cutting_factory") + sumCat("labor") + (sumCat("cutting_factory") + sumCat("labor") === 0 ? (Number(saved.labor_cost) || 0) : 0);
+      const transport = sumCat("tricycle_transport") || Number(saved.shipping_cost) || 0;
+      const suppliesOther = sumCat("supplies") + sumCat("other") + ((sumCat("supplies") + sumCat("other")) === 0 ? (Number(saved.other_cost) || 0) : 0);
+
+      const totalCost = Math.round(boards + accessories + cuttingAndLabor + transport + suppliesOther);
+      const revenue = Math.round(Number(c.grandTotal) || 0);
+      const profit = revenue - totalCost;
+      const marginPct = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
+      const units = Math.max(1, Number(c.totalPhysicalUnits) || 1);
+      return { boards, accessories, cuttingAndLabor, transport, suppliesOther, totalCost, revenue, profit, marginPct, costPerUnit: Math.round(totalCost / units), units };
+    }
+
+    async function nhAddTreasuryTx(tx) {
+      const payload = {
+        tx_date: tx.tx_date || formatDateISO(new Date()),
+        tx_type: tx.tx_type === "in" ? "in" : "out",
+        category: tx.category || "other",
+        contract_id: tx.contract_id || null,
+        vendor_name: tx.vendor_name || "",
+        amount: Math.max(0, Number(tx.amount) || 0),
+        notes: tx.notes || "",
+        created_by: nhProfile ? nhProfile.id : null,
+        created_by_name: nhProfile ? (nhProfile.full_name || nhProfile.username) : ""
+      };
+      if (payload.amount <= 0) {
+        showToast("يرجى إدخال مبلغ صحيح أكبر من صفر", "error");
+        return false;
+      }
+      const client = getSupabaseClient();
+      if (client) {
+        const { data, error } = await client.from("nh_treasury_transactions").insert(payload).select().single();
+        if (error) {
+          showToast(`تعذر حفظ الحركة في الخزنة: ${error.message}`, "error");
+          return false;
+        }
+        if (data) nhTreasuryTx.unshift(data);
+      } else {
+        nhTreasuryTx.unshift({ id: Date.now(), ...payload });
+      }
+      safeSave("nh_treasury_tx_v1", nhTreasuryTx);
+      showToast("تم تسجيل الحركة في الخزنة بنجاح ✓");
+      renderAccountsView();
+      return true;
+    }
+
+    async function nhDeleteTreasuryTx(txId) {
+      const client = getSupabaseClient();
+      if (client) {
+        const { error } = await client.from("nh_treasury_transactions").delete().eq("id", txId);
+        if (error) {
+          showToast(`تعذر حذف الحركة: ${error.message}`, "error");
+          return;
+        }
+      }
+      nhTreasuryTx = nhTreasuryTx.filter(t => String(t.id) !== String(txId));
+      safeSave("nh_treasury_tx_v1", nhTreasuryTx);
+      showToast("تم حذف الحركة من الخزنة");
+      renderAccountsView();
+    }
+
+    function nhBindAccEventsOnce() {
+      if (nhAccEventsBound) return;
+      nhAccEventsBound = true;
+      document.querySelectorAll(".acc-subtab-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          nhActiveAccTab = btn.dataset.accTab || "treasury";
+          renderAccountsView();
+        });
+      });
+    }
+
+    function renderAccountsView() {
+      if (!nhProfile || (nhProfile.role !== "admin" && nhProfile.role !== "accounts")) return;
+      nhBindAccEventsOnce();
+
+      document.querySelectorAll(".acc-subtab-btn").forEach(btn => {
+        const on = btn.dataset.accTab === nhActiveAccTab;
+        btn.className = on
+          ? "acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-emerald-600 text-white border-emerald-600 shadow-sm"
+          : "acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+      });
+
+      const activeContracts = archive.filter(isContractActive);
+      const totalContractRevenue = activeContracts.reduce((s, c) => s + (Number(c.grandTotal) || 0), 0);
+      const totalContractCollected = activeContracts.reduce((s, c) => s + nhCalcContractCollected(c), 0);
+      const totalRemaining = Math.max(0, totalContractRevenue - totalContractCollected);
+
+      const manualIn = nhTreasuryTx.filter(t => t.tx_type === "in").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalOut = nhTreasuryTx.filter(t => t.tx_type === "out").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const totalIn = totalContractCollected + manualIn;
+      const treasuryBalance = totalIn - totalOut;
+
+      const kpiEl = document.getElementById("acc-kpi-strip");
+      if (kpiEl) {
+        kpiEl.innerHTML = `
+          <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200">
+            <div class="text-[11px] font-extrabold text-emerald-800">🏦 صافي رصيد الخزنة الحالي</div>
+            <div class="text-xl font-black text-emerald-950 mt-1">${formatEGP(treasuryBalance)} ج.م</div>
+            <div class="text-[10px] font-bold text-emerald-700 mt-0.5">وارد ${formatEGP(totalIn)} − منصرف ${formatEGP(totalOut)}</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200">
+            <div class="text-[11px] font-extrabold text-blue-800">💰 إجمالي المحصّل من العقود</div>
+            <div class="text-xl font-black text-blue-950 mt-1">${formatEGP(totalContractCollected)} ج.م</div>
+            <div class="text-[10px] font-bold text-blue-700 mt-0.5">من إجمالي عقود ${formatEGP(totalContractRevenue)} ج.م</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
+            <div class="text-[11px] font-extrabold text-rose-800">🧾 إجمالي المصروفات والفواتير</div>
+            <div class="text-xl font-black text-rose-950 mt-1">${formatEGP(totalOut)} ج.م</div>
+            <div class="text-[10px] font-bold text-rose-700 mt-0.5">${nhTreasuryTx.filter(t => t.tx_type === "out").length} حركة صرف مسجّلة</div>
+          </div>
+          <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
+            <div class="text-[11px] font-extrabold text-amber-800">⏳ دفعات متبقية عند العملاء</div>
+            <div class="text-xl font-black text-amber-950 mt-1">${formatEGP(totalRemaining)} ج.م</div>
+            <div class="text-[10px] font-bold text-amber-700 mt-0.5">على ${activeContracts.length} عقد مفعّل</div>
+          </div>
+        `;
+      }
+
+      const panel = document.getElementById("acc-panel-body");
+      if (!panel) return;
+
+      if (nhActiveAccTab === "treasury") {
+        const ctrOpts = activeContracts.map(c => `<option value="${c.id}">${escapeHtml(c.clientName)} (${escapeHtml(c.clientCode || "")})</option>`).join("");
+        panel.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-black text-ink-900">➕ تسجيل حركة خزنة جديدة (مصروف / فاتورة / وارد)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
+              <select id="tx-type" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                <option value="out">📤 منصرف (فاتورة / مصروف)</option>
+                <option value="in">📥 وارد إضافي للخزنة</option>
+              </select>
+              <select id="tx-cat" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                ${NH_TX_CATEGORIES.map(cat => `<option value="${cat.key}">${cat.label}</option>`).join("")}
+              </select>
+              <select id="tx-contract" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                <option value="">مصروف عام (غير مربوط بعقد)</option>
+                ${ctrOpts}
+              </select>
+              <input id="tx-vendor" type="text" placeholder="المورد (نور الدين / المهندس / الشيخ)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+              <input id="tx-amount" type="number" min="1" placeholder="المبلغ (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-black" />
+              <input id="tx-date" type="date" value="${formatDateISO(new Date())}" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            </div>
+            <div class="flex flex-col sm:flex-row gap-2">
+              <input id="tx-notes" type="text" placeholder="تفاصيل الفاتورة أو المصروف (مثلاً: 4 ألواح كيميت أبيض + نقل تروسيكل للشيخ)..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs font-medium" />
+              <button type="button" id="btn-save-tx" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">💾 تسجيل في الخزنة</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-black text-ink-900">📜 سجل حركات الخزنة (${nhTreasuryTx.length} حركة يدوية + دفعات العقود التلقائية)</h3>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
+                    <th class="p-2.5">التاريخ</th>
+                    <th class="p-2.5">النوع</th>
+                    <th class="p-2.5">البند</th>
+                    <th class="p-2.5">العقد المربوط</th>
+                    <th class="p-2.5">المورد / الجهة</th>
+                    <th class="p-2.5">المبلغ</th>
+                    <th class="p-2.5">البيان</th>
+                    <th class="p-2.5">بواسطة</th>
+                    <th class="p-2.5"></th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${nhTreasuryTx.map(t => {
+                    const ctr = t.contract_id ? archive.find(x => x.id === t.contract_id) : null;
+                    const isIn = t.tx_type === "in";
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 font-mono text-[11px]">${escapeHtml(t.tx_date || "")}</td>
+                        <td class="p-2.5"><span class="px-2 py-0.5 rounded-full text-[10px] font-black ${isIn ? 'bg-emerald-100 text-emerald-800' : 'bg-rose-100 text-rose-800'}">${isIn ? "وارد +" : "منصرف −"}</span></td>
+                        <td class="p-2.5 font-bold">${escapeHtml(nhGetTxCatLabel(t.category))}</td>
+                        <td class="p-2.5 font-bold text-indigo-700">${ctr ? escapeHtml(ctr.clientName) : "عام"}</td>
+                        <td class="p-2.5 font-bold">${escapeHtml(t.vendor_name || "—")}</td>
+                        <td class="p-2.5 font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(t.amount)} ج.م</td>
+                        <td class="p-2.5 text-slate-600">${escapeHtml(t.notes || "—")}</td>
+                        <td class="p-2.5 text-[11px] text-slate-500">${escapeHtml(t.created_by_name || "—")}</td>
+                        <td class="p-2.5"><button type="button" data-del-tx="${t.id}" class="text-red-600 hover:underline font-bold text-[11px]">حذف</button></td>
+                      </tr>
+                    `;
+                  }).join("") || `<tr><td colspan="9" class="p-6 text-center text-slate-400 font-bold">لم يتم تسجيل مصاريف بعد — دفعات العقود المحصّلة (${formatEGP(totalContractCollected)} ج.م) محسوبة تلقائياً في رصيد الخزنة.</td></tr>`}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        `;
+
+        const catSel = document.getElementById("tx-cat");
+        const vendorInp = document.getElementById("tx-vendor");
+        catSel?.addEventListener("change", () => {
+          const found = NH_TX_CATEGORIES.find(x => x.key === catSel.value);
+          if (found && found.defaultVendor && !vendorInp.value) vendorInp.value = found.defaultVendor;
+        });
+        document.getElementById("btn-save-tx")?.addEventListener("click", () => {
+          nhAddTreasuryTx({
+            tx_type: document.getElementById("tx-type")?.value,
+            category: document.getElementById("tx-cat")?.value,
+            contract_id: document.getElementById("tx-contract")?.value || null,
+            vendor_name: document.getElementById("tx-vendor")?.value.trim(),
+            amount: document.getElementById("tx-amount")?.value,
+            tx_date: document.getElementById("tx-date")?.value,
+            notes: document.getElementById("tx-notes")?.value.trim()
+          });
+        });
+        panel.querySelectorAll("[data-del-tx]").forEach(b => {
+          b.addEventListener("click", () => {
+            if (confirm("حذف هذه الحركة من الخزنة؟")) nhDeleteTreasuryTx(b.dataset.delTx);
+          });
+        });
+      } else if (nhActiveAccTab === "costing") {
+        panel.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-black text-ink-900">📊 كشف تكلفة وأرباح كل عقد (مربوط تلقائياً بالورشة وفواتير الخزنة)</h3>
+            <div class="overflow-x-auto">
+              <table class="w-full text-xs text-right border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold">
+                    <th class="p-2.5">العميل / الكود</th>
+                    <th class="p-2.5">سعر العقد</th>
+                    <th class="p-2.5">ألواح</th>
+                    <th class="p-2.5">إكسسوار</th>
+                    <th class="p-2.5">تقطيع/مصنعية</th>
+                    <th class="p-2.5">تروسيكل/نقل</th>
+                    <th class="p-2.5">مستلزمات/أخرى</th>
+                    <th class="p-2.5">إجمالي التكلفة</th>
+                    <th class="p-2.5">تكلفة الوحدة</th>
+                    <th class="p-2.5">صافي الربح</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${activeContracts.map(c => {
+                    const cs = nhCalcContractCostSummary(c);
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="p-2.5 font-extrabold text-ink-900">${escapeHtml(c.clientName)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(c.clientCode || "")})</span><div class="text-[10px] text-slate-500">${cs.units} وحدة</div></td>
+                        <td class="p-2.5 font-black text-brand-600">${formatEGP(cs.revenue)}</td>
+                        <td class="p-2.5 font-bold">${formatEGP(cs.boards)}</td>
+                        <td class="p-2.5 font-bold">${formatEGP(cs.accessories)}</td>
+                        <td class="p-2.5 font-bold">${formatEGP(cs.cuttingAndLabor)}</td>
+                        <td class="p-2.5 font-bold">${formatEGP(cs.transport)}</td>
+                        <td class="p-2.5 font-bold">${formatEGP(cs.suppliesOther)}</td>
+                        <td class="p-2.5 font-black text-rose-700">${formatEGP(cs.totalCost)}</td>
+                        <td class="p-2.5 font-bold text-slate-700">${formatEGP(cs.costPerUnit)}</td>
+                        <td class="p-2.5 font-black ${cs.profit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(cs.profit)} ج.م <span class="text-[10px]">(${cs.marginPct}%)</span></td>
+                      </tr>
+                    `;
+                  }).join("")}
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] font-bold text-slate-500">💡 أي فاتورة ألواح أو إكسسوار أو تقطيع أو تروسيكل بتتسجل في تبويب «الخزنة اليومية» ومربوطة بعقد بتسمّع هنا فوراً وتحدّث تكلفة الوحدة وصافي الربح تلقائياً.</p>
+          </div>
+        `;
+      } else {
+        panel.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+            <h3 class="text-sm font-black text-ink-900">💳 متابعة الدفعات المتبقية عند العملاء</h3>
+            <div class="space-y-2.5">
+              ${activeContracts.map(c => {
+                const ps = getContractPaymentStatus(c);
+                const collected = nhCalcContractCollected(c);
+                const rem = Math.max(0, (Number(c.grandTotal) || 0) - collected);
+                return `
+                  <div class="p-3.5 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <div class="text-sm font-black text-ink-900">${escapeHtml(c.clientName)} <span class="text-xs font-mono text-slate-500">(${escapeHtml(c.clientCode || "")})</span></div>
+                      <div class="text-xs font-bold text-slate-600 mt-0.5">الإجمالي: ${formatEGP(c.grandTotal)} ج.م • المحصّل: <span class="text-emerald-700">${formatEGP(collected)} ج.م</span> • المتبقي: <span class="text-amber-700">${formatEGP(rem)} ج.م</span></div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2 text-xs">
+                      <span class="px-2.5 py-1.5 rounded-lg font-bold ${ps.p2Paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">دفعة 2 (${formatEGP(ps.p2Amt)}): ${ps.p2Paid ? "✅ مدفوعة" : `⏳ ${ps.p2Due || "مستحقة"}`}</span>
+                      <span class="px-2.5 py-1.5 rounded-lg font-bold ${ps.p3Paid ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-900'}">دفعة 3 (${formatEGP(ps.p3Amt)}): ${ps.p3Paid ? "✅ مدفوعة" : `⏳ ${ps.p3Due || "مستحقة"}`}</span>
+                    </div>
+                  </div>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }
+    }
+
   </script>
 </body>
 </html>
