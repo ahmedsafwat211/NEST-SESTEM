@@ -2932,8 +2932,8 @@ notify pgrst, 'reload schema';</pre>
       if (role === "admin") return ["builder", "quote", "crm", "opportunities", "designs", "contract", "archive", "analytics", "workshop", "accounts", "admin"];
       if (role === "supervisor") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive", "analytics"];
       if (role === "sales") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive"];
-      if (role === "workshop") return ["workshop"];
-      if (role === "accounts") return ["accounts"];
+      if (role === "workshop") return ["archive", "contract", "workshop"];
+      if (role === "accounts") return ["archive", "contract", "accounts"];
       return [];
     }
 
@@ -2947,6 +2947,11 @@ notify pgrst, 'reload schema';</pre>
         const t = btn.dataset.tab;
         if (!t) return;
         btn.classList.toggle("hidden", !allowed.includes(t));
+      });
+      const isOpsReadOnly = (role === "workshop" || role === "accounts");
+      ["btn-back-to-builder", "btn-save-draft-from-preview", "btn-save-from-preview"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", isOpsReadOnly);
       });
 
       // Hide admin lock/return button for admin (since login handles roles cleanly)
@@ -3300,8 +3305,8 @@ notify pgrst, 'reload schema';</pre>
         nhApplyRoleVisibility();
         await cloudPullAll(true);
 
-        const defaultTab = prof.role === "workshop" ? "workshop"
-          : prof.role === "accounts" ? "accounts"
+        const defaultTab = prof.role === "workshop" ? "archive"
+          : prof.role === "accounts" ? "archive"
           : prof.role === "sales" ? "crm"
           : "crm";
         activeAdminSubtab = "team";
@@ -3566,7 +3571,7 @@ notify pgrst, 'reload schema';</pre>
 
         if (client && nhProfile) {
           const recentlyEditedArchive = (Date.now() - lastLocalArchiveWriteAt) < 8000;
-          if (!isPushingArchive && !recentlyEditedArchive && (nhProfile.role === "admin" || nhProfile.role === "supervisor" || nhProfile.role === "sales" || nhProfile.role === "accounts")) {
+          if (!isPushingArchive && !recentlyEditedArchive && (nhProfile.role === "admin" || nhProfile.role === "supervisor" || nhProfile.role === "sales" || nhProfile.role === "accounts" || nhProfile.role === "workshop")) {
             const { data: ctrRows, error: ctrErr } = await client
               .from("nh_contracts")
               .select("*")
@@ -6040,31 +6045,39 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function renderArchive() {
+      const isWorkshopRole = Boolean(nhProfile && nhProfile.role === "workshop");
+      const isAccountsRole = Boolean(nhProfile && nhProfile.role === "accounts");
+      const isOpsContractsOnly = isWorkshopRole || isAccountsRole;
       const activeOnly = archive.filter(isContractActive);
       const draftsOnly = archive.filter(c => !isContractActive(c));
+      if (isOpsContractsOnly) archiveStatusFilter = "active";
       const tabsEl = document.getElementById("archive-status-tabs");
       if (tabsEl) {
-        const mkTab = (val, label, activeCls) => {
-          const on = archiveStatusFilter === val;
-          return `<button type="button" data-arch-filter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${on ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
-        };
-        tabsEl.innerHTML = [
-          mkTab("all", `الكل (${archive.length})`, "bg-ink-900 text-white border-ink-900 shadow-sm"),
-          mkTab("active", `✅ عقود مُفعّلة (${activeOnly.length})`, "bg-emerald-600 text-white border-emerald-600 shadow-sm"),
-          mkTab("draft", `📝 مسودات بانتظار التحويل (${draftsOnly.length})`, "bg-amber-500 text-white border-amber-500 shadow-sm")
-        ].join("");
-        tabsEl.querySelectorAll("[data-arch-filter]").forEach(b => {
-          b.addEventListener("click", () => {
-            archiveStatusFilter = b.dataset.archFilter || "all";
-            renderArchive();
+        if (isOpsContractsOnly) {
+          tabsEl.innerHTML = `<span class="px-3 py-1.5 rounded-xl text-xs font-extrabold border bg-emerald-600 text-white border-emerald-600 shadow-sm">✅ العقود المُفعّلة (${activeOnly.length})</span>`;
+        } else {
+          const mkTab = (val, label, activeCls) => {
+            const on = archiveStatusFilter === val;
+            return `<button type="button" data-arch-filter="${val}" class="px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all border ${on ? activeCls : 'bg-slate-50 text-slate-600 border-slate-200 hover:bg-slate-100'}">${label}</button>`;
+          };
+          tabsEl.innerHTML = [
+            mkTab("all", `الكل (${archive.length})`, "bg-ink-900 text-white border-ink-900 shadow-sm"),
+            mkTab("active", `✅ عقود مُفعّلة (${activeOnly.length})`, "bg-emerald-600 text-white border-emerald-600 shadow-sm"),
+            mkTab("draft", `📝 مسودات بانتظار التحويل (${draftsOnly.length})`, "bg-amber-500 text-white border-amber-500 shadow-sm")
+          ].join("");
+          tabsEl.querySelectorAll("[data-arch-filter]").forEach(b => {
+            b.addEventListener("click", () => {
+              archiveStatusFilter = b.dataset.archFilter || "all";
+              renderArchive();
+            });
           });
-        });
+        }
       }
 
       const q = (document.getElementById("archive-search").value || "").trim().toLowerCase();
       const filtered = archive.filter(c => {
-        if (archiveStatusFilter === "active" && !isContractActive(c)) return false;
-        if (archiveStatusFilter === "draft" && isContractActive(c)) return false;
+        if ((isOpsContractsOnly || archiveStatusFilter === "active") && !isContractActive(c)) return false;
+        if (!isOpsContractsOnly && archiveStatusFilter === "draft" && isContractActive(c)) return false;
         return (
           (c.clientName || "").toLowerCase().includes(q) ||
           (c.clientCode || "").toLowerCase().includes(q) ||
@@ -6085,7 +6098,7 @@ notify pgrst, 'reload schema';</pre>
       const pendingContracts = archive.filter(c => c.isLowerThanSystem && c.approvalStatus !== "approved");
       const pendingBanner = document.getElementById("archive-pending-banner");
       if (pendingBanner) {
-        if (pendingContracts.length > 0) {
+        if (!isOpsContractsOnly && pendingContracts.length > 0) {
           pendingBanner.classList.remove("hidden");
           pendingBanner.innerHTML = `
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -6132,7 +6145,7 @@ notify pgrst, 'reload schema';</pre>
           ? `<span class="text-[11px] font-black bg-sky-600 text-white px-2.5 py-0.5 rounded-full">📈 أعلى من السيستم (+${formatEGP(c.priceDelta || 0)} ج.م)</span>`
           : "";
 
-        const internalNoteBox = c.hasCustomPrice ? `
+        const internalNoteBox = (!isOpsContractsOnly && c.hasCustomPrice) ? `
           <div class="mt-2.5 p-2.5 rounded-xl bg-white border border-slate-200 text-xs space-y-1">
             <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-600">
               <span>السعر الرسمي: <strong class="text-ink-900">${formatEGP(c.systemGrandTotal || c.grandTotal)} ج.م</strong> ← المتفق عليه: <strong class="${c.isLowerThanSystem ? 'text-red-600' : 'text-sky-700'}">${formatEGP(c.grandTotal)} ج.م</strong> (${(c.priceDelta || 0) > 0 ? '+' : ''}${formatEGP(c.priceDelta || 0)} ج.م)</span>
@@ -6170,10 +6183,10 @@ notify pgrst, 'reload schema';</pre>
                 <div class="text-[11px] text-slate-500 font-bold">${c.totalPhysicalUnits} وحدة ${c.discountPercent ? `• خصم ${c.discountPercent}%` : ""}</div>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
-                ${isDraftCtr ? `<button type="button" data-activate-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">✅ تفعيل العقد (تم التحويل)</button>` : ""}
-                <button type="button" data-open-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-bold">${isPending || isRejected ? "معاينة / اعتماد" : "فتح PDF"}</button>
-                <button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>
-                <button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>
+                ${(!isOpsContractsOnly && isDraftCtr) ? `<button type="button" data-activate-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">✅ تفعيل العقد (تم التحويل)</button>` : ""}
+                <button type="button" data-open-ctr="${c.id}" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm">${(!isOpsContractsOnly && (isPending || isRejected)) ? "معاينة / اعتماد" : "📄 فتح / تحميل PDF"}</button>
+                ${!isOpsContractsOnly ? `<button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>` : ""}
+                ${(!isOpsContractsOnly && (!nhProfile || nhProfile.role !== "supervisor")) ? `<button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>` : ""}
               </div>
             </div>
           </div>
@@ -6203,14 +6216,14 @@ notify pgrst, 'reload schema';</pre>
                     <div class="font-black">الدفعة الثانية (${ps.p2Pct}%): ${formatEGP(ps.p2Amt)} ج.م ${ps.p2Due ? `<span dir="ltr" class="font-mono text-[10px]">(${ps.p2Due})</span>` : ""}</div>
                     <div class="font-bold">${ps.p2Alarm.text}</div>
                   </div>
-                  <button type="button" data-toggle-pay="${c.id}:p2" class="px-2.5 py-1.5 rounded-lg ${ps.p2Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p2Paid ? "تراجع" : "✅ تم الدفع"}</button>
+                  ${!isWorkshopRole ? `<button type="button" data-toggle-pay="${c.id}:p2" class="px-2.5 py-1.5 rounded-lg ${ps.p2Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p2Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
                 </div>
                 <div class="p-2 rounded-xl border ${pillCls(ps.p3Alarm.level)} flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-black">الدفعة الأخيرة (${ps.p3Pct}%): ${formatEGP(ps.p3Amt)} ج.م ${ps.p3Due ? `<span dir="ltr" class="font-mono text-[10px]">(${ps.p3Due})</span>` : ""}</div>
                     <div class="font-bold">${ps.p3Alarm.text}</div>
                   </div>
-                  <button type="button" data-toggle-pay="${c.id}:p3" class="px-2.5 py-1.5 rounded-lg ${ps.p3Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p3Paid ? "تراجع" : "✅ تم الدفع"}</button>
+                  ${!isWorkshopRole ? `<button type="button" data-toggle-pay="${c.id}:p3" class="px-2.5 py-1.5 rounded-lg ${ps.p3Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p3Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
                 </div>
               </div>
             `;
