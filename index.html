@@ -275,7 +275,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v45</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v46</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1220,7 +1220,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v45)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v46)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2285,6 +2285,15 @@
 alter table public.nest_home_store enable row level security;
 revoke all on table public.nest_home_store from anon;
 grant select, insert, update on table public.nest_home_store to authenticated;
+drop policy if exists "nh_store_auth_read" on public.nest_home_store;
+create policy "nh_store_auth_read" on public.nest_home_store
+  for select to authenticated
+  using (exists (select 1 from public.nh_profiles p where p.id = auth.uid()));
+drop policy if exists "nh_store_admin_write" on public.nest_home_store;
+create policy "nh_store_admin_write" on public.nest_home_store
+  for all to authenticated
+  using (exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role = 'admin'))
+  with check (exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role = 'admin'));
 notify pgrst, 'reload schema';</pre>
             </div>
 
@@ -5324,25 +5333,12 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function unlockAdminWithPinPrompt(onSuccess) {
-      if (isAdminUnlocked) {
-        if (typeof onSuccess === "function") onSuccess();
-        return true;
-      }
-      const pin = prompt("أدخل رمز PIN الإدارة للفتح:");
-      if (pin === null) return false;
-      if (pin.trim() === String(config.adminPin || "1234")) {
+      if (nhProfile && nhProfile.role === "admin") {
         isAdminUnlocked = true;
-        const badge = document.getElementById("mode-badge");
-        if (badge) {
-          badge.className = "hidden sm:flex items-center gap-1.5 text-xs font-extrabold px-2.5 py-1.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300";
-          badge.innerHTML = `<i data-lucide="shield-check" class="w-3.5 h-3.5"></i><span>وضع الإدارة</span>`;
-        }
-        if (typeof lucide !== "undefined") lucide.createIcons();
-        showToast("✅ تم فتح صلاحية الإدارة بنجاح", "success");
         if (typeof onSuccess === "function") onSuccess();
         return true;
       }
-      showToast("رمز PIN الإدارة غير صحيح", "error");
+      showToast("صلاحية الإدارة مقتصرة على حساب الأدمن فقط", "error");
       return false;
     }
 
@@ -5372,13 +5368,7 @@ notify pgrst, 'reload schema';</pre>
       } else {
         repEl.disabled = true;
         hintEl.className = "text-[10px] font-bold text-amber-800 mt-1 flex items-center justify-between gap-1";
-        hintEl.innerHTML = `
-          <span>🔒 مقفول لصاحب الكارت (متابَع خلال 48 س)</span>
-          <button type="button" id="btn-crm-rep-pin-unlock" class="underline text-ink-900 hover:text-brand-600 font-black shrink-0">🔑 فك بالـ PIN</button>
-        `;
-        document.getElementById("btn-crm-rep-pin-unlock")?.addEventListener("click", () => {
-          unlockAdminWithPinPrompt(() => updateCrmRepLockUI(lead));
-        });
+        hintEl.innerHTML = `<span>🔒 مقفول لصاحب الكارت (متابَع خلال 48 س — التعديل للأدمن فقط)</span>`;
       }
     }
 
@@ -5420,13 +5410,9 @@ notify pgrst, 'reload schema';</pre>
             </div>
             <div class="flex flex-wrap items-center gap-2 shrink-0">
               <button type="button" id="btn-builder-go-crm" class="px-3.5 py-2 rounded-xl bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm">👥 الذهاب للمتابعة</button>
-              <button type="button" id="btn-builder-admin-unlock" class="px-3 py-2 rounded-xl bg-white hover:bg-amber-100 text-amber-900 border border-amber-300 text-xs font-extrabold">🔑 فتح للإدارة (PIN)</button>
             </div>
           `;
           document.getElementById("btn-builder-go-crm")?.addEventListener("click", () => switchTab("crm"));
-          document.getElementById("btn-builder-admin-unlock")?.addEventListener("click", () => {
-            unlockAdminWithPinPrompt(() => renderBuilderAll());
-          });
         }
         if (repHint) {
           repHint.className = "text-[10px] font-bold text-amber-800 mt-1";
@@ -5451,13 +5437,7 @@ notify pgrst, 'reload schema';</pre>
         if (repHint) {
           if (!isAdminUnlocked) {
             repHint.className = "text-[10px] font-bold text-amber-800 mt-1 flex items-center justify-between gap-1";
-            repHint.innerHTML = `
-              <span>🔒 مقفول على صاحب الكارت</span>
-              <button type="button" id="btn-contract-rep-pin-unlock" class="underline text-ink-900 hover:text-brand-600 font-black shrink-0">🔑 فك بالـ PIN</button>
-            `;
-            document.getElementById("btn-contract-rep-pin-unlock")?.addEventListener("click", () => {
-              unlockAdminWithPinPrompt(() => renderBuilderAll());
-            });
+            repHint.innerHTML = `<span>🔒 مقفول على صاحب الكارت (التعديل للأدمن فقط)</span>`;
           } else {
             repHint.className = "hidden text-[10px] font-bold mt-1";
             repHint.innerHTML = "";
@@ -6976,7 +6956,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v45)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v46)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
@@ -11642,17 +11622,17 @@ notify pgrst, 'reload schema';</pre>
         showToast("تم تصدير نسخة احتياطية من سجل العقود");
       });
 
-      // Admin PIN
+      // Admin unlock restricted strictly to authenticated admin role (PIN disabled)
       document.getElementById("btn-unlock-admin").addEventListener("click", () => {
-        const entered = document.getElementById("admin-pin-input").value.trim();
-        if (entered === config.adminPin) {
+        if (nhProfile && nhProfile.role === "admin") {
           isAdminUnlocked = true;
-          document.getElementById("admin-pin-input").value = "";
+          const pinInp = document.getElementById("admin-pin-input");
+          if (pinInp) pinInp.value = "";
           updateRoleBadge();
           renderAdminView();
           showToast("مرحباً بك في لوحة تحكم الإدارة");
         } else {
-          showToast("الرقم السري غير صحيح", "error");
+          showToast("لوحة الإدارة مقتصرة على حساب الأدمن فقط", "error");
         }
       });
 
@@ -13760,7 +13740,7 @@ notify pgrst, 'reload schema';</pre>
                 </tbody>
               </table>
             </div>
-            <p class="text-[11px] font-bold text-slate-500">💡 أي فاتورة ألواح أو إكسسوار أو تقطيع أو تروسيكل بتتسجل في تبويب «الخزنة اليومية» ومربوطة بعقد بتسمّع هنا فوراً وتحدّث تكلفة الوحدة وصافي الربح تلقائياً.</p>
+            <p class="text-[11px] font-bold text-slate-500">💡 القاعدة الموحدة (بدون تكرار): أي فاتورة فعلية بتتسجل في «الخزنة اليومية» (لعقد واحد أو مجمّعة) بتسمّع هنا فوراً وتلغي التقدير التلقائي من الورشة/دفعات التقطيع لنفس البند عشان التكلفة ما تتحسبش مرتين أبداً.</p>
           </div>
         `;
       } else {
@@ -13820,10 +13800,18 @@ notify pgrst, 'reload schema';</pre>
       } catch {}
     };
 
-    // Include batch-allocated cost inside nhCalcContractCostSummary
+    // Single-source-of-truth costing: Treasury actual invoices take priority; Cutting Batch costs only act as fallback when Treasury has 0 for that category (prevents double-counting!)
     const _origCalcCost = nhCalcContractCostSummary;
     nhCalcContractCostSummary = function(c) {
       const base = _origCalcCost(c);
+      const hasTxCat = (cats) => (nhTreasuryTx || []).some(t => {
+        if (!t || t.tx_type !== "out" || !cats.includes(t.category)) return false;
+        if (Array.isArray(t.allocations) && t.allocations.length > 0) {
+          return t.allocations.some(a => a && a.contract_id === c.id && Number(a.amount) > 0);
+        }
+        return t.contract_id === c.id && Number(t.amount) > 0;
+      });
+
       let batchBoards = 0, batchCutting = 0, batchTransport = 0;
       (nhCuttingBatches || []).forEach(b => {
         const parts = Array.isArray(b.participants) ? b.participants : [];
@@ -13835,9 +13823,10 @@ notify pgrst, 'reload schema';</pre>
           batchTransport += (Number(b.transport_cost) || 0) * ratio;
         }
       });
-      const boards = Math.round(base.boards + batchBoards);
-      const cuttingAndLabor = Math.round(base.cuttingAndLabor + batchCutting);
-      const transport = Math.round(base.transport + batchTransport);
+
+      const boards = hasTxCat(["boards"]) ? base.boards : Math.round(batchBoards || base.boards);
+      const cuttingAndLabor = hasTxCat(["cutting_factory", "labor"]) ? base.cuttingAndLabor : Math.round(batchCutting || base.cuttingAndLabor);
+      const transport = hasTxCat(["tricycle_transport"]) ? base.transport : Math.round(batchTransport || base.transport);
       const totalCost = Math.round(boards + base.accessories + cuttingAndLabor + transport + base.suppliesOther);
       const profit = base.revenue - totalCost;
       const marginPct = base.revenue > 0 ? Math.round((profit / base.revenue) * 100) : 0;
