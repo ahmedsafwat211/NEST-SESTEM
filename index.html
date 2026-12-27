@@ -3497,6 +3497,7 @@ notify pgrst, 'reload schema';</pre>
         updateArchiveBadges();
         updateCloudStatusUI(true, false);
         if (activeTab === "crm") renderCrmView();
+        if (activeTab === "analytics") renderCustomerAnalyticsView();
         return true;
       } catch (e) {
         updateCloudStatusUI(false, false, e.message);
@@ -4108,12 +4109,19 @@ notify pgrst, 'reload schema';</pre>
         return true;
       });
 
-      const filteredContracts = archive.filter(c => {
-        const cDate = c.date || (c.createdAt ? String(c.createdAt).slice(0, 10) : "");
+      const getCtrDate = (c) => String(c.contractDate || c.date || (c.createdAt ? String(c.createdAt).slice(0, 10) : "")).slice(0, 10);
+      const getCtrName = (c) => String(c.clientName || c.customerName || "").trim();
+      const getCtrPhone = (c) => String(c.clientPhone || c.customerPhone || "").trim();
+      const getCtrTotal = (c) => Number(c.grandTotal ?? c.total ?? 0) || 0;
+
+      const filteredArchiveAll = archive.filter(c => {
+        const cDate = getCtrDate(c);
         if (!inRange(cDate)) return false;
         if (repFilter !== "all" && !repNamesMatch(c.salesRep, repFilter)) return false;
         return true;
       });
+      const activeContracts = filteredArchiveAll.filter(c => isContractActive(c));
+      const draftContractsCount = filteredArchiveAll.length - activeContracts.length;
 
       const total = filteredLeads.length;
       const withPhone = filteredLeads.filter(l => hasRealPhone(l)).length;
@@ -4145,21 +4153,32 @@ notify pgrst, 'reload schema';</pre>
       const interestedCount = statusCounts.followup + statusCounts.quoted + statusCounts.inspection + statusCounts.won;
       const threePlusNoReply = filteredLeads.filter(l => isLeadSuggestReassign(l)).length;
 
-      // Build Won Customer Journey (merge won leads + archive contracts)
+      // Build Won Customer Journey strictly from ACTIVE (confirmed) contracts in archive
       const journeys = [];
-      const matchedContractIds = new Set();
+      const matchedLeadIds = new Set();
 
-      const findMatchingContract = (lead) => {
-        const lp = hasRealPhone(lead) ? normalizeWaPhone(lead.phone) : "";
-        const ln = String(lead.name || "").trim().toLowerCase();
-        return archive.find(c => {
-          if (matchedContractIds.has(c.id)) return false;
-          const cp = c.customerPhone ? normalizeWaPhone(c.customerPhone) : "";
-          const cn = String(c.customerName || "").trim().toLowerCase();
-          if (lp && cp && lp.slice(-9) === cp.slice(-9)) return true;
-          if (ln && cn && ln.length >= 3 && (cn.includes(ln) || ln.includes(cn))) return true;
-          return false;
-        });
+      const findLeadForContract = (ctr) => {
+        if (ctr.sourceLeadId) {
+          const byId = crmLeads.find(l => l.id === ctr.sourceLeadId);
+          if (byId) return byId;
+        }
+        const cp = getCtrPhone(ctr) ? normalizeWaPhone(getCtrPhone(ctr)) : "";
+        if (cp) {
+          const byPhone = crmLeads.find(l => {
+            const lp = hasRealPhone(l) ? normalizeWaPhone(l.phone) : "";
+            return lp && lp.slice(-9) === cp.slice(-9);
+          });
+          if (byPhone) return byPhone;
+        }
+        const cn = getCtrName(ctr).toLowerCase();
+        if (cn && cn.length >= 3) {
+          const byName = crmLeads.find(l => {
+            const ln = String(l.name || "").trim().toLowerCase();
+            return ln && ln.length >= 3 && (cn.includes(ln) || ln.includes(cn));
+          });
+          if (byName) return byName;
+        }
+        return null;
       };
 
       const buildStages = (lead, contract) => {
@@ -4182,48 +4201,15 @@ notify pgrst, 'reload schema';</pre>
         if (lead?.inspectionDate || /معاينة|مقاس/.test(notesTxt) || actTypes.has("inspection")) {
           stages.push("📐 معاينة");
         }
-        stages.push("✅ تعاقد");
+        stages.push("✅ تعاقد مُفعّل");
         return { stages, attempts: Math.max(1, attempts) };
       };
 
-      const wonLeads = filteredLeads.filter(l => l.status === "won");
-      wonLeads.forEach(l => {
-        const ctr = findMatchingContract(l);
-        if (ctr) matchedContractIds.add(ctr.id);
-        const firstDt = l.firstDate || l.date || "";
-        const wonDt = (ctr && ctr.date) || l.date || (l.updatedAt ? String(l.updatedAt).slice(0, 10) : "");
-        let days = null;
-        if (firstDt && wonDt) {
-          const diff = Math.round((new Date(`${wonDt}T12:00:00`) - new Date(`${firstDt}T12:00:00`)) / 86400000);
-          if (Number.isFinite(diff) && diff >= 0 && diff <= 365) days = diff;
-        }
-        const { stages, attempts } = buildStages(l, ctr);
-        journeys.push({
-          name: l.name || ctr?.customerName || "عميل",
-          phone: l.phone || ctr?.customerPhone || "",
-          rep: l.salesRep || ctr?.salesRep || "—",
-          value: Number(ctr?.total) || 0,
-          firstDate: firstDt || "—",
-          wonDate: wonDt || "—",
-          days,
-          attempts,
-          stages
-        });
-      });
-
-      // Add any archive contracts in range that weren't linked to a 'won' lead
-      filteredContracts.forEach(ctr => {
-        if (matchedContractIds.has(ctr.id)) return;
-        const matchedLead = crmLeads.find(l => {
-          const lp = hasRealPhone(l) ? normalizeWaPhone(l.phone) : "";
-          const cp = ctr.customerPhone ? normalizeWaPhone(ctr.customerPhone) : "";
-          if (lp && cp && lp.slice(-9) === cp.slice(-9)) return true;
-          const ln = String(l.name || "").trim().toLowerCase();
-          const cn = String(ctr.customerName || "").trim().toLowerCase();
-          return ln && cn && ln.length >= 3 && (cn.includes(ln) || ln.includes(cn));
-        });
-        const firstDt = matchedLead ? (matchedLead.firstDate || matchedLead.date || "") : (ctr.date || "");
-        const wonDt = ctr.date || "";
+      activeContracts.forEach(ctr => {
+        const matchedLead = findLeadForContract(ctr);
+        if (matchedLead) matchedLeadIds.add(matchedLead.id);
+        const firstDt = matchedLead ? (matchedLead.firstDate || matchedLead.date || "") : getCtrDate(ctr);
+        const wonDt = getCtrDate(ctr);
         let days = null;
         if (firstDt && wonDt) {
           const diff = Math.round((new Date(`${wonDt}T12:00:00`) - new Date(`${firstDt}T12:00:00`)) / 86400000);
@@ -4231,10 +4217,10 @@ notify pgrst, 'reload schema';</pre>
         }
         const { stages, attempts } = buildStages(matchedLead, ctr);
         journeys.push({
-          name: ctr.customerName || matchedLead?.name || "عميل",
-          phone: ctr.customerPhone || matchedLead?.phone || "",
+          name: getCtrName(ctr) || matchedLead?.name || "عميل",
+          phone: getCtrPhone(ctr) || matchedLead?.phone || "",
           rep: ctr.salesRep || matchedLead?.salesRep || "—",
-          value: Number(ctr.total) || 0,
+          value: getCtrTotal(ctr),
           firstDate: firstDt || "—",
           wonDate: wonDt || "—",
           days,
@@ -4243,8 +4229,8 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
-      const wonCount = Math.max(statusCounts.won, journeys.length);
-      const totalRevenue = journeys.reduce((sum, j) => sum + (Number(j.value) || 0), 0);
+      const wonCount = activeContracts.length;
+      const totalRevenue = activeContracts.reduce((sum, c) => sum + getCtrTotal(c), 0);
       const validDays = journeys.map(j => j.days).filter(d => typeof d === "number");
       const avgDays = validDays.length ? (validDays.reduce((a, b) => a + b, 0) / validDays.length).toFixed(1) : "—";
       const avgAttempts = journeys.length ? (journeys.reduce((a, j) => a + j.attempts, 0) / journeys.length).toFixed(1) : "—";
@@ -4255,7 +4241,7 @@ notify pgrst, 'reload schema';</pre>
         calledCount, chatOnlyWithPhone,
         answeredCount, noAnswerCount,
         statusCounts, interestedCount, threePlusNoReply,
-        wonCount, totalRevenue, avgDays, avgAttempts,
+        wonCount, draftContractsCount, totalRevenue, avgDays, avgAttempts,
         journeys
       };
     }
@@ -4303,7 +4289,7 @@ notify pgrst, 'reload schema';</pre>
         { label: "2. اتكلّموا مكالمة فعلية", count: d.calledCount, sub: `${calledPct}% من الإجمالي (و${d.chatOnlyWithPhone} برقم شات فقط)`, pctVal: calledPct, barCls: "bg-blue-600", badgeCls: "bg-blue-100 text-blue-800" },
         { label: "3. ردّوا على المكالمة", count: d.answeredCount, sub: `${ansOfCalledPct}% من اللي اتكلموا (${d.noAnswerCount} لم يرد • ${noAnsOfCalledPct}%)`, pctVal: ansOfTotalPct, barCls: "bg-green-600", badgeCls: "bg-green-100 text-green-800" },
         { label: "4. عملاء مهتمّين", count: d.interestedCount, sub: `متابعة: ${d.statusCounts.followup} • عرض سعر: ${d.statusCounts.quoted} • معاينة: ${d.statusCounts.inspection} • تعاقد: ${d.statusCounts.won}`, pctVal: intPct, barCls: "bg-amber-500", badgeCls: "bg-amber-100 text-amber-900" },
-        { label: "5. عملوا عقد فعلي", count: d.wonCount, sub: `نسبة الإغلاق ${wonPct}% • إجمالي القيمة ${fmtEgp(d.totalRevenue)}`, pctVal: Math.min(100, Math.max(d.wonCount > 0 ? 4 : 0, Math.round(Number(wonPct)))), barCls: "bg-emerald-600", badgeCls: "bg-emerald-100 text-emerald-900" }
+        { label: "5. عملوا عقد فعلي", count: d.wonCount, sub: `نسبة الإغلاق ${wonPct}% • إجمالي القيمة ${fmtEgp(d.totalRevenue)}${d.draftContractsCount ? ` • (+${d.draftContractsCount} مسودات بانتظار التحويل)` : ""}`, pctVal: Math.min(100, Math.max(d.wonCount > 0 ? 4 : 0, Math.round(Number(wonPct)))), barCls: "bg-emerald-600", badgeCls: "bg-emerald-100 text-emerald-900" }
       ];
 
       const roiHtml = d.adSpend > 0 ? `
