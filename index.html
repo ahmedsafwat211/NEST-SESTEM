@@ -273,7 +273,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v37</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v38</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1214,7 +1214,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v37)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v38)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2648,12 +2648,16 @@ notify pgrst, 'reload schema';</pre>
           });
           const users = new Set((Array.isArray(data.users) ? data.users : []).map(x => String(x || "").trim().toLowerCase().replace(/^@/, "")).filter(Boolean));
           const names = new Set((Array.isArray(data.names) ? data.names : []).map(x => String(x || "").trim().toLowerCase()).filter(Boolean));
-          nhSharedRegKeys = { phones, users, names, loaded: true };
+          const rawPhonesLen = Array.isArray(data.phones) ? data.phones.length : 0;
+          const rawUsersLen = Array.isArray(data.users) ? data.users.length : 0;
+          const teamTotalCount = Number(data.total_count) || (rawPhonesLen + rawUsersLen);
+          nhSharedRegKeys = { phones, users, names, teamTotalCount, loaded: true };
           _lastWaAuditFingerprint = "";
           if (activeTab === "crm" && typeof renderStrictDailyMonitor === "function") {
             const filterRepSel = document.getElementById("crm-filter-rep");
             renderStrictDailyMonitor(filterRepSel ? filterRepSel.value : "all");
             if (typeof renderAutoInboxCard === "function") renderAutoInboxCard(true);
+            if (typeof renderAdConversationsCard === "function") renderAdConversationsCard();
           }
         }
       } catch (e) {
@@ -6343,7 +6347,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v37)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v38)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
@@ -6922,7 +6926,8 @@ notify pgrst, 'reload schema';</pre>
     function renderAdConversationsCard() {
       const card = document.getElementById("crm-ad-conversations-card");
       if (!card) return;
-      if (nhProfile && nhProfile.role !== "admin" && nhProfile.role !== "supervisor") { card.innerHTML = ""; return; }
+      if (nhProfile && nhProfile.role !== "admin" && nhProfile.role !== "supervisor" && nhProfile.role !== "sales") { card.innerHTML = ""; return; }
+      const isSalesOnly = Boolean(nhProfile && nhProfile.role === "sales");
       const ad = config.adConversations || { campaignName: "20-12-2026", count: 115, startDate: "2026-12-20", updatedAt: "" };
       const adCount = Math.max(0, Number(ad.count) || 0);
       const startDate = (ad.startDate || "").trim();
@@ -6930,7 +6935,10 @@ notify pgrst, 'reload schema';</pre>
       const recordedLeads = startDate
         ? crmLeads.filter(l => (l.date || "") >= startDate)
         : crmLeads;
-      const recordedCount = recordedLeads.length;
+      const ownRecordedCount = recordedLeads.length;
+      const recordedCount = isSalesOnly
+        ? Math.max(ownRecordedCount, Number(nhSharedRegKeys && nhSharedRegKeys.teamTotalCount) || 0)
+        : ownRecordedCount;
       const calledCount = recordedLeads.filter(l => !isLeadNotCalledByPhone(l)).length;
       const gapCount = Math.max(0, adCount - recordedCount);
       const pct = adCount > 0 ? Math.min(100, Math.round((recordedCount / adCount) * 100)) : 100;
@@ -6956,7 +6964,7 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex items-center gap-2">
               ${isAdminUnlocked
                 ? `<button type="button" id="btn-toggle-ad-edit" class="px-3 py-1.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-extrabold">تحديث عدد المحادثات</button>`
-                : `<button type="button" id="btn-open-admin-for-ad" class="px-3 py-1.5 rounded-xl border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-bold">تعديل العدد (إدارة 🔒)</button>`
+                : ""
               }
             </div>
           </div>
@@ -6967,9 +6975,9 @@ notify pgrst, 'reload schema';</pre>
               <p class="text-2xl font-black text-blue-900 mt-0.5">${adCount}</p>
             </div>
             <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <p class="text-[11px] font-bold text-slate-600">المسجّل في المتابعة</p>
+              <p class="text-[11px] font-bold text-slate-600">${isSalesOnly ? "المسجّل في المتابعة (الفريق)" : "المسجّل في المتابعة"}</p>
               <p class="text-2xl font-black text-ink-900 mt-0.5">${recordedCount}</p>
-              <p class="text-[10px] font-bold text-slate-500 mt-0.5">منهم ${calledCount} مكالمة فعلية</p>
+              <p class="text-[10px] font-bold text-slate-500 mt-0.5">${isSalesOnly ? `منهم مسجّل باسمك: ${ownRecordedCount} عميل` : `منهم ${calledCount} مكالمة فعلية`}</p>
             </div>
             <div class="p-3 rounded-xl border ${gapBoxCls}">
               <p class="text-[11px] font-extrabold">${gapCount > 0 ? "🚨 الفرق (لم يُسجَّل)" : "✅ الفرق"}</p>
