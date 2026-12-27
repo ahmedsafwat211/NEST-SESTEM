@@ -1801,15 +1801,17 @@
             <p class="text-xs font-bold text-slate-500 mt-0.5">كارت تشغيل مستقل لكل عقد مفعّل — صور، ملف التقطيع، توزيع الألواح، الإكسسوار التلقائي، وملفات PDF لأحمد كمال ومصنع الشيخ</p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-ws-subtab="orders" class="ws-subtab-btn px-3 py-2 rounded-xl text-xs font-extrabold border bg-indigo-600 text-white border-indigo-600">📋 كروت العقود</button>
+            <button type="button" data-ws-subtab="batches" class="ws-subtab-btn px-3 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">📦 دفعات التقطيع المشتركة</button>
             <select id="ws-status-filter" class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
               <option value="all">كل حالات التشغيل</option>
               <option value="pending">⏳ قيد التجهيز</option>
-              <option value="cutting">🪚 في التقطيع (مصنع الشيخ)</option>
+              <option value="cutting">🪚 في مصنع التقطيع</option>
               <option value="assembling">🔨 تجميع وتشطيب</option>
               <option value="ready">✅ جاهز للتركيب</option>
               <option value="delivered">🚚 تم التسليم</option>
             </select>
-            <input id="ws-search" type="text" placeholder="بحث باسم العميل أو الكود..." class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 w-44 sm:w-56" />
+            <input id="ws-search" type="text" placeholder="بحث باسم العميل أو الكود..." class="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 w-40 sm:w-48" />
           </div>
         </div>
         <div id="ws-kpi-strip" class="grid grid-cols-2 sm:grid-cols-5 gap-2.5"></div>
@@ -2280,9 +2282,9 @@
   data jsonb not null,
   updated_at timestamptz default now()
 );
-alter table public.nest_home_store disable row level security;
-grant usage on schema public to anon, authenticated;
-grant all on table public.nest_home_store to anon, authenticated;
+alter table public.nest_home_store enable row level security;
+revoke all on table public.nest_home_store from anon;
+grant select, insert, update on table public.nest_home_store to authenticated;
 notify pgrst, 'reload schema';</pre>
             </div>
 
@@ -3044,16 +3046,16 @@ notify pgrst, 'reload schema';</pre>
           <div class="bg-white rounded-2xl border-2 border-amber-300 p-4 shadow-sm space-y-2.5">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
-                <span class="text-sm font-black text-slate-900">${l.name || "عميل بدون اسم"}</span>
-                ${l.phone ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">${l.phone}</span>` : ""}
-                <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${meta.label}</span>
+                <span class="text-sm font-black text-slate-900">${escapeHtml(l.name || "عميل بدون اسم")}</span>
+                ${l.phone ? `<span dir="ltr" class="text-xs font-mono font-extrabold bg-slate-100 text-slate-800 px-2 py-0.5 rounded">${escapeHtml(l.phone)}</span>` : ""}
+                <span class="text-[11px] font-extrabold border px-2 py-0.5 rounded-full ${meta.cls}">${escapeHtml(meta.label)}</span>
                 <span class="text-[11px] font-black bg-red-600 text-white px-2 py-0.5 rounded-full">⏰ متأخر ${hrsOverdue} ساعة</span>
               </div>
               <div class="text-[11px] font-bold text-slate-500">
-                المسئول السابق: <strong class="text-slate-900">${l.salesRep || "غير محدد"}</strong> • ${l.source || "سوشيال"}
+                المسئول السابق: <strong class="text-slate-900">${escapeHtml(l.salesRep || "غير محدد")}</strong> • ${escapeHtml(l.source || "سوشيال")}
               </div>
             </div>
-            ${l.notes ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl p-2.5 leading-relaxed whitespace-pre-line">${l.notes}</p>` : ""}
+            ${l.notes ? `<p class="text-xs text-slate-700 bg-slate-50 border border-slate-100 rounded-xl p-2.5 leading-relaxed whitespace-pre-line">${escapeHtml(l.notes)}</p>` : ""}
             <div class="flex items-center justify-between pt-1">
               <span class="text-[11px] font-bold text-slate-400">آخر متابعة: ${formatArabicDateTime(l.lastFollowupAt, l.date)}</span>
               ${canClaim ? `
@@ -3482,7 +3484,7 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
-    async function cloudPushArchive(deletedId = null, forceLocalId = null) {
+    async function cloudPushArchive(deletedId = null, forceLocalId = null, logClosed = false) {
       const client = getSupabaseClient();
       if (!client || !nhProfile) return false;
       isPushingArchive = true;
@@ -3497,12 +3499,17 @@ notify pgrst, 'reload schema';</pre>
           if (target) {
             const { error: upErr } = await client.from("nh_contracts").upsert(nhContractToRow(target), { onConflict: "id" });
             if (upErr) throw upErr;
+            if (logClosed) {
+              nhLogActivity("contract_closed", `عقد للعميل ${target.clientName || ""} بقيمة ${formatEGP(target.grandTotal || 0)}`, target.sourceLeadId || null, target.id);
+            }
           }
         } else if (archive.length > 0) {
           const latest = archive[0];
           const { error: upErr } = await client.from("nh_contracts").upsert(nhContractToRow(latest), { onConflict: "id" });
           if (upErr) throw upErr;
-          nhLogActivity("contract_closed", `عقد للعميل ${latest.clientName || ""} بقيمة ${formatEGP(latest.grandTotal || 0)}`, latest.sourceLeadId || null, latest.id);
+          if (logClosed) {
+            nhLogActivity("contract_closed", `عقد للعميل ${latest.clientName || ""} بقيمة ${formatEGP(latest.grandTotal || 0)}`, latest.sourceLeadId || null, latest.id);
+          }
         }
         safeSave(STORAGE_KEYS.ARCHIVE, archive);
         updateArchiveBadges();
@@ -3729,6 +3736,7 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    let nhVisibilityPollBound = false;
     function startCloudPolling() {
       if (cloudPollTimer) clearInterval(cloudPollTimer);
       if (!getSupabaseCreds()) {
@@ -3736,7 +3744,17 @@ notify pgrst, 'reload schema';</pre>
         return;
       }
       cloudPullAll(true);
-      cloudPollTimer = setInterval(() => cloudPullAll(true), 5000);
+      // Poll every 25s and skip when tab is hidden to save Supabase egress
+      cloudPollTimer = setInterval(() => {
+        if (document.hidden) return;
+        cloudPullAll(true);
+      }, 25000);
+      if (!nhVisibilityPollBound) {
+        nhVisibilityPollBound = true;
+        document.addEventListener("visibilitychange", () => {
+          if (!document.hidden && nhProfile) cloudPullAll(true);
+        });
+      }
     }
 
     function formatDateISO(dateObj) {
@@ -3760,8 +3778,15 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function generateNextClientCode() {
-      const baseNum = 18 + archive.length;
-      return `CL-BU-${String(baseNum).padStart(4, "0")}`;
+      let maxNum = 17;
+      (Array.isArray(archive) ? archive : []).forEach(c => {
+        const m = String(c.clientCode || "").match(/(\d+)\s*$/);
+        if (m) {
+          const n = parseInt(m[1], 10);
+          if (Number.isFinite(n) && n > maxNum) maxNum = n;
+        }
+      });
+      return `CL-BU-${String(maxNum + 1).padStart(4, "0")}`;
     }
 
     let draft = createFreshDraft();
@@ -5247,7 +5272,7 @@ notify pgrst, 'reload schema';</pre>
           draft.approvalDecidedAt = archive[idx].approvalDecidedAt;
         }
         safeSave(STORAGE_KEYS.ARCHIVE, archive);
-        cloudPushArchive();
+        cloudPushArchive(null, contractId, false);
         updateArchiveBadges();
         if (activeTab === "archive") renderArchive();
         if (activeTab === "contract") renderContractPreview();
@@ -5255,18 +5280,11 @@ notify pgrst, 'reload schema';</pre>
         showToast(decision === "approved" ? "✅ تم اعتماد العقد وفك قفل الطباعة والـ PDF للموظف" : "❌ تم رفض التخفيض وإرسال ردك للموظف", decision === "approved" ? "success" : "warning");
       };
 
-      if (isAdminUnlocked) {
-        doDecision();
+      if (!nhProfile || nhProfile.role !== "admin") {
+        showToast("⛔ اعتماد أو رفض التخفيضات مسموح للإدارة فقط", "error");
         return;
       }
-      const pin = prompt("أدخل رمز PIN الإدارة للتأكيد:");
-      if (pin === null) return;
-      if (pin.trim() === String(config.adminPin || "1234")) {
-        isAdminUnlocked = true;
-        doDecision();
-      } else {
-        showToast("رمز PIN الإدارة غير صحيح", "error");
-      }
+      doDecision();
     }
 
     function isContractBuilderAllowed() {
@@ -6091,7 +6109,7 @@ notify pgrst, 'reload schema';</pre>
         markLinkedLeadWon(record);
       }
       updateArchiveBadges();
-      cloudPushArchive();
+      cloudPushArchive(null, record.id, !isDraftSave && existingIdx < 0);
       return true;
     }
 
@@ -6204,9 +6222,9 @@ notify pgrst, 'reload schema';</pre>
             </div>
             ${c.priceChangeReason ? `<div class="text-ink-900 font-bold">💬 رسالة ${c.salesRep || "الموظف"}: <span class="font-medium">${c.priceChangeReason}</span></div>` : ""}
             ${c.adminApprovalNote ? `<div class="text-emerald-800 font-bold">🛡️ رد الإدارة: <span class="font-medium">${c.adminApprovalNote}</span></div>` : ""}
-            ${(isPending || isRejected) ? `
+            ${(nhProfile && nhProfile.role === "admin" && (isPending || isRejected)) ? `
               <div class="pt-1.5 flex flex-wrap items-center gap-1.5">
-                <button type="button" data-approve-ctr="${c.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">✅ اعتماد التخفيض (PIN)</button>
+                <button type="button" data-approve-ctr="${c.id}" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">✅ اعتماد التخفيض</button>
                 <button type="button" data-reject-ctr="${c.id}" class="px-3 py-1.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold">❌ رفض مع رد</button>
               </div>
             ` : ""}
@@ -6323,7 +6341,7 @@ notify pgrst, 'reload schema';</pre>
             showToast(ctr.p3Paid ? "تم تسجيل تحصيل الدفعة الأخيرة (5%) بنجاح ✓" : "تم إعادة الدفعة الأخيرة كغير محصّلة", ctr.p3Paid ? "success" : "warning");
           }
           safeSave(STORAGE_KEYS.ARCHIVE, archive);
-          cloudPushArchive();
+          cloudPushArchive(null, ctr.id, false);
           renderArchive();
           updateArchiveBadges();
         });
@@ -6339,7 +6357,7 @@ notify pgrst, 'reload schema';</pre>
           ctr.activatedAt = new Date().toISOString();
           safeSave(STORAGE_KEYS.ARCHIVE, archive);
           markLinkedLeadWon(ctr);
-          cloudPushArchive();
+          cloudPushArchive(null, ctr.id, true);
           renderArchive();
           updateArchiveBadges();
           if (typeof renderCrmView === "function") renderCrmView();
@@ -7740,7 +7758,7 @@ notify pgrst, 'reload schema';</pre>
             item.contactedByPhone = false;
           }
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-          cloudPushCrm();
+          cloudPushCrm(null, item.id);
           renderCrmView();
           btn.closest("div.p-3")?.classList.add(st === "verified" ? "bg-emerald-50" : "bg-red-50");
           showToast(st === "verified" ? "تم توثيق المراجعة: مكالمة حقيقية ✓" : "تم تسجيل تنبيه: الموظف لم يتصل به وتحويله لشات فقط ⚠️");
@@ -12474,7 +12492,7 @@ notify pgrst, 'reload schema';</pre>
 
     const NH_WS_STATUSES = [
       { key: "pending", label: "⏳ قيد التجهيز", cls: "bg-slate-100 text-slate-800 border-slate-300" },
-      { key: "cutting", label: "🪚 في التقطيع (مصنع الشيخ)", cls: "bg-amber-100 text-amber-900 border-amber-300" },
+      { key: "cutting", label: "🪚 في مصنع التقطيع", cls: "bg-amber-100 text-amber-900 border-amber-300" },
       { key: "assembling", label: "🔨 تجميع وتشطيب", cls: "bg-blue-100 text-blue-900 border-blue-300" },
       { key: "ready", label: "✅ جاهز للتركيب", cls: "bg-indigo-100 text-indigo-900 border-indigo-300" },
       { key: "delivered", label: "🚚 تم التسليم", cls: "bg-emerald-100 text-emerald-900 border-emerald-300" }
@@ -12483,9 +12501,9 @@ notify pgrst, 'reload schema';</pre>
     const NH_TX_CATEGORIES = [
       { key: "boards", label: "🪵 ألواح (نور الدين)", defaultVendor: "نور الدين" },
       { key: "accessories", label: "🔩 إكسسوار (المهندس)", defaultVendor: "المهندس" },
-      { key: "cutting_factory", label: "🪚 تقطيع وشريط (مصنع الشيخ)", defaultVendor: "مصنع الشيخ" },
+      { key: "cutting_factory", label: "🪚 تقطيع وشريط (مصنع تقطيع)", defaultVendor: "" },
       { key: "supplies", label: "🧰 مستلزمات ومسامير", defaultVendor: "" },
-      { key: "tricycle_transport", label: "🛺 تروسيكل / نقل وشحن", defaultVendor: "تروسيكل" },
+      { key: "tricycle_transport", label: "🚚 نقل وشحن (ألواح / إكسسوار / تسليم)", defaultVendor: "" },
       { key: "labor", label: "👷 مصنعية / تركيب", defaultVendor: "" },
       { key: "contract_payment", label: "💰 تحصيل دفعة عقد", defaultVendor: "" },
       { key: "other", label: "📌 مصاريف / حركات أخرى", defaultVendor: "" }
@@ -12676,7 +12694,7 @@ notify pgrst, 'reload schema';</pre>
       const ws = nhGetOrInitWsOrder(c);
       const isFactory = (mode === "factory");
       const title = isFactory
-        ? `أمر تقطيع مصنع الشيخ — ${c.clientName} (${c.clientCode || ""})`
+        ? `أمر تقطيع — ${c.clientName} (${c.clientCode || ""})`
         : `كارت تشغيل الورشة (أحمد كمال) — ${c.clientName} (${c.clientCode || ""})`;
 
       const boardsHtml = (ws.boards_summary || []).length ? `
@@ -12727,7 +12745,7 @@ notify pgrst, 'reload schema';</pre>
         </style></head><body>
         <div class="hdr">
           <div>
-            <h1>${isFactory ? "🪚 أمر تقطيع وشريط — مصنع الشيخ" : "🛠️ كارت تشغيل وتسليم الورشة — أحمد كمال"}</h1>
+            <h1>${isFactory ? ("🪚 أمر تقطيع وشريط — " + escapeHtml(ws.cutting_factory || "مصنع التقطيع")) : "🛠️ كارت تشغيل وتسليم الورشة — أحمد كمال"}</h1>
             <div style="font-size:12px;color:#64748b">سيستم شركة نست هوم • نسخة تشغيل بدون أسعار</div>
           </div>
           <div class="badge">${escapeHtml(c.clientCode || "")} • ${new Date().toLocaleDateString("ar-EG")}</div>
@@ -13086,7 +13104,7 @@ notify pgrst, 'reload schema';</pre>
               <div class="flex flex-wrap items-center gap-1.5">
                 <button type="button" data-ws-edit="${c.id}" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm">✏️ تجهيز / تعديل الكارت</button>
                 <button type="button" data-ws-pdf-kamal="${c.id}" class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">📄 PDF أحمد كمال</button>
-                <button type="button" data-ws-pdf-factory="${c.id}" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">🪚 PDF مصنع الشيخ</button>
+                <button type="button" data-ws-pdf-factory="${c.id}" class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">🪚 PDF مصنع التقطيع</button>
               </div>
             </div>
 
@@ -13446,6 +13464,268 @@ notify pgrst, 'reload schema';</pre>
         `;
       }
     }
+
+  
+    // ==================== PHASE 2.1: CUTTING BATCHES + FLEXIBLE FACTORIES ====================
+    let nhCuttingBatches = safeLoad("nh_cutting_batches_v1", []);
+    let nhActiveWsSubtab = "orders";
+    const NH_DEFAULT_FACTORIES = ["مصنع الشيخ", "محمود شعبان"];
+
+    function nhGetCuttingFactories() {
+      const list = new Set(NH_DEFAULT_FACTORIES);
+      if (Array.isArray(config.cuttingFactories)) config.cuttingFactories.forEach(f => { if (f) list.add(f); });
+      nhCuttingBatches.forEach(b => { if (b && b.cutting_factory) list.add(b.cutting_factory); });
+      Object.values(nhWorkshopOrders || {}).forEach(w => { if (w && w.cutting_factory) list.add(w.cutting_factory); });
+      return Array.from(list);
+    }
+
+    const _origPullPhase2 = nhPullPhase2Data;
+    nhPullPhase2Data = async function(silent = true) {
+      await _origPullPhase2(silent);
+      const client = getSupabaseClient();
+      if (!client || !nhProfile) return;
+      if (!["admin", "workshop", "accounts"].includes(nhProfile.role)) return;
+      try {
+        const { data, error } = await client.from("nh_cutting_batches").select("*").order("batch_date", { ascending: false }).order("id", { ascending: false });
+        if (!error && Array.isArray(data)) {
+          nhCuttingBatches = data;
+          safeSave("nh_cutting_batches_v1", nhCuttingBatches);
+        }
+      } catch {}
+    };
+
+    // Include batch-allocated cost inside nhCalcContractCostSummary
+    const _origCalcCost = nhCalcContractCostSummary;
+    nhCalcContractCostSummary = function(c) {
+      const base = _origCalcCost(c);
+      let batchBoards = 0, batchCutting = 0, batchTransport = 0;
+      (nhCuttingBatches || []).forEach(b => {
+        const parts = Array.isArray(b.participants) ? b.participants : [];
+        const match = parts.find(p => p.contract_id === c.id);
+        if (match && Number(match.share_pct) > 0) {
+          const ratio = Number(match.share_pct) / 100;
+          batchBoards += (Number(b.boards_cost) || 0) * ratio;
+          batchCutting += (Number(b.cutting_cost) || 0) * ratio;
+          batchTransport += (Number(b.transport_cost) || 0) * ratio;
+        }
+      });
+      const boards = Math.round(base.boards + batchBoards);
+      const cuttingAndLabor = Math.round(base.cuttingAndLabor + batchCutting);
+      const transport = Math.round(base.transport + batchTransport);
+      const totalCost = Math.round(boards + base.accessories + cuttingAndLabor + transport + base.suppliesOther);
+      const profit = base.revenue - totalCost;
+      const marginPct = base.revenue > 0 ? Math.round((profit / base.revenue) * 100) : 0;
+      return { ...base, boards, cuttingAndLabor, transport, totalCost, profit, marginPct, costPerUnit: Math.round(totalCost / base.units) };
+    };
+
+    async function nhSaveCuttingBatch(batchObj) {
+      const client = getSupabaseClient();
+      const payload = {
+        batch_title: batchObj.batch_title || "دفعة تقطيع",
+        material_code: batchObj.material_code || "",
+        cutting_factory: batchObj.cutting_factory || "مصنع الشيخ",
+        batch_date: batchObj.batch_date || formatDateISO(new Date()),
+        sheets_count: Number(batchObj.sheets_count) || 0,
+        boards_cost: Number(batchObj.boards_cost) || 0,
+        cutting_cost: Number(batchObj.cutting_cost) || 0,
+        transport_cost: Number(batchObj.transport_cost) || 0,
+        split_method: batchObj.split_method || "units",
+        participants: Array.isArray(batchObj.participants) ? batchObj.participants : [],
+        pdf_files: Array.isArray(batchObj.pdf_files) ? batchObj.pdf_files : [],
+        notes: batchObj.notes || "",
+        status: batchObj.status || "cutting",
+        created_by: nhProfile ? nhProfile.id : null,
+        updated_at: new Date().toISOString()
+      };
+      if (client) {
+        const { data, error } = await client.from("nh_cutting_batches").insert(payload).select().single();
+        if (error) { showToast(`تعذر حفظ دفعة التقطيع: ${error.message}`, "error"); return false; }
+        if (data) nhCuttingBatches.unshift(data);
+      } else {
+        nhCuttingBatches.unshift({ id: Date.now(), ...payload });
+      }
+      safeSave("nh_cutting_batches_v1", nhCuttingBatches);
+      showToast("تم حفظ دفعة التقطيع وتوزيع التكلفة على العقود المشاركة ✓");
+      renderWorkshopView();
+      return true;
+    }
+
+    async function nhDeleteCuttingBatch(batchId) {
+      const client = getSupabaseClient();
+      if (client) {
+        const { error } = await client.from("nh_cutting_batches").delete().eq("id", batchId);
+        if (error) { showToast(`تعذر حذف الدفعة: ${error.message}`, "error"); return; }
+      }
+      nhCuttingBatches = nhCuttingBatches.filter(b => String(b.id) !== String(batchId));
+      safeSave("nh_cutting_batches_v1", nhCuttingBatches);
+      showToast("تم حذف دفعة التقطيع");
+      renderWorkshopView();
+    }
+
+    function nhRenderCuttingBatchesPanel() {
+      const listEl = document.getElementById("ws-orders-list");
+      if (!listEl) return;
+      const activeContracts = archive.filter(isContractActive);
+      const factories = nhGetCuttingFactories();
+      const isAdmin = nhProfile && nhProfile.role === "admin";
+      let pendingBatchPdfs = [];
+
+      listEl.innerHTML = `
+        <div class="bg-white rounded-2xl border border-indigo-200 p-4 sm:p-5 shadow-sm space-y-3.5">
+          <div>
+            <h3 class="text-sm font-black text-indigo-950">📦 إنشاء دفعة تقطيع مشتركة (لأي خامة أو لون — أبيض / 707 / حديد...)</h3>
+            <p class="text-[11px] font-bold text-slate-500 mt-0.5">اختار مصنع التقطيع وارفع ملفات OpenCutList PDF وعلم على العقود المشاركة عشان تتوزع التكلفة أوتوماتيك في الحسابات.</p>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 text-xs">
+            <input id="cb-title" type="text" placeholder="اسم الدفعة (مثلاً: دفعة أبيض + 707)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            <input id="cb-mat" type="text" placeholder="الخامة / الكود (أبيض / 707 / حديد)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            <div class="flex gap-1">
+              <select id="cb-factory" class="flex-1 px-2.5 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50">
+                ${factories.map(f => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("")}
+              </select>
+              <button type="button" id="cb-add-factory" title="إضافة مصنع جديد" class="px-2.5 py-2 rounded-xl bg-slate-800 text-white font-black">+</button>
+            </div>
+            <input id="cb-date" type="date" value="${formatDateISO(new Date())}" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+            <input id="cb-sheets" type="number" step="0.5" placeholder="عدد الألواح (مثلاً 6)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            <input id="cb-boards-cost" type="number" placeholder="فاتورة الألواح (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            <input id="cb-cut-cost" type="number" placeholder="تقطيع وشريط المصنع (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            <input id="cb-trans-cost" type="number" placeholder="نقل الدفعة (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+          </div>
+
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+            <div class="text-xs font-extrabold text-slate-700">✅ اختر العقود المشاركة في الدفعة (ووزن كل عقد: عدد الوحدات أو المساحة م²):</div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              ${activeContracts.map(c => `
+                <label class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-slate-200 text-xs cursor-pointer">
+                  <span class="flex items-center gap-2 font-bold text-slate-800">
+                    <input type="checkbox" class="cb-part-chk w-4 h-4 accent-indigo-600" value="${c.id}" data-name="${escapeHtml(c.clientName)}" />
+                    <span>${escapeHtml(c.clientName)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(c.clientCode || "")})</span></span>
+                  </span>
+                  <input type="number" step="0.1" min="0.1" value="${Math.max(1, Number(c.totalPhysicalUnits) || 1)}" data-weight-for="${c.id}" title="عدد الوحدات أو المساحة م²" class="w-16 px-2 py-1 rounded-lg border border-slate-200 text-center font-bold text-[11px]" />
+                </label>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="cursor-pointer px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-extrabold">
+              📎 إرفاق ملفات OpenCutList PDF (ملف أو أكثر)
+              <input id="cb-pdfs" type="file" accept=".pdf,.csv,.xlsx" multiple class="hidden" />
+            </label>
+            <span id="cb-pdfs-label" class="text-xs font-bold text-slate-500">لم يتم اختيار ملفات بعد</span>
+            <button type="button" id="cb-save-btn" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm">💾 حفظ الدفعة وتوزيع التكلفة</button>
+          </div>
+        </div>
+
+        <div class="space-y-3">
+          ${nhCuttingBatches.map(b => {
+            const totalB = (Number(b.boards_cost) || 0) + (Number(b.cutting_cost) || 0) + (Number(b.transport_cost) || 0);
+            const parts = Array.isArray(b.participants) ? b.participants : [];
+            const pdfs = Array.isArray(b.pdf_files) ? b.pdf_files : [];
+            return `
+              <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-black text-ink-900">📦 ${escapeHtml(b.batch_title || "دفعة تقطيع")}</span>
+                      <span class="text-[11px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-full">🏭 ${escapeHtml(b.cutting_factory || "مصنع تقطيع")}</span>
+                      ${b.material_code ? `<span class="text-[11px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded-full">🪵 ${escapeHtml(b.material_code)} (${b.sheets_count || 0} لوح)</span>` : ""}
+                    </div>
+                    <div class="text-[11px] font-bold text-slate-500 mt-1">📅 ${escapeHtml(b.batch_date || "")} • إجمالي الدفعة: <strong class="text-rose-700">${formatEGP(totalB)} ج.م</strong> (ألواح ${formatEGP(b.boards_cost)} • تقطيع ${formatEGP(b.cutting_cost)} • نقل ${formatEGP(b.transport_cost)})</div>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    ${pdfs.map(p => `<a href="${p.data}" download="${escapeHtml(p.name)}" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-extrabold hover:bg-amber-200">📄 ${escapeHtml(p.name)}</a>`).join("")}
+                    ${isAdmin ? `<button type="button" data-del-batch="${b.id}" class="text-red-600 text-xs font-bold hover:underline">حذف</button>` : ""}
+                  </div>
+                </div>
+                <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
+                  ${parts.map(p => `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold">${escapeHtml(p.client_name)}: ${p.share_pct}% (${formatEGP(Math.round(totalB * (p.share_pct / 100)))} ج.م)</span>`).join("")}
+                </div>
+              </div>
+            `;
+          }).join("") || `<div class="bg-white rounded-2xl border border-slate-200 p-8 text-center text-xs font-bold text-slate-400">لا توجد دفعات تقطيع مشتركة بعد — أنشئ أول دفعة من النموذج أعلاه.</div>`}
+        </div>
+      `;
+
+      document.getElementById("cb-add-factory")?.addEventListener("click", () => {
+        const name = prompt("اكتب اسم مصنع التقطيع الجديد (مثلاً: مصنع محمود شعبان):");
+        if (!name || !name.trim()) return;
+        const clean = name.trim();
+        config.cuttingFactories = Array.from(new Set([...(config.cuttingFactories || []), clean]));
+        safeSave(STORAGE_KEYS.CONFIG, config);
+        cloudPushConfig();
+        nhRenderCuttingBatchesPanel();
+      });
+
+      document.getElementById("cb-pdfs")?.addEventListener("change", (e) => {
+        pendingBatchPdfs = [];
+        const files = Array.from(e.target.files || []).slice(0, 5);
+        files.forEach(f => {
+          const r = new FileReader();
+          r.onload = () => {
+            pendingBatchPdfs.push({ name: f.name, data: r.result });
+            const lbl = document.getElementById("cb-pdfs-label");
+            if (lbl) lbl.textContent = `تم إرفاق ${pendingBatchPdfs.length} ملف: ${pendingBatchPdfs.map(x => x.name).join(" • ")}`;
+          };
+          r.readAsDataURL(f);
+        });
+      });
+
+      document.getElementById("cb-save-btn")?.addEventListener("click", () => {
+        const checked = Array.from(listEl.querySelectorAll(".cb-part-chk:checked"));
+        if (!checked.length) { showToast("اختر عقد واحد على الأقل مشارك في الدفعة", "error"); return; }
+        let totalWeight = 0;
+        const rawParts = checked.map(chk => {
+          const wInp = listEl.querySelector(`[data-weight-for="${chk.value}"]`);
+          const w = Math.max(0.1, Number(wInp?.value) || 1);
+          totalWeight += w;
+          return { contract_id: chk.value, client_name: chk.dataset.name || "عميل", share_weight: w };
+        });
+        const participants = rawParts.map(p => ({ ...p, share_pct: Math.round((p.share_weight / totalWeight) * 1000) / 10 }));
+        nhSaveCuttingBatch({
+          batch_title: document.getElementById("cb-title")?.value.trim() || `دفعة ${document.getElementById("cb-mat")?.value.trim() || "تقطيع"}`,
+          material_code: document.getElementById("cb-mat")?.value.trim() || "",
+          cutting_factory: document.getElementById("cb-factory")?.value || "مصنع الشيخ",
+          batch_date: document.getElementById("cb-date")?.value || formatDateISO(new Date()),
+          sheets_count: document.getElementById("cb-sheets")?.value || 0,
+          boards_cost: document.getElementById("cb-boards-cost")?.value || 0,
+          cutting_cost: document.getElementById("cb-cut-cost")?.value || 0,
+          transport_cost: document.getElementById("cb-trans-cost")?.value || 0,
+          participants,
+          pdf_files: pendingBatchPdfs
+        });
+      });
+
+      listEl.querySelectorAll("[data-del-batch]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (confirm("حذف دفعة التقطيع هذه؟")) nhDeleteCuttingBatch(btn.dataset.delBatch);
+        });
+      });
+    }
+
+    const _origRenderWs = renderWorkshopView;
+    renderWorkshopView = function() {
+      document.querySelectorAll(".ws-subtab-btn").forEach(btn => {
+        if (!btn.dataset.boundSub) {
+          btn.dataset.boundSub = "1";
+          btn.addEventListener("click", () => {
+            nhActiveWsSubtab = btn.dataset.wsSubtab || "orders";
+            renderWorkshopView();
+          });
+        }
+        const on = btn.dataset.wsSubtab === nhActiveWsSubtab;
+        btn.className = on
+          ? "ws-subtab-btn px-3 py-2 rounded-xl text-xs font-extrabold border bg-indigo-600 text-white border-indigo-600 shadow-sm"
+          : "ws-subtab-btn px-3 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+      });
+      if (nhActiveWsSubtab === "batches") {
+        nhRenderCuttingBatchesPanel();
+        return;
+      }
+      _origRenderWs();
+    };
 
   </script>
 </body>
