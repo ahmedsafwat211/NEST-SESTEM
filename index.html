@@ -12499,14 +12499,14 @@ notify pgrst, 'reload schema';</pre>
     ];
 
     const NH_TX_CATEGORIES = [
-      { key: "boards", label: "🪵 ألواح (نور الدين)", defaultVendor: "نور الدين" },
-      { key: "accessories", label: "🔩 إكسسوار (المهندس)", defaultVendor: "المهندس" },
-      { key: "cutting_factory", label: "🪚 تقطيع وشريط (مصنع تقطيع)", defaultVendor: "" },
+      { key: "boards", label: "🪵 ألواح", defaultVendor: "" },
+      { key: "accessories", label: "🔩 إكسسوار", defaultVendor: "" },
+      { key: "cutting_factory", label: "🪚 تقطيع وشريط", defaultVendor: "" },
       { key: "supplies", label: "🧰 مستلزمات ومسامير", defaultVendor: "" },
-      { key: "tricycle_transport", label: "🚚 نقل وشحن (ألواح / إكسسوار / تسليم)", defaultVendor: "" },
-      { key: "labor", label: "👷 مصنعية / تركيب", defaultVendor: "" },
-      { key: "contract_payment", label: "💰 تحصيل دفعة عقد", defaultVendor: "" },
-      { key: "other", label: "📌 مصاريف / حركات أخرى", defaultVendor: "" }
+      { key: "tricycle_transport", label: "🚚 نقل وشحن / تروسيكل", defaultVendor: "" },
+      { key: "labor", label: "👷 مصنعية وتركيب", defaultVendor: "" },
+      { key: "contract_payment", label: "💰 تحصيل دفعة", defaultVendor: "" },
+      { key: "other", label: "📌 مصاريف وحركات أخرى", defaultVendor: "" }
     ];
 
     function nhGetTxCatLabel(catKey) {
@@ -12638,6 +12638,7 @@ notify pgrst, 'reload schema';</pre>
         delivery_to: orderObj.delivery_to || "",
         specs_summary: orderObj.specs_summary || "",
         color_codes: orderObj.color_codes || "",
+        cutting_factory: orderObj.cutting_factory || "مصنع الشيخ",
         cutlist_pdf_url: orderObj.cutlist_pdf_url || "",
         cutlist_version: Number(orderObj.cutlist_version) || 1,
         cutlist_data: Array.isArray(orderObj.cutlist_data) ? orderObj.cutlist_data : [],
@@ -12797,7 +12798,7 @@ notify pgrst, 'reload schema';</pre>
       const totalAccCost = (ws.accessories_bom || []).reduce((s, a) => s + ((Number(a.qty) || 0) * (Number(a.unitPrice) || 0)), 0);
 
       body.innerHTML = `
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <div>
             <label class="block text-xs font-extrabold text-slate-700 mb-1">حالة التنفيذ</label>
             <select id="wsm-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold">
@@ -12805,8 +12806,15 @@ notify pgrst, 'reload schema';</pre>
             </select>
           </div>
           <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">🏭 مصنع التقطيع</label>
+            <input id="wsm-factory" list="nh-ws-factories-dl" type="text" value="${escapeHtml(ws.cutting_factory || "مصنع الشيخ")}" placeholder="اكتب أو اختر اسم المصنع..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+            <datalist id="nh-ws-factories-dl">
+              ${nhGetCuttingFactories().map(f => `<option value="${escapeHtml(f)}"></option>`).join("")}
+            </datalist>
+          </div>
+          <div>
             <label class="block text-xs font-extrabold text-slate-700 mb-1">أكواد الألوان والخامات</label>
-            <input id="wsm-colors" type="text" value="${escapeHtml(ws.color_codes || "")}" placeholder="مثال: AW-705 + شاسيه أبيض" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
+            <input id="wsm-colors" type="text" value="${escapeHtml(ws.color_codes || "")}" placeholder="مثال: 707 + شاسيه أبيض" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold" />
           </div>
         </div>
 
@@ -12922,6 +12930,7 @@ notify pgrst, 'reload schema';</pre>
 
       // Bind live modal inputs
       document.getElementById("wsm-status")?.addEventListener("change", e => { ws.workshop_status = e.target.value; });
+      document.getElementById("wsm-factory")?.addEventListener("input", e => { ws.cutting_factory = e.target.value; });
       document.getElementById("wsm-colors")?.addEventListener("input", e => { ws.color_codes = e.target.value; });
       document.getElementById("wsm-specs")?.addEventListener("input", e => { ws.specs_summary = e.target.value; });
       document.getElementById("wsm-notes")?.addEventListener("input", e => { ws.workshop_notes = e.target.value; });
@@ -13098,7 +13107,7 @@ notify pgrst, 'reload schema';</pre>
                   <span class="text-[11px] font-extrabold px-2.5 py-0.5 rounded-full border ${stObj.cls}">${stObj.label}</span>
                 </div>
                 <p class="text-xs font-bold text-slate-500 mt-1">
-                  📅 التسليم: ${escapeHtml(c.deliveryFrom || "—")} إلى ${escapeHtml(c.deliveryTo || "—")} • الوحدات: ${c.totalPhysicalUnits || 1} • ألوان: ${escapeHtml(ws.color_codes || "حسب العقد")}
+                  📅 التسليم: ${escapeHtml(c.deliveryFrom || "—")} إلى ${escapeHtml(c.deliveryTo || "—")} • الوحدات: ${c.totalPhysicalUnits || 1} • 🏭 المصنع: <strong class="text-slate-700">${escapeHtml(ws.cutting_factory || "مصنع التقطيع")}</strong> • ألوان: ${escapeHtml(ws.color_codes || "حسب العقد")}
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-1.5">
@@ -13318,7 +13327,14 @@ notify pgrst, 'reload schema';</pre>
                 <option value="">مصروف عام (غير مربوط بعقد)</option>
                 ${ctrOpts}
               </select>
-              <input id="tx-vendor" type="text" placeholder="المورد (نور الدين / المهندس / الشيخ)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+              <input id="tx-vendor" list="nh-vendors-dl" type="text" placeholder="المورد / الجهة (اكتب أو اختر)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+              <datalist id="nh-vendors-dl">
+                <option value="نور الدين"></option>
+                <option value="المهندس"></option>
+                <option value="مصنع الشيخ"></option>
+                <option value="محمود شعبان"></option>
+                ${nhGetCuttingFactories().map(f => `<option value="${escapeHtml(f)}"></option>`).join("")}
+              </datalist>
               <input id="tx-amount" type="number" min="1" placeholder="المبلغ (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-black" />
               <input id="tx-date" type="date" value="${formatDateISO(new Date())}" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
             </div>
@@ -13636,7 +13652,8 @@ notify pgrst, 'reload schema';</pre>
                     <div class="text-[11px] font-bold text-slate-500 mt-1">📅 ${escapeHtml(b.batch_date || "")} • إجمالي الدفعة: <strong class="text-rose-700">${formatEGP(totalB)} ج.م</strong> (ألواح ${formatEGP(b.boards_cost)} • تقطيع ${formatEGP(b.cutting_cost)} • نقل ${formatEGP(b.transport_cost)})</div>
                   </div>
                   <div class="flex items-center gap-2">
-                    ${pdfs.map(p => `<a href="${p.data}" download="${escapeHtml(p.name)}" class="px-3 py-1.5 rounded-lg bg-amber-100 text-amber-900 text-[11px] font-extrabold hover:bg-amber-200">📄 ${escapeHtml(p.name)}</a>`).join("")}
+                    <button type="button" data-print-batch="${b.id}" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shadow-sm">🪚 PDF أمر تقطيع للمصنع</button>
+                    ${pdfs.map(p => `<a href="${p.data}" download="${escapeHtml(p.name)}" class="px-2.5 py-1.5 rounded-lg bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-bold hover:bg-amber-100">📎 ${escapeHtml(p.name)}</a>`).join("")}
                     ${isAdmin ? `<button type="button" data-del-batch="${b.id}" class="text-red-600 text-xs font-bold hover:underline">حذف</button>` : ""}
                   </div>
                 </div>
@@ -13698,6 +13715,9 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      listEl.querySelectorAll("[data-print-batch]").forEach(btn => {
+        btn.addEventListener("click", () => nhPrintBatchFactoryPdf(btn.dataset.printBatch));
+      });
       listEl.querySelectorAll("[data-del-batch]").forEach(btn => {
         btn.addEventListener("click", () => {
           if (confirm("حذف دفعة التقطيع هذه؟")) nhDeleteCuttingBatch(btn.dataset.delBatch);
@@ -13726,6 +13746,207 @@ notify pgrst, 'reload schema';</pre>
       }
       _origRenderWs();
     };
+
+  
+    // ==================== PHASE 2.2: UNIFIED FACTORY PDF WITH AUTO-MERGED OPENCUTLIST PDFs ====================
+    function nhBuildPdfMergeScript(pdfItems) {
+      const validPdfs = (pdfItems || []).filter(p => p && p.data && String(p.data).startsWith("data:application/pdf"));
+      if (!validPdfs.length) return "";
+      return `
+        <div id="merged-pdfs-root" style="margin-top:18px">
+          <div id="merged-pdfs-status" class="no-print" style="background:#fffbeb;border:1px solid #fcd34d;color:#92400e;padding:10px 14px;border-radius:10px;font-weight:bold;font-size:12px;margin-bottom:12px">
+            ⏳ جاري دمج صفحات ملف التقطيع التخطيطي (${validPdfs.map(x => x.name).join(" • ")}) داخل هذا الـ PDF...
+          </div>
+        </div>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"><\/script>
+        <script>
+          (async function() {
+            const files = ${JSON.stringify(validPdfs)};
+            const root = document.getElementById("merged-pdfs-root");
+            const st = document.getElementById("merged-pdfs-status");
+            try {
+              pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+              let totalPages = 0;
+              for (const f of files) {
+                const base64 = f.data.split(",")[1];
+                const raw = atob(base64);
+                const bytes = new Uint8Array(raw.length);
+                for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+                const pdf = await pdfjsLib.getDocument({ data: bytes }).promise;
+                for (let p = 1; p <= pdf.numPages; p++) {
+                  const page = await pdf.getPage(p);
+                  const vp = page.getViewport({ scale: 2.0 });
+                  const canvas = document.createElement("canvas");
+                  canvas.width = vp.width;
+                  canvas.height = vp.height;
+                  await page.render({ canvasContext: canvas.getContext("2d"), viewport: vp }).promise;
+                  const wrap = document.createElement("div");
+                  wrap.style.cssText = "page-break-before:always;margin-top:12px;text-align:center";
+                  wrap.innerHTML = '<div style="font-size:11px;color:#64748b;text-align:right;margin-bottom:4px;font-weight:bold">📎 ' + f.name + ' — صفحة ' + p + ' من ' + pdf.numPages + '</div>';
+                  const img = document.createElement("img");
+                  img.src = canvas.toDataURL("image/png");
+                  img.style.cssText = "width:100%;height:auto;border:1px solid #cbd5e1;border-radius:6px";
+                  wrap.appendChild(img);
+                  root.appendChild(wrap);
+                  totalPages++;
+                }
+              }
+              if (st) {
+                st.style.background = "#dcfce7";
+                st.style.borderColor = "#86efac";
+                st.style.color = "#166534";
+                st.textContent = "✅ تم دمج " + totalPages + " صفحة من ملف التقطيع التخطيطي بنجاح — اضغط «طباعة / حفظ PDF» الآن.";
+              }
+            } catch (err) {
+              if (st) st.textContent = "⚠️ تعذر دمج صفحات الـ PDF تلقائياً (" + err.message + ") — يمكنك تحميل الملف المرفق مباشرة.";
+            }
+          })();
+        <\/script>
+      `;
+    }
+
+    // Override nhPrintWorkshopPdf so Factory PDF auto-merges attached OpenCutList PDF & uses selected factory name
+    const _origPrintWsPdf = nhPrintWorkshopPdf;
+    nhPrintWorkshopPdf = function(contractId, mode) {
+      const c = archive.find(x => x.id === contractId);
+      if (!c) return;
+      const ws = nhGetOrInitWsOrder(c);
+      const isFactory = (mode === "factory");
+      const factoryName = ws.cutting_factory || "مصنع التقطيع";
+      const title = isFactory
+        ? `أمر تقطيع — ${factoryName} — ${c.clientName} (${c.clientCode || ""})`
+        : `كارت تشغيل الورشة (أحمد كمال) — ${c.clientName} (${c.clientCode || ""})`;
+
+      const boardsHtml = (ws.boards_summary || []).length ? `
+        <h3>🪵 بيان الألواح المطلوبة</h3>
+        <table>
+          <thead><tr><th>نوع / كود اللوح</th><th>عدد الألواح</th><th>الوحدات المشاركة</th><th>ملاحظات</th></tr></thead>
+          <tbody>
+            ${ws.boards_summary.map(b => `<tr><td>${escapeHtml(b.boardType || "—")}</td><td>${b.sheets || 0}</td><td>${b.sharedUnits || 1} وحدة</td><td>${escapeHtml(b.note || "")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
+
+      const cutlistHtml = (ws.cutlist_data || []).length ? `
+        <h3>${isFactory ? "🪚 جدول التقطيع (Cutlist)" : "📐 جدول مقاسات قطع العميل (للفرز والتجميع)"}</h3>
+        <table>
+          <thead><tr><th>#</th><th>القطعة</th><th>الطول (سم)</th><th>العرض (سم)</th><th>العدد</th><th>الشريط / اللون</th></tr></thead>
+          <tbody>
+            ${ws.cutlist_data.map((r, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(r.part || "")}</td><td>${escapeHtml(r.len || "")}</td><td>${escapeHtml(r.wid || "")}</td><td>${escapeHtml(r.qty || "1")}</td><td>${escapeHtml(r.edge || "")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
+
+      const accHtml = (!isFactory && (ws.accessories_bom || []).length) ? `
+        <h3>🔩 بيان الإكسسوار المطلوب</h3>
+        <table>
+          <thead><tr><th>#</th><th>الصنف</th><th>الكمية</th><th>المورد</th></tr></thead>
+          <tbody>
+            ${ws.accessories_bom.map((a, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(a.item || "")}</td><td>${a.qty || 0}</td><td>${escapeHtml(a.vendor || "—")}</td></tr>`).join("")}
+          </tbody>
+        </table>` : "";
+
+      const imgsHtml = (!isFactory && (ws.drawing_images || []).length) ? `
+        <h3>🖼️ صور ورسومات الوحدة</h3>
+        <div class="imgs">${ws.drawing_images.map(src => `<img src="${src}" />`).join("")}</div>` : "";
+
+      const pdfAttachments = [];
+      if (isFactory && ws.cutlist_file_data && String(ws.cutlist_file_data).startsWith("data:application/pdf")) {
+        pdfAttachments.push({ name: ws.cutlist_file_name || "cutlist.pdf", data: ws.cutlist_file_data });
+      }
+      if (isFactory && Array.isArray(ws.cutlist_files)) {
+        ws.cutlist_files.forEach(f => {
+          if (f && f.data && String(f.data).startsWith("data:application/pdf")) pdfAttachments.push(f);
+        });
+      }
+
+      const w = window.open("", "_blank");
+      if (!w) { showToast("يرجى السماح بالنوافذ المنبثقة للطباعة", "error"); return; }
+      w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+        <style>
+          body{font-family:'Cairo',Tahoma,Arial,sans-serif;padding:24px;color:#0f172a;line-height:1.6}
+          .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #ea580c;padding-bottom:12px;margin-bottom:16px}
+          .badge{background:#fff7ed;color:#9a3412;border:1px solid #fdba74;padding:4px 10px;border-radius:8px;font-weight:800;font-size:12px}
+          h1{margin:0;font-size:20px} h3{margin:16px 0 8px;font-size:15px;color:#1e293b;border-right:4px solid #ea580c;padding-right:8px}
+          .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:10px;font-size:13px}
+          table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+          th,td{border:1px solid #cbd5e1;padding:6px 8px;text-align:right} th{background:#f1f5f9;font-weight:800}
+          pre{background:#f8fafc;border:1px solid #e2e8f0;padding:10px;border-radius:8px;white-space:pre-wrap;font-family:inherit;font-size:13px}
+          .imgs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px} .imgs img{width:100%;max-height:260px;object-fit:contain;border:1px solid #cbd5e1;border-radius:8px}
+          @media print{.no-print{display:none}}
+        </style></head><body>
+        <div class="hdr">
+          <div>
+            <h1>${isFactory ? ("🪚 أمر تقطيع وشريط — " + escapeHtml(factoryName)) : "🛠️ كارت تشغيل وفرز الورشة — أحمد كمال"}</h1>
+            <div style="font-size:12px;color:#64748b">سيستم شركة نست هوم • نسخة تشغيل بدون أسعار</div>
+          </div>
+          <div class="badge">${escapeHtml(c.clientCode || "")} • ${new Date().toLocaleDateString("ar-EG")}</div>
+        </div>
+        <div class="meta">
+          <div><strong>العميل:</strong> ${escapeHtml(c.clientName || "—")}</div>
+          <div><strong>ميعاد التسليم:</strong> ${escapeHtml(c.deliveryFrom || "—")} إلى ${escapeHtml(c.deliveryTo || "—")}</div>
+          <div><strong>${isFactory ? "مصنع التقطيع:" : "أكواد الألوان:"}</strong> ${escapeHtml(isFactory ? factoryName : (ws.color_codes || "حسب العقد"))}</div>
+        </div>
+        <h3>📐 مواصفات الوحدات</h3>
+        <pre>${escapeHtml(ws.specs_summary || nhBuildContractSpecsSummary(c))}</pre>
+        ${boardsHtml}
+        ${cutlistHtml}
+        ${accHtml}
+        ${imgsHtml}
+        ${ws.workshop_notes ? `<h3>📝 ملاحظات التشغيل</h3><pre>${escapeHtml(ws.workshop_notes)}</pre>` : ""}
+        ${nhBuildPdfMergeScript(pdfAttachments)}
+        <div class="no-print" style="margin-top:20px;text-align:center">
+          <button onclick="window.print()" style="background:#ea580c;color:#fff;border:none;padding:10px 24px;border-radius:10px;font-weight:800;cursor:pointer;font-size:14px">🖨️ طباعة / حفظ PDF مجمّع</button>
+        </div>
+        </body></html>`);
+      w.document.close();
+    };
+
+    function nhPrintBatchFactoryPdf(batchId) {
+      const b = nhCuttingBatches.find(x => String(x.id) === String(batchId));
+      if (!b) return;
+      const factoryName = b.cutting_factory || "مصنع التقطيع";
+      const parts = Array.isArray(b.participants) ? b.participants : [];
+      const pdfs = Array.isArray(b.pdf_files) ? b.pdf_files : [];
+      const title = `أمر تقطيع مجمّع — ${factoryName} — ${b.batch_title || ""}`;
+      const w = window.open("", "_blank");
+      if (!w) { showToast("يرجى السماح بالنوافذ المنبثقة للطباعة", "error"); return; }
+      w.document.write(`<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>${escapeHtml(title)}</title>
+        <style>
+          body{font-family:'Cairo',Tahoma,Arial,sans-serif;padding:24px;color:#0f172a;line-height:1.6}
+          .hdr{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #ea580c;padding-bottom:12px;margin-bottom:16px}
+          .badge{background:#fff7ed;color:#9a3412;border:1px solid #fdba74;padding:4px 10px;border-radius:8px;font-weight:800;font-size:12px}
+          h1{margin:0;font-size:20px} h3{margin:16px 0 8px;font-size:15px;color:#1e293b;border-right:4px solid #ea580c;padding-right:8px}
+          .meta{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;background:#f8fafc;border:1px solid #e2e8f0;padding:12px;border-radius:10px;font-size:13px}
+          table{width:100%;border-collapse:collapse;font-size:12px;margin-top:6px}
+          th,td{border:1px solid #cbd5e1;padding:7px 9px;text-align:right} th{background:#f1f5f9;font-weight:800}
+          @media print{.no-print{display:none}}
+        </style></head><body>
+        <div class="hdr">
+          <div>
+            <h1>🪚 أمر تقطيع مجمّع — ${escapeHtml(factoryName)}</h1>
+            <div style="font-size:12px;color:#64748b">سيستم شركة نست هوم • دفعة تقطيع مشتركة (بدون أسعار)</div>
+          </div>
+          <div class="badge">${escapeHtml(b.batch_date || new Date().toLocaleDateString("ar-EG"))}</div>
+        </div>
+        <div class="meta">
+          <div><strong>اسم الدفعة:</strong> ${escapeHtml(b.batch_title || "—")}</div>
+          <div><strong>الخامة / الكود:</strong> ${escapeHtml(b.material_code || "—")}</div>
+          <div><strong>عدد الألواح:</strong> ${b.sheets_count || 0} لوح</div>
+        </div>
+        <h3>📋 العقود المشاركة في هذه الدفعة (للتمييز والفرز عند الاستلام)</h3>
+        <table>
+          <thead><tr><th>#</th><th>اسم العميل</th><th>النسبة / الوزن</th></tr></thead>
+          <tbody>
+            ${parts.map((p, i) => `<tr><td>${i + 1}</td><td>${escapeHtml(p.client_name || "عميل")}</td><td>${p.share_pct || 0}%</td></tr>`).join("")}
+          </tbody>
+        </table>
+        ${b.notes ? `<h3>📝 ملاحظات للمصنع</h3><p style="background:#f8fafc;padding:10px;border-radius:8px;border:1px solid #e2e8f0">${escapeHtml(b.notes)}</p>` : ""}
+        ${nhBuildPdfMergeScript(pdfs)}
+        <div class="no-print" style="margin-top:20px;text-align:center">
+          <button onclick="window.print()" style="background:#ea580c;color:#fff;border:none;padding:10px 24px;border-radius:10px;font-weight:800;cursor:pointer;font-size:14px">🖨️ طباعة / حفظ PDF مجمّع للمصنع</button>
+        </div>
+        </body></html>`);
+      w.document.close();
+    }
 
   </script>
 </body>
