@@ -253,6 +253,10 @@
           <span>السجل</span>
           <span id="archive-count-badge" class="bg-brand-100 text-brand-700 text-[11px] px-1.5 py-0.5 rounded-full">0</span>
         </button>
+        <button data-tab="analytics" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-600 hover:text-slate-900">
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i>
+          <span>تحليل العملاء</span>
+        </button>
         <button data-tab="workshop" class="nav-tab whitespace-nowrap flex items-center gap-1 px-2.5 py-2 rounded-lg text-xs font-bold transition-all text-slate-500 hover:text-slate-900">
           <i data-lucide="hammer" class="w-3.5 h-3.5 shrink-0"></i>
           <span>الورشة</span>
@@ -273,7 +277,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v38</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v39</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -319,6 +323,10 @@
       <button data-tab="archive" class="nav-tab-mobile flex flex-col items-center justify-center py-1.5 rounded-lg text-[10px] font-bold text-slate-500">
         <i data-lucide="folder-kanban" class="w-4 h-4 mb-0.5"></i>
         <span>السجل(<span id="archive-count-mobile">0</span>)</span>
+      </button>
+      <button data-tab="analytics" class="nav-tab-mobile shrink-0 min-w-[54px] flex flex-col items-center justify-center py-1.5 px-1.5 rounded-lg text-[10px] font-bold text-slate-500">
+        <i data-lucide="bar-chart-3" class="w-4 h-4 mb-0.5"></i>
+        <span>تحليل</span>
       </button>
       <button data-tab="workshop" class="nav-tab-mobile shrink-0 min-w-[54px] flex flex-col items-center justify-center py-1.5 px-1.5 rounded-lg text-[10px] font-bold text-slate-500">
         <i data-lucide="hammer" class="w-4 h-4 mb-0.5"></i>
@@ -1214,7 +1222,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v38)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 27-12 (v39)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -1730,6 +1738,57 @@
         </button>
       </div>
       <div id="nh-opportunities-list" class="space-y-3"></div>
+    </section>
+
+    <!-- ==================== TAB: CUSTOMER & AD FUNNEL ANALYTICS (ADMIN & SUPERVISOR) ==================== -->
+    <section id="view-analytics" class="tab-view hidden space-y-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span class="w-10 h-10 rounded-xl bg-indigo-100 text-indigo-700 flex items-center justify-center text-lg font-black">📊</span>
+            <div>
+              <h2 class="text-base sm:text-lg font-black text-ink-900">التقرير التحليلي للعملاء وقمع التحويل</h2>
+              <p class="text-xs font-bold text-slate-500">تحليل شامل: المكالمات، نسب الرد، المهتمين، المتعاقدين، ومراحل رحلة كل عقد</p>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 no-print">
+            <button type="button" id="btn-analytics-export-xlsx" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-xs">📥 تصدير Excel</button>
+            <button type="button" id="btn-analytics-print" class="px-3.5 py-2 rounded-xl bg-ink-900 hover:bg-ink-800 text-white text-xs font-extrabold shadow-xs">🖨️ طباعة / PDF</button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 pt-2 border-t border-slate-100 items-end no-print">
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">الفترة السريعة</label>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" data-an-preset="all" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-brand-500 text-white border-brand-500">الكل</button>
+              <button type="button" data-an-preset="today" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">اليوم</button>
+              <button type="button" data-an-preset="7d" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">آخر 7 أيام</button>
+              <button type="button" data-an-preset="30d" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">آخر 30 يوم</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">من تاريخ</label>
+            <input type="date" id="an-date-from" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">إلى تاريخ</label>
+            <input type="date" id="an-date-to" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">المهندس</label>
+            <select id="an-rep-filter" class="w-full px-2.5 py-1.5 rounded-xl border border-slate-300 text-xs font-bold bg-white">
+              <option value="all">كل الفريق</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-extrabold text-slate-600 mb-1">مصروف الإعلان (اختياري • ج.م)</label>
+            <input type="number" id="an-ad-spend" min="0" step="100" placeholder="مثلاً 10000" class="w-full px-2.5 py-1.5 rounded-xl border border-indigo-300 bg-indigo-50/40 text-xs font-black text-indigo-950" />
+          </div>
+        </div>
+      </div>
+
+      <div id="analytics-report-body" class="space-y-4"></div>
     </section>
 
     <!-- ==================== TAB: WORKSHOP (COMING SOON) ==================== -->
@@ -2870,8 +2929,8 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function nhAllowedTabsForRole(role) {
-      if (role === "admin") return ["builder", "quote", "crm", "opportunities", "designs", "contract", "archive", "workshop", "accounts", "admin"];
-      if (role === "supervisor") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive"];
+      if (role === "admin") return ["builder", "quote", "crm", "opportunities", "designs", "contract", "archive", "analytics", "workshop", "accounts", "admin"];
+      if (role === "supervisor") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive", "analytics"];
       if (role === "sales") return ["crm", "opportunities", "quote", "builder", "designs", "contract", "archive"];
       if (role === "workshop") return ["workshop"];
       if (role === "accounts") return ["accounts"];
@@ -3963,6 +4022,507 @@ notify pgrst, 'reload schema';</pre>
       confirmCallback = null;
     }
 
+
+    // =========================================================================
+    // CUSTOMER & AD FUNNEL ANALYTICS ENGINE (v39 — Admin & Supervisor Only)
+    // =========================================================================
+    let nhAnalyticsPreset = "all";
+    let nhAnalyticsBound = false;
+    let nhLastAnalyticsSnapshot = null;
+
+    function nhInitAnalyticsEvents() {
+      if (nhAnalyticsBound) return;
+      nhAnalyticsBound = true;
+
+      const fromEl = document.getElementById("an-date-from");
+      const toEl = document.getElementById("an-date-to");
+      const repEl = document.getElementById("an-rep-filter");
+      const spendEl = document.getElementById("an-ad-spend");
+
+      if (spendEl) {
+        const savedSpend = localStorage.getItem("nh_analytics_ad_spend") || "";
+        if (savedSpend) spendEl.value = savedSpend;
+        spendEl.addEventListener("input", () => {
+          localStorage.setItem("nh_analytics_ad_spend", spendEl.value || "");
+          renderCustomerAnalyticsView();
+        });
+      }
+
+      document.querySelectorAll(".an-preset-btn").forEach(btn => {
+        btn.addEventListener("click", () => {
+          nhAnalyticsPreset = btn.dataset.anPreset || "all";
+          const today = new Date();
+          const todayStr = formatDateISO(today);
+          if (nhAnalyticsPreset === "all") {
+            if (fromEl) fromEl.value = "";
+            if (toEl) toEl.value = "";
+          } else if (nhAnalyticsPreset === "today") {
+            if (fromEl) fromEl.value = todayStr;
+            if (toEl) toEl.value = todayStr;
+          } else if (nhAnalyticsPreset === "7d") {
+            const d7 = new Date(today);
+            d7.setDate(d7.getDate() - 6);
+            if (fromEl) fromEl.value = formatDateISO(d7);
+            if (toEl) toEl.value = todayStr;
+          } else if (nhAnalyticsPreset === "30d") {
+            const d30 = new Date(today);
+            d30.setDate(d30.getDate() - 29);
+            if (fromEl) fromEl.value = formatDateISO(d30);
+            if (toEl) toEl.value = todayStr;
+          }
+          renderCustomerAnalyticsView();
+        });
+      });
+
+      [fromEl, toEl, repEl].forEach(el => {
+        if (!el) return;
+        el.addEventListener("change", () => {
+          if (el === fromEl || el === toEl) nhAnalyticsPreset = "custom";
+          renderCustomerAnalyticsView();
+        });
+      });
+
+      document.getElementById("btn-analytics-print")?.addEventListener("click", () => window.print());
+      document.getElementById("btn-analytics-export-xlsx")?.addEventListener("click", exportAnalyticsToExcel);
+    }
+
+    function nhComputeAnalyticsData() {
+      const fromStr = (document.getElementById("an-date-from")?.value || "").trim();
+      const toStr = (document.getElementById("an-date-to")?.value || "").trim();
+      const repFilter = (document.getElementById("an-rep-filter")?.value || "all").trim();
+      const adSpend = Math.max(0, Number(document.getElementById("an-ad-spend")?.value || 0) || 0);
+
+      const inRange = (dStr) => {
+        const d = String(dStr || "").slice(0, 10);
+        if (!fromStr && !toStr) return true;
+        if (!d) return false;
+        if (fromStr && d < fromStr) return false;
+        if (toStr && d > toStr) return false;
+        return true;
+      };
+
+      const filteredLeads = crmLeads.filter(l => {
+        const leadDate = l.firstDate || l.date || (l.createdAt ? String(l.createdAt).slice(0, 10) : "");
+        if (!inRange(leadDate)) return false;
+        if (repFilter !== "all" && !repNamesMatch(l.salesRep, repFilter)) return false;
+        return true;
+      });
+
+      const filteredContracts = archive.filter(c => {
+        const cDate = c.date || (c.createdAt ? String(c.createdAt).slice(0, 10) : "");
+        if (!inRange(cDate)) return false;
+        if (repFilter !== "all" && !repNamesMatch(c.salesRep, repFilter)) return false;
+        return true;
+      });
+
+      const total = filteredLeads.length;
+      const withPhone = filteredLeads.filter(l => hasRealPhone(l)).length;
+      const noPhone = total - withPhone;
+
+      const calledLeads = filteredLeads.filter(l => !isLeadNotCalledByPhone(l));
+      const calledCount = calledLeads.length;
+      const chatOnlyWithPhone = Math.max(0, withPhone - calledCount);
+
+      const answeredLeads = calledLeads.filter(l => {
+        if (l.replied === true) return true;
+        if (["followup", "quoted", "price_high", "inspection", "won"].includes(l.status)) return true;
+        if (Array.isArray(l.callLog) && l.callLog.some(c => c && c.replied === true)) return true;
+        if (Array.isArray(l.activityLog) && l.activityLog.some(ev => ev && ev.type === "call_answered")) return true;
+        return false;
+      });
+      const answeredCount = answeredLeads.length;
+      const noAnswerCount = Math.max(0, calledCount - answeredCount);
+
+      const statusCounts = {
+        new: 0, followup: 0, quoted: 0, price_high: 0,
+        inspection: 0, won: 0, no_answer: 0, cold: 0, lost: 0
+      };
+      filteredLeads.forEach(l => {
+        const st = statusCounts.hasOwnProperty(l.status) ? l.status : "followup";
+        statusCounts[st]++;
+      });
+
+      const interestedCount = statusCounts.followup + statusCounts.quoted + statusCounts.inspection + statusCounts.won;
+      const threePlusNoReply = filteredLeads.filter(l => isLeadSuggestReassign(l)).length;
+
+      // Build Won Customer Journey (merge won leads + archive contracts)
+      const journeys = [];
+      const matchedContractIds = new Set();
+
+      const findMatchingContract = (lead) => {
+        const lp = hasRealPhone(lead) ? normalizeWaPhone(lead.phone) : "";
+        const ln = String(lead.name || "").trim().toLowerCase();
+        return archive.find(c => {
+          if (matchedContractIds.has(c.id)) return false;
+          const cp = c.customerPhone ? normalizeWaPhone(c.customerPhone) : "";
+          const cn = String(c.customerName || "").trim().toLowerCase();
+          if (lp && cp && lp.slice(-9) === cp.slice(-9)) return true;
+          if (ln && cn && ln.length >= 3 && (cn.includes(ln) || ln.includes(cn))) return true;
+          return false;
+        });
+      };
+
+      const buildStages = (lead, contract) => {
+        const stages = ["🆕 تسجيل"];
+        const attempts = Math.max(
+          Number(lead?.contactCount) || 0,
+          Array.isArray(lead?.callLog) ? lead.callLog.length : 0,
+          Array.isArray(lead?.activityLog) ? lead.activityLog.length : 0
+        );
+        if (lead && !isLeadNotCalledByPhone(lead)) {
+          stages.push(`📞 مكالمة (${Math.max(1, attempts)} محاولة)`);
+        } else if (lead) {
+          stages.push("💬 متابعة شات");
+        }
+        const notesTxt = String(lead?.notes || "");
+        const actTypes = new Set((Array.isArray(lead?.activityLog) ? lead.activityLog : []).map(e => e?.type));
+        if (lead?.status === "quoted" || /عرض\s*سعر|تسعير/.test(notesTxt)) {
+          stages.push("📋 عرض سعر");
+        }
+        if (lead?.inspectionDate || /معاينة|مقاس/.test(notesTxt) || actTypes.has("inspection")) {
+          stages.push("📐 معاينة");
+        }
+        stages.push("✅ تعاقد");
+        return { stages, attempts: Math.max(1, attempts) };
+      };
+
+      const wonLeads = filteredLeads.filter(l => l.status === "won");
+      wonLeads.forEach(l => {
+        const ctr = findMatchingContract(l);
+        if (ctr) matchedContractIds.add(ctr.id);
+        const firstDt = l.firstDate || l.date || "";
+        const wonDt = (ctr && ctr.date) || l.date || (l.updatedAt ? String(l.updatedAt).slice(0, 10) : "");
+        let days = null;
+        if (firstDt && wonDt) {
+          const diff = Math.round((new Date(`${wonDt}T12:00:00`) - new Date(`${firstDt}T12:00:00`)) / 86400000);
+          if (Number.isFinite(diff) && diff >= 0 && diff <= 365) days = diff;
+        }
+        const { stages, attempts } = buildStages(l, ctr);
+        journeys.push({
+          name: l.name || ctr?.customerName || "عميل",
+          phone: l.phone || ctr?.customerPhone || "",
+          rep: l.salesRep || ctr?.salesRep || "—",
+          value: Number(ctr?.total) || 0,
+          firstDate: firstDt || "—",
+          wonDate: wonDt || "—",
+          days,
+          attempts,
+          stages
+        });
+      });
+
+      // Add any archive contracts in range that weren't linked to a 'won' lead
+      filteredContracts.forEach(ctr => {
+        if (matchedContractIds.has(ctr.id)) return;
+        const matchedLead = crmLeads.find(l => {
+          const lp = hasRealPhone(l) ? normalizeWaPhone(l.phone) : "";
+          const cp = ctr.customerPhone ? normalizeWaPhone(ctr.customerPhone) : "";
+          if (lp && cp && lp.slice(-9) === cp.slice(-9)) return true;
+          const ln = String(l.name || "").trim().toLowerCase();
+          const cn = String(ctr.customerName || "").trim().toLowerCase();
+          return ln && cn && ln.length >= 3 && (cn.includes(ln) || ln.includes(cn));
+        });
+        const firstDt = matchedLead ? (matchedLead.firstDate || matchedLead.date || "") : (ctr.date || "");
+        const wonDt = ctr.date || "";
+        let days = null;
+        if (firstDt && wonDt) {
+          const diff = Math.round((new Date(`${wonDt}T12:00:00`) - new Date(`${firstDt}T12:00:00`)) / 86400000);
+          if (Number.isFinite(diff) && diff >= 0 && diff <= 365) days = diff;
+        }
+        const { stages, attempts } = buildStages(matchedLead, ctr);
+        journeys.push({
+          name: ctr.customerName || matchedLead?.name || "عميل",
+          phone: ctr.customerPhone || matchedLead?.phone || "",
+          rep: ctr.salesRep || matchedLead?.salesRep || "—",
+          value: Number(ctr.total) || 0,
+          firstDate: firstDt || "—",
+          wonDate: wonDt || "—",
+          days,
+          attempts,
+          stages
+        });
+      });
+
+      const wonCount = Math.max(statusCounts.won, journeys.length);
+      const totalRevenue = journeys.reduce((sum, j) => sum + (Number(j.value) || 0), 0);
+      const validDays = journeys.map(j => j.days).filter(d => typeof d === "number");
+      const avgDays = validDays.length ? (validDays.reduce((a, b) => a + b, 0) / validDays.length).toFixed(1) : "—";
+      const avgAttempts = journeys.length ? (journeys.reduce((a, j) => a + j.attempts, 0) / journeys.length).toFixed(1) : "—";
+
+      return {
+        fromStr, toStr, repFilter, adSpend,
+        total, withPhone, noPhone,
+        calledCount, chatOnlyWithPhone,
+        answeredCount, noAnswerCount,
+        statusCounts, interestedCount, threePlusNoReply,
+        wonCount, totalRevenue, avgDays, avgAttempts,
+        journeys
+      };
+    }
+
+    function renderCustomerAnalyticsView() {
+      if (!nhProfile || (nhProfile.role !== "admin" && nhProfile.role !== "supervisor")) return;
+      nhInitAnalyticsEvents();
+
+      // Populate rep selector once
+      const repSel = document.getElementById("an-rep-filter");
+      if (repSel && repSel.options.length <= 1) {
+        const reps = Array.isArray(config.salesReps) && config.salesReps.length ? config.salesReps : ["م. محمد نبهان", "م. رجب الوكيل"];
+        reps.forEach(r => {
+          const opt = document.createElement("option");
+          opt.value = r;
+          opt.textContent = r;
+          repSel.appendChild(opt);
+        });
+      }
+
+      document.querySelectorAll(".an-preset-btn").forEach(btn => {
+        const active = btn.dataset.anPreset === nhAnalyticsPreset;
+        btn.className = active
+          ? "an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-brand-500 text-white border-brand-500"
+          : "an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100";
+      });
+
+      const body = document.getElementById("analytics-report-body");
+      if (!body) return;
+
+      const d = nhComputeAnalyticsData();
+      nhLastAnalyticsSnapshot = d;
+      const pct = (part, whole) => whole > 0 ? Math.round((part / whole) * 100) : 0;
+      const fmtEgp = (n) => `${Math.round(Number(n) || 0).toLocaleString("en-US")} ج.م`;
+
+      const calledPct = pct(d.calledCount, d.total);
+      const ansOfCalledPct = pct(d.answeredCount, d.calledCount);
+      const ansOfTotalPct = pct(d.answeredCount, d.total);
+      const noAnsOfCalledPct = pct(d.noAnswerCount, d.calledCount);
+      const intPct = pct(d.interestedCount, d.total);
+      const wonPct = d.total > 0 ? ((d.wonCount / d.total) * 100).toFixed(1) : "0.0";
+
+      const funnelRows = [
+        { label: "1. إجمالي العملاء المسجّلين", count: d.total, sub: `${d.withPhone} برقم موبايل • ${d.noPhone} بدون رقم`, pctVal: 100, barCls: "bg-slate-700", badgeCls: "bg-slate-100 text-slate-800" },
+        { label: "2. اتكلّموا مكالمة فعلية", count: d.calledCount, sub: `${calledPct}% من الإجمالي (و${d.chatOnlyWithPhone} برقم شات فقط)`, pctVal: calledPct, barCls: "bg-blue-600", badgeCls: "bg-blue-100 text-blue-800" },
+        { label: "3. ردّوا على المكالمة", count: d.answeredCount, sub: `${ansOfCalledPct}% من اللي اتكلموا (${d.noAnswerCount} لم يرد • ${noAnsOfCalledPct}%)`, pctVal: ansOfTotalPct, barCls: "bg-green-600", badgeCls: "bg-green-100 text-green-800" },
+        { label: "4. عملاء مهتمّين", count: d.interestedCount, sub: `متابعة: ${d.statusCounts.followup} • عرض سعر: ${d.statusCounts.quoted} • معاينة: ${d.statusCounts.inspection} • تعاقد: ${d.statusCounts.won}`, pctVal: intPct, barCls: "bg-amber-500", badgeCls: "bg-amber-100 text-amber-900" },
+        { label: "5. عملوا عقد فعلي", count: d.wonCount, sub: `نسبة الإغلاق ${wonPct}% • إجمالي القيمة ${fmtEgp(d.totalRevenue)}`, pctVal: Math.min(100, Math.max(d.wonCount > 0 ? 4 : 0, Math.round(Number(wonPct)))), barCls: "bg-emerald-600", badgeCls: "bg-emerald-100 text-emerald-900" }
+      ];
+
+      const roiHtml = d.adSpend > 0 ? `
+        <div class="bg-gradient-to-l from-indigo-50 to-white rounded-2xl border border-indigo-200 p-4 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-black text-indigo-950">💰 حاسبة تكلفة الإعلان والعائد (بناءً على مصروف ${fmtEgp(d.adSpend)})</h3>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+            <div class="p-3 rounded-xl bg-white border border-indigo-100">
+              <div class="text-[11px] font-bold text-slate-500">تكلفة العميل المسجّل</div>
+              <div class="text-base font-black text-indigo-900 mt-0.5">${d.total > 0 ? fmtEgp(d.adSpend / d.total) : "—"}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-indigo-100">
+              <div class="text-[11px] font-bold text-slate-500">تكلفة العميل اللي ردّ</div>
+              <div class="text-base font-black text-green-700 mt-0.5">${d.answeredCount > 0 ? fmtEgp(d.adSpend / d.answeredCount) : "—"}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-indigo-100">
+              <div class="text-[11px] font-bold text-slate-500">تكلفة العميل المهتم</div>
+              <div class="text-base font-black text-amber-700 mt-0.5">${d.interestedCount > 0 ? fmtEgp(d.adSpend / d.interestedCount) : "—"}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-white border border-indigo-100">
+              <div class="text-[11px] font-bold text-slate-500">تكلفة العقد الواحد</div>
+              <div class="text-base font-black text-red-700 mt-0.5">${d.wonCount > 0 ? fmtEgp(d.adSpend / d.wonCount) : "—"}</div>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-600 text-white col-span-2 sm:col-span-1">
+              <div class="text-[11px] font-bold text-emerald-100">العائد (ROAS)</div>
+              <div dir="ltr" class="text-lg font-black mt-0.5">${d.adSpend > 0 ? (d.totalRevenue / d.adSpend).toFixed(1) + "x" : "—"}</div>
+            </div>
+          </div>
+        </div>
+      ` : "";
+
+      body.innerHTML = `
+        <!-- Top KPI Summary Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
+          <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
+            <div class="text-[11px] font-bold text-slate-500">إجمالي العملاء</div>
+            <div class="text-2xl font-black text-ink-900 mt-0.5">${d.total}</div>
+            <div class="text-[10px] font-bold text-slate-400 mt-0.5">${d.withPhone} برقم • ${d.noPhone} بدون</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-blue-200 p-3.5 shadow-xs">
+            <div class="text-[11px] font-bold text-blue-700">اتكلّموا مكالمة</div>
+            <div class="text-2xl font-black text-blue-800 mt-0.5">${d.calledCount}</div>
+            <div class="text-[10px] font-bold text-blue-500 mt-0.5">${calledPct}% من الإجمالي</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-green-200 p-3.5 shadow-xs">
+            <div class="text-[11px] font-bold text-green-700">ردّوا على المكالمة</div>
+            <div class="text-2xl font-black text-green-700 mt-0.5">${d.answeredCount}</div>
+            <div class="text-[10px] font-bold text-green-600 mt-0.5">${ansOfCalledPct}% من المكالمات</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-orange-200 p-3.5 shadow-xs">
+            <div class="text-[11px] font-bold text-orange-700">لم يردّوا</div>
+            <div class="text-2xl font-black text-orange-600 mt-0.5">${d.noAnswerCount}</div>
+            <div class="text-[10px] font-bold text-orange-500 mt-0.5">${noAnsOfCalledPct}% من المكالمات</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-amber-200 p-3.5 shadow-xs">
+            <div class="text-[11px] font-bold text-amber-800">عملاء مهتمّين</div>
+            <div class="text-2xl font-black text-amber-700 mt-0.5">${d.interestedCount}</div>
+            <div class="text-[10px] font-bold text-amber-600 mt-0.5">${intPct}% من الإجمالي</div>
+          </div>
+          <div class="bg-emerald-50 rounded-2xl border-2 border-emerald-300 p-3.5 shadow-xs">
+            <div class="text-[11px] font-extrabold text-emerald-800">عملوا عقد فعلي</div>
+            <div class="text-2xl font-black text-emerald-700 mt-0.5">${d.wonCount}</div>
+            <div class="text-[10px] font-extrabold text-emerald-700 mt-0.5">إغلاق ${wonPct}% • ${fmtEgp(d.totalRevenue)}</div>
+          </div>
+        </div>
+
+        ${roiHtml}
+
+        <!-- Funnel Visualization + Drop-off Breakdown -->
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+          <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <h3 class="text-sm font-black text-ink-900">🔻 قمع تحويل العملاء (من التسجيل لحد التعاقد)</h3>
+            <div class="space-y-3">
+              ${funnelRows.map(r => `
+                <div class="space-y-1">
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span class="font-black text-ink-900">${r.label}</span>
+                    <div class="flex items-center gap-2">
+                      <span class="text-[11px] font-bold text-slate-500">${r.sub}</span>
+                      <span class="px-2 py-0.5 rounded-full text-xs font-black ${r.badgeCls}">${r.count}</span>
+                    </div>
+                  </div>
+                  <div class="w-full h-3 rounded-full bg-slate-100 overflow-hidden">
+                    <div class="h-full ${r.barCls} rounded-full transition-all" style="width:${r.pctVal}%"></div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+            <h3 class="text-sm font-black text-ink-900">📉 أين يقف أو يتسرّب العملاء؟</h3>
+            <div class="space-y-2 text-xs">
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-orange-50 border border-orange-200">
+                <span class="font-bold text-orange-900">📵 لم يرد / جديد لم يُتصل به</span>
+                <span class="font-black text-orange-700">${d.statusCounts.no_answer + d.statusCounts.new}</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-fuchsia-50 border border-fuchsia-200">
+                <span class="font-bold text-fuchsia-900">💰 السعر غالي / بيقارن</span>
+                <span class="font-black text-fuchsia-700">${d.statusCounts.price_high}</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-cyan-50 border border-cyan-200">
+                <span class="font-bold text-cyan-900">🧊 بارد / مؤجل لموسم لاحق</span>
+                <span class="font-black text-cyan-700">${d.statusCounts.cold}</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-red-50 border border-red-200">
+                <span class="font-bold text-red-900">❌ غير مهتم / ملغي</span>
+                <span class="font-black text-red-700">${d.statusCounts.lost}</span>
+              </div>
+              <div class="flex items-center justify-between p-2.5 rounded-xl bg-amber-50 border border-amber-200">
+                <span class="font-bold text-amber-900">🔄 3+ محاولات بدون رد (مقترح تحويل)</span>
+                <span class="font-black text-amber-800">${d.threePlusNoReply}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Won Customers Journey Table -->
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm sm:text-base font-black text-ink-900">🏆 رحلة العملاء اللي اتعاقدوا (المراحل والمدة الزمنية)</h3>
+              <p class="text-[11px] font-bold text-slate-500">كل عميل اتعاقد عدّى على إيه وأخد كام يوم وكم محاولة لحد توقيع العقد</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 text-xs font-extrabold">
+              <span class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-900">متوسط أيام الإغلاق: ${d.avgDays} يوم</span>
+              <span class="px-3 py-1 rounded-full bg-indigo-100 text-indigo-900">متوسط المحاولات: ${d.avgAttempts} محاولة</span>
+            </div>
+          </div>
+
+          ${d.journeys.length === 0
+            ? `<div class="p-6 text-center text-xs font-bold text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">لا توجد عقود مسجّلة في الفترة المختارة</div>`
+            : `
+              <div class="overflow-x-auto">
+                <table class="w-full text-right text-xs border-collapse">
+                  <thead>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-black">
+                      <th class="py-2.5 px-3">العميل</th>
+                      <th class="py-2.5 px-3">المهندس</th>
+                      <th class="py-2.5 px-3">قيمة العقد</th>
+                      <th class="py-2.5 px-3">أول تسجيل ← التعاقد</th>
+                      <th class="py-2.5 px-3">المدة</th>
+                      <th class="py-2.5 px-3">المراحل اللي أخدها</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100">
+                    ${d.journeys.map(j => `
+                      <tr class="hover:bg-slate-50/70">
+                        <td class="py-2.5 px-3 font-extrabold text-ink-900">
+                          <div>${j.name}</div>
+                          ${j.phone ? `<div dir="ltr" class="text-[10px] font-bold text-slate-400">${j.phone}</div>` : ""}
+                        </td>
+                        <td class="py-2.5 px-3 font-bold text-slate-700">${j.rep}</td>
+                        <td class="py-2.5 px-3 font-black text-emerald-700">${j.value > 0 ? fmtEgp(j.value) : "—"}</td>
+                        <td class="py-2.5 px-3 font-bold text-slate-600"><span dir="ltr">${j.firstDate}</span> ← <span dir="ltr">${j.wonDate}</span></td>
+                        <td class="py-2.5 px-3">
+                          <span class="px-2 py-0.5 rounded-full bg-blue-50 text-blue-800 font-black">${typeof j.days === "number" ? (j.days === 0 ? "نفس اليوم" : `${j.days} يوم`) : "—"}</span>
+                        </td>
+                        <td class="py-2.5 px-3">
+                          <div class="flex flex-wrap items-center gap-1">
+                            ${j.stages.map(st => `<span class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-[10px] font-extrabold text-slate-700">${st}</span>`).join('<span class="text-slate-300">←</span>')}
+                          </div>
+                        </td>
+                      </tr>
+                    `).join("")}
+                  </tbody>
+                </table>
+              </div>
+            `
+          }
+        </div>
+      `;
+    }
+
+    function exportAnalyticsToExcel() {
+      const d = nhLastAnalyticsSnapshot || nhComputeAnalyticsData();
+      const summaryRows = [
+        { "البند": "إجمالي العملاء المسجّلين", "العدد / القيمة": d.total },
+        { "البند": "برقم موبايل", "العدد / القيمة": d.withPhone },
+        { "البند": "بدون رقم موبايل", "العدد / القيمة": d.noPhone },
+        { "البند": "اتكلّموا مكالمة فعلية", "العدد / القيمة": d.calledCount },
+        { "البند": "ردّوا على المكالمة", "العدد / القيمة": d.answeredCount },
+        { "البند": "لم يردّوا على المكالمة", "العدد / القيمة": d.noAnswerCount },
+        { "البند": "عملاء مهتمّين (إجمالي)", "العدد / القيمة": d.interestedCount },
+        { "البند": "بيفكّر / جاري المتابعة", "العدد / القيمة": d.statusCounts.followup },
+        { "البند": "تم تقديم عرض سعر", "العدد / القيمة": d.statusCounts.quoted },
+        { "البند": "حجز معاينة", "العدد / القيمة": d.statusCounts.inspection },
+        { "البند": "السعر غالي", "العدد / القيمة": d.statusCounts.price_high },
+        { "البند": "بارد / مؤجل", "العدد / القيمة": d.statusCounts.cold },
+        { "البند": "غير مهتم / ملغي", "العدد / القيمة": d.statusCounts.lost },
+        { "البند": "عملوا عقد فعلي", "العدد / القيمة": d.wonCount },
+        { "البند": "إجمالي قيمة العقود (ج.م)", "العدد / القيمة": d.totalRevenue },
+        { "البند": "متوسط أيام الإغلاق", "العدد / القيمة": d.avgDays },
+        { "البند": "مصروف الإعلان المدخل (ج.م)", "العدد / القيمة": d.adSpend }
+      ];
+      const journeyRows = d.journeys.map(j => ({
+        "العميل": j.name,
+        "الموبايل": j.phone,
+        "المهندس": j.rep,
+        "قيمة العقد (ج.م)": j.value,
+        "تاريخ أول تسجيل": j.firstDate,
+        "تاريخ التعاقد": j.wonDate,
+        "المدة (أيام)": typeof j.days === "number" ? j.days : "",
+        "عدد المحاولات": j.attempts,
+        "المراحل": j.stages.join(" -> ")
+      }));
+
+      if (typeof XLSX !== "undefined") {
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(summaryRows), "ملخص التحليل");
+        XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(journeyRows.length ? journeyRows : [{ "ملاحظة": "لا توجد عقود في الفترة" }]), "رحلة المتعاقدين");
+        XLSX.writeFile(wb, `NestHome_Analytics_${formatDateISO(new Date())}.xlsx`);
+        showToast("تم تصدير التقرير التحليلي Excel بنجاح ✓");
+      } else {
+        showToast("مكتبة Excel غير محمّلة — يمكنك استخدام زر طباعة / PDF", "warning");
+      }
+    }
+
     function switchTab(tabName) {
       if (nhProfile) {
         const allowed = nhAllowedTabsForRole(nhProfile.role);
@@ -3996,6 +4556,7 @@ notify pgrst, 'reload schema';</pre>
       else if (tabName === "opportunities") { renderNhOpportunitiesView(); cloudPullAll(true).then(() => renderNhOpportunitiesView()); }
       else if (tabName === "designs") renderDesignsCatalog();
       else if (tabName === "archive") { renderArchive(); cloudPullAll(true); }
+      else if (tabName === "analytics") { renderCustomerAnalyticsView(); cloudPullAll(true).then(() => renderCustomerAnalyticsView()); }
       else if (tabName === "admin") renderAdminView();
       else if (tabName === "builder") renderBuilderAll();
 
@@ -6347,7 +6908,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 26-12 (v38)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 27-12 (v39)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
