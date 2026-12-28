@@ -8138,6 +8138,46 @@ notify pgrst, 'reload schema';</pre>
     let waUnrepliedDrawerOpen = false;
     let waNeedsEditDrawerOpen = false;
     let dupAuditDrawerOpen = false;
+    let dupTrashDrawerOpen = false;
+    const NH_DISMISS_SUSP_KEY = "nh_dismissed_susp_keys_v1";
+    function nhGetDismissedSuspKeys() {
+      const fromCfg = Array.isArray(config.dismissedSuspKeys) ? config.dismissedSuspKeys : [];
+      let fromLs = [];
+      try { const a = JSON.parse(localStorage.getItem(NH_DISMISS_SUSP_KEY) || "[]"); if (Array.isArray(a)) fromLs = a; } catch {}
+      return Array.from(new Set([...fromCfg, ...fromLs].filter(Boolean)));
+    }
+    function nhDismissSuspKey(key) {
+      if (!key) return;
+      const list = Array.from(new Set([...nhGetDismissedSuspKeys(), key]));
+      config.dismissedSuspKeys = list;
+      safeSave(STORAGE_KEYS.CONFIG, config);
+      try { localStorage.setItem(NH_DISMISS_SUSP_KEY, JSON.stringify(list)); } catch {}
+      if (nhProfile && nhProfile.role === "admin" && typeof cloudPushConfig === "function") cloudPushConfig();
+    }
+    function nhClearDismissedSuspKeys() {
+      config.dismissedSuspKeys = [];
+      safeSave(STORAGE_KEYS.CONFIG, config);
+      try { localStorage.removeItem(NH_DISMISS_SUSP_KEY); } catch {}
+      if (nhProfile && nhProfile.role === "admin" && typeof cloudPushConfig === "function") cloudPushConfig();
+    }
+    const NH_DEL_BACKUP_KEY = "nh_deleted_leads_backup_v1";
+    function nhLoadDeletedLeadsBackup() {
+      try { const a = JSON.parse(localStorage.getItem(NH_DEL_BACKUP_KEY) || "[]"); return Array.isArray(a) ? a : []; } catch { return []; }
+    }
+    function nhSaveDeletedLeadBackup(lead, reason = "حذف من فحص التكرار") {
+      if (!lead || !lead.id) return;
+      const list = nhLoadDeletedLeadsBackup().filter(x => x && x.id !== lead.id);
+      list.unshift({ ...lead, _deletedAt: new Date().toISOString(), _deletedReason: reason });
+      try { localStorage.setItem(NH_DEL_BACKUP_KEY, JSON.stringify(list.slice(0, 100))); } catch {}
+      if (typeof nhLogActivity === "function") {
+        nhLogActivity(
+          "delete_lead_backup",
+          `نسخة احتياطية قبل الحذف: ${lead.name || "بدون اسم"} | ${lead.phone || "-"} | ${lead.salesRep || "-"} | الحالة: ${lead.status || "-"} | ملاحظات: ${String(lead.notes || "").slice(0, 200)}`,
+          lead.id,
+          null
+        );
+      }
+    }
 
     function normalizeArabicNameForDup(name) {
       return String(name || "")
@@ -8332,7 +8372,14 @@ notify pgrst, 'reload schema';</pre>
           });
         }
       }
-      return suspicious;
+      const dismissedSet = new Set(nhGetDismissedSuspKeys());
+      return suspicious
+        .map(sg => {
+          const idsPart = (Array.isArray(sg.items) ? sg.items : []).map(x => x && x.id).filter(Boolean).sort().slice(0, 10).join(",");
+          const dismissKey = `${sg.kind}|${idsPart || sg.label}`;
+          return { ...sg, dismissKey };
+        })
+        .filter(sg => sg.kind === "rep_flagged_dup" || !dismissedSet.has(sg.dismissKey));
     }
 
     function extractLast4Digits(str) {
@@ -8606,10 +8653,29 @@ notify pgrst, 'reload schema';</pre>
             </div>
             <div class="flex items-center gap-2">
               ${(nhProfile && nhProfile.role === "admin" && dupGroups.length > 0) ? `<button type="button" id="btn-auto-merge-dups" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black shadow-sm">🧹 دمج وحذف المؤكد فقط (${dupGroups.reduce((s, g) => s + Math.max(0, g.items.length - 1), 0)})</button>` : ""}
+              ${(nhGetDismissedSuspKeys().length > 0) ? `<button type="button" id="btn-reset-dismissed-susp" class="px-2.5 py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-slate-800 text-[11px] font-extrabold">↩️ إظهار المخفي (${nhGetDismissedSuspKeys().length})</button>` : ""}
+              ${(nhProfile && nhProfile.role === "admin" && nhLoadDeletedLeadsBackup().length > 0) ? `<button type="button" id="btn-toggle-dup-trash" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black shadow-sm">♻️ سلة المحذوفات (${nhLoadDeletedLeadsBackup().length})</button>` : ""}
               <button type="button" id="btn-close-dup-audit" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold">إغلاق ✕</button>
             </div>
           </div>
           <div class="space-y-2.5 max-h-[32rem] overflow-y-auto pl-1">
+            ${(dupTrashDrawerOpen && nhProfile && nhProfile.role === "admin" && nhLoadDeletedLeadsBackup().length > 0) ? `
+              <div class="p-3 rounded-xl bg-emerald-50 border-2 border-emerald-300 space-y-2">
+                <div class="text-xs font-black text-emerald-950">♻️ سلة المحذوفات (نسخ احتياطية — اضغط «استرجاع» لإرجاع أي عميل فوراً)</div>
+                <div class="space-y-1.5">
+                  ${nhLoadDeletedLeadsBackup().map(dl => `
+                    <div class="p-2 rounded-lg bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div class="flex flex-wrap items-center gap-1.5 font-bold text-slate-700">
+                        <span class="font-black text-ink-900">${esc(dl.name || "بدون اسم")}</span>
+                        ${dl.phone ? `<span dir="ltr" class="font-mono bg-slate-100 px-1.5 py-0.5 rounded">${esc(dl.phone)}</span>` : ""}
+                        <span class="text-slate-500">• ${esc(dl.salesRep || "-")} • ${esc(dl._deletedReason || "")}</span>
+                      </div>
+                      <button type="button" data-dup-restore-id="${esc(dl.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">↩️ استرجاع العميل</button>
+                    </div>
+                  `).join("")}
+                </div>
+              </div>
+            ` : ""}
             ${dupGroups.length > 0 ? `<div class="text-xs font-black text-purple-900 bg-purple-100/70 px-3 py-1.5 rounded-xl">🔴 أولاً: تكرار مؤكد 100% (${dupGroups.length} مجموعة)</div>` : ""}
             ${dupGroups.map(g => {
               const kindBadge = g.kind === "phone"
@@ -8648,7 +8714,9 @@ notify pgrst, 'reload schema';</pre>
             ${suspGroups.length > 0 ? `
               <div class="text-xs font-black text-amber-950 bg-amber-100 px-3 py-1.5 rounded-xl mt-3">🟡 ثانياً: حالات فيها شك للمراجعة اليدوية (${suspGroups.length} حالة — لا تُحذف تلقائياً)</div>
               ${suspGroups.map(sg => {
-                const sBadge = sg.kind === "near_phone"
+                const sBadge = sg.kind === "rep_flagged_dup"
+                  ? `<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black">🚩 طلب حذف مكرر</span>`
+                  : sg.kind === "near_phone"
                   ? `<span class="px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-black">🔢 رقم قريب (فرق خانة)</span>`
                   : sg.kind === "same_name_diff_phone"
                   ? `<span class="px-2 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-black">👥 نفس الاسم برقمين</span>`
@@ -8657,9 +8725,12 @@ notify pgrst, 'reload schema';</pre>
                   : `<span class="px-2 py-0.5 rounded-full bg-sky-600 text-white text-[10px] font-black">🔄 شبه برسالة لم تُسجّل</span>`;
                 return `
                   <div class="p-3 rounded-xl bg-amber-50/60 border border-amber-300 space-y-2">
-                    <div class="flex flex-wrap items-center gap-2 text-xs font-black text-amber-950">
-                      ${sBadge}
-                      <span>${esc(sg.label)}</span>
+                    <div class="flex flex-wrap items-center justify-between gap-2 text-xs font-black text-amber-950">
+                      <div class="flex flex-wrap items-center gap-2">
+                        ${sBadge}
+                        <span>${esc(sg.label)}</span>
+                      </div>
+                      ${sg.kind !== "rep_flagged_dup" ? `<button type="button" data-dismiss-susp-key="${esc(sg.dismissKey)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold shrink-0">✅ سليم / ليس مكرراً (إخفاء)</button>` : ""}
                     </div>
                     ${sg.hint ? `<p class="text-[11px] font-bold text-amber-800">💡 ${esc(sg.hint)}</p>` : ""}
                     <div class="space-y-1.5">
@@ -8674,9 +8745,10 @@ notify pgrst, 'reload schema';</pre>
                               <span class="text-slate-500">• ${esc(item.salesRep || "-")} • ${esc(stLabel)} • <span dir="ltr">${esc(item.date || "-")}</span></span>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
+                              ${(nhProfile && nhProfile.role === "admin" && sg.kind === "rep_flagged_dup") ? `<button type="button" data-dup-unflag-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">↩️ إلغاء التجميد (استرجاع)</button>` : ""}
                               <button type="button" data-dup-edit-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold">✏️ تعديل</button>
                               ${(nhProfile && nhProfile.role === "admin")
-                                ? `${(nhProfile && nhProfile.role === "admin") ? `<button type="button" data-dup-del-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold">🗑️ حذف</button>` : `<button type="button" data-dup-flag-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">🚩 تجميد مكرر (بإشعار للأدمن)</button>`}`
+                                ? `<button type="button" data-dup-del-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold">🗑️ حذف (مع نسخة احتياطية)</button>`
                                 : `<button type="button" data-dup-flag-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">🚩 تجميد مكرر (بإشعار للأدمن)</button>`}
                             </div>
                           </div>
@@ -9011,6 +9083,7 @@ notify pgrst, 'reload schema';</pre>
               keepersToUpdate.push(keeper);
             });
             const delSet = new Set(idsToDelete);
+            crmLeads.filter(l => delSet.has(l.id)).forEach(l => nhSaveDeletedLeadBackup(l, "دمج تلقائي للمكرر المؤكد"));
             crmLeads = crmLeads.filter(l => !delSet.has(l.id));
             lastLocalCrmWriteAt = Date.now();
             safeSave(STORAGE_KEYS.CRM, crmLeads);
@@ -9041,15 +9114,78 @@ notify pgrst, 'reload schema';</pre>
       box.querySelectorAll("[data-dup-del-id]").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.dupDelId;
-          openConfirmModal("حذف كارت مكرر", "هل أنت متأكد من حذف هذا السجل المكرر؟", () => {
+          const target = crmLeads.find(x => x.id === id);
+          if (!target) return;
+          const hasContract = (archive || []).some(c => c && c.crmLeadId === id);
+          const msg = hasContract
+            ? `⚠️ تحذير: العميل (${target.name || "بدون اسم"} — ${target.phone || "-"}) مرتبط بعقد في السجل! هل أنت متأكد فعلاً من حذفه؟ (ستُحفظ نسخة احتياطية في سلة المحذوفات).`
+            : `سيتم حذف الكارت: ${target.name || "بدون اسم"} (${target.phone || "بدون رقم"}) — المسؤول: ${target.salesRep || "-"}.\n💡 سيتم حفظ نسخة احتياطية منه تلقائياً في «♻️ سلة المحذوفات» عشان تقدر تسترجعه في أي وقت.`;
+          openConfirmModal("حذف كارت مع نسخة احتياطية", msg, () => {
+            nhSaveDeletedLeadBackup(target, "حذف يدوي من شاشة المراجعة");
             crmLeads = crmLeads.filter(x => x.id !== id);
             lastLocalCrmWriteAt = Date.now();
             safeSave(STORAGE_KEYS.CRM, crmLeads);
             cloudPushCrm(id);
             updateArchiveBadges();
             renderCrmView();
-            showToast("تم حذف الكارت المكرر ✓", "warning");
+            showToast("تم الحذف مع حفظ نسخة احتياطية في ♻️ سلة المحذوفات ✓", "warning");
           });
+        });
+      });
+      box.querySelectorAll("[data-dup-unflag-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.dupUnflagId;
+          const lead = crmLeads.find(x => x.id === id);
+          if (!lead) return;
+          lead.notes = String(lead.notes || "").replace(/\s*\|?\s*\[🚩 طلب حذف مكرر[^\]]*\]/g, "").trim();
+          if (lead.status === "cold") lead.status = "followup";
+          lead.updatedAt = new Date().toISOString();
+          lastLocalCrmWriteAt = Date.now();
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          cloudPushCrm(null, lead.id);
+          updateArchiveBadges();
+          renderCrmView();
+          showToast(`تم إلغاء التجميد واسترجاع العميل (${lead.name || lead.phone || ""}) للمتابعة ✓`);
+        });
+      });
+      box.querySelectorAll("[data-dismiss-susp-key]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          nhDismissSuspKey(btn.dataset.dismissSuspKey);
+          renderAutoInboxCard(true);
+          showToast("تم اعتبار الحالة سليمة وإخفاؤها من قائمة الشك (العملاء محفوظين بالكامل ✓)");
+        });
+      });
+      document.getElementById("btn-reset-dismissed-susp")?.addEventListener("click", () => {
+        nhClearDismissedSuspKeys();
+        renderAutoInboxCard(true);
+        showToast("تمت إعادة إظهار كل حالات الشك المستبعدة للمراجعة ✓");
+      });
+      document.getElementById("btn-toggle-dup-trash")?.addEventListener("click", () => {
+        dupTrashDrawerOpen = !dupTrashDrawerOpen;
+        renderAutoInboxCard(true);
+      });
+      box.querySelectorAll("[data-dup-restore-id]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const id = btn.dataset.dupRestoreId;
+          const backupList = nhLoadDeletedLeadsBackup();
+          const item = backupList.find(x => x && x.id === id);
+          if (!item) return;
+          const cleanLead = { ...item };
+          delete cleanLead._deletedAt;
+          delete cleanLead._deletedReason;
+          cleanLead.status = cleanLead.status === "cold" ? "followup" : (cleanLead.status || "followup");
+          cleanLead.notes = String(cleanLead.notes || "").replace(/\s*\|?\s*\[🚩 طلب حذف مكرر[^\]]*\]/g, "").trim();
+          cleanLead.updatedAt = new Date().toISOString();
+          if (!crmLeads.some(x => x.id === cleanLead.id)) {
+            crmLeads.unshift(cleanLead);
+          }
+          localStorage.setItem(NH_DEL_BACKUP_KEY, JSON.stringify(backupList.filter(x => x && x.id !== id)));
+          lastLocalCrmWriteAt = Date.now();
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          await cloudPushCrm(null, cleanLead.id);
+          updateArchiveBadges();
+          renderCrmView();
+          showToast(`تم استرجاع العميل (${cleanLead.name || cleanLead.phone || ""}) بنجاح ✓`);
         });
       });
       box.querySelectorAll("[data-dup-flag-id]").forEach(btn => {
