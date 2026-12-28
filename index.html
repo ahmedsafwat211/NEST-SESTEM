@@ -275,7 +275,7 @@
       <div class="flex items-center gap-1.5 shrink-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v48</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-2 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v49</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold">
@@ -1220,7 +1220,7 @@
               <i data-lucide="user-plus" class="w-4 h-4"></i>
             </span>
             <div>
-              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v48)</span></h2>
+              <h2 id="crm-form-title" class="text-base font-extrabold text-ink-900">تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v49)</span></h2>
               <p class="text-xs text-slate-500">سجّل رقم العميل وتفاصيل المكالمة وحالته ليظهر تلقائياً في تقرير المبيعات</p>
             </div>
           </div>
@@ -2301,11 +2301,20 @@ drop policy if exists "nh_store_auth_read" on public.nest_home_store;
 create policy "nh_store_auth_read" on public.nest_home_store
   for select to authenticated
   using (exists (select 1 from public.nh_profiles p where p.id = auth.uid()));
-drop policy if exists "nh_store_admin_write" on public.nest_home_store;
-create policy "nh_store_admin_write" on public.nest_home_store
+drop policy if exists "nh_store_admin_all" on public.nest_home_store;
+create policy "nh_store_admin_all" on public.nest_home_store
   for all to authenticated
   using (exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role = 'admin'))
   with check (exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role = 'admin'));
+drop policy if exists "nh_store_sales_non_config_write" on public.nest_home_store;
+create policy "nh_store_sales_non_config_write" on public.nest_home_store
+  for insert to authenticated
+  with check (key &lt;&gt; 'config' and exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role in ('admin','supervisor','sales')));
+drop policy if exists "nh_store_sales_non_config_update" on public.nest_home_store;
+create policy "nh_store_sales_non_config_update" on public.nest_home_store
+  for update to authenticated
+  using (key &lt;&gt; 'config' and exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role in ('admin','supervisor','sales')))
+  with check (key &lt;&gt; 'config' and exists (select 1 from public.nh_profiles p where p.id = auth.uid() and p.role in ('admin','supervisor','sales')));
 notify pgrst, 'reload schema';</pre>
             </div>
 
@@ -2903,9 +2912,11 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function nhLeadToRow(l) {
+      const resolvedByName = l.salesRep ? resolveRepUuidFromName(l.salesRep) : null;
       const assignedUuid = (nhProfile && nhProfile.role === "sales")
         ? nhProfile.id
-        : (l.assignedTo || resolveRepUuidFromName(l.salesRep));
+        : (resolvedByName || l.assignedTo || (nhProfile ? nhProfile.id : null));
+      l.assignedTo = assignedUuid;
       const repName = (nhProfile && nhProfile.role === "sales")
         ? nhProfile.full_name
         : (l.salesRep || (nhProfile ? nhProfile.full_name : ""));
@@ -2963,9 +2974,11 @@ notify pgrst, 'reload schema';</pre>
     }
 
     function nhContractToRow(c) {
+      const resolvedByName = c.salesRep ? resolveRepUuidFromName(c.salesRep) : null;
       const assignedUuid = (nhProfile && nhProfile.role === "sales")
         ? nhProfile.id
-        : (c.assignedTo || resolveRepUuidFromName(c.salesRep));
+        : (resolvedByName || c.assignedTo || (nhProfile ? nhProfile.id : null));
+      c.assignedTo = assignedUuid;
       const repName = (nhProfile && nhProfile.role === "sales")
         ? nhProfile.full_name
         : (c.salesRep || (nhProfile ? nhProfile.full_name : ""));
@@ -3145,12 +3158,22 @@ notify pgrst, 'reload schema';</pre>
         return;
       }
 
+      const nextIso = nextRaw ? new Date(nextRaw).toISOString() : null;
+      if (nextIso && nhProfile && nhProfile.role !== "admin") {
+        const diffDays = (new Date(nextIso).getTime() - Date.now()) / 86400000;
+        if (diffDays > 14.5) {
+          errBox.textContent = "⚠️ الحد الأقصى لتأجيل المتابعة للمبيعات هو 14 يوماً فقط (لتأجيل أطول تواصل مع الأدمن).";
+          errBox.classList.remove("hidden");
+          return;
+        }
+      }
+
       errBox.classList.add("hidden");
       btn.disabled = true;
       btn.textContent = "جاري الحفظ...";
       try {
         const client = getSupabaseClient();
-        const nextIso = nextRaw ? new Date(nextRaw).toISOString() : null;
+        const nowIso = new Date().toISOString();
         const { error } = await client.rpc("nh_log_lead_followup", {
           p_lead_id: leadId,
           p_summary: summary,
@@ -3159,6 +3182,16 @@ notify pgrst, 'reload schema';</pre>
         });
         if (error) throw new Error(error.message || "تعذر حفظ المتابعة");
         if (lead) {
+          lead.status = newStatus;
+          lead.lastFollowupAt = nowIso;
+          lead.lastContactAt = nowIso;
+          lead.nextFollowupAt = nextIso;
+          lead.nextFollowupDate = nextIso ? nextIso.slice(0, 10) : "";
+          lead.updatedAt = nowIso;
+          if (summary) {
+            const stamp = formatDateISO(new Date());
+            lead.notes = `${lead.notes ? lead.notes + "\n" : ""}[متابعة ${stamp}]: ${summary}`;
+          }
           appendLeadActivity(
             lead,
             (nhProfile && nhProfile.full_name) || lead.salesRep || "",
@@ -3168,7 +3201,7 @@ notify pgrst, 'reload schema';</pre>
           );
           lastLocalCrmWriteAt = Date.now();
           safeSave(STORAGE_KEYS.CRM, crmLeads);
-          cloudPushCrm(null, lead.id);
+          await cloudPushCrm(null, lead.id);
         }
         document.getElementById("nh-followup-modal").classList.add("hidden");
         showToast(nextIso ? "✅ تم تسجيل المتابعة وإيقاف عداد الـ 48س حتى الميعاد المؤجل" : "✅ تم تسجيل المتابعة الحقيقية وتحديث عداد الـ 48 ساعة");
@@ -3211,7 +3244,7 @@ notify pgrst, 'reload schema';</pre>
           client.from("nh_profiles").select("*").order("created_at", { ascending: true }),
           client.from("nh_leads").select("id,assigned_to,status,last_followup_at,next_followup_at"),
           client.from("nh_contracts").select("id,assigned_to,grand_total,contract_date,created_at,contract_status"),
-          client.from("nh_activity_logs").select("*").gte("created_at", startIso).order("created_at", { ascending: false }).limit(200)
+          client.from("nh_activity_logs").select("*").gte("created_at", startIso).order("created_at", { ascending: false }).limit(2000)
         ]);
 
         const profiles = profRes.data || [];
@@ -3229,7 +3262,7 @@ notify pgrst, 'reload schema';</pre>
           const lostTimeout = logs.filter(g => g.actor_id === p.id && g.action_type === "lost_by_timeout").length;
           const claimedOpps = logs.filter(g => g.actor_id === p.id && g.action_type === "claim_opportunity").length;
           const periodContracts = contracts.filter(c => {
-            if (c.assigned_to !== p.id) return false;
+            if (c.assigned_to !== p.id || c.contract_status === "draft") return false;
             const cDate = c.created_at || (c.contract_date ? `${c.contract_date}T12:00:00Z` : "");
             return cDate >= startIso;
           });
@@ -3766,9 +3799,16 @@ notify pgrst, 'reload schema';</pre>
       }
       cloudPullAll(true);
       // Poll every 25s and skip when tab is hidden to save Supabase egress
-      cloudPollTimer = setInterval(() => {
+      cloudPollTimer = setInterval(async () => {
         if (document.hidden) return;
-        cloudPullAll(true);
+        await cloudPullAll(true);
+        if (typeof nhPullPhase2Data === "function") {
+          await nhPullPhase2Data(true);
+          const wsTab = document.getElementById("tab-workshop");
+          const accTab = document.getElementById("tab-accounts");
+          if (wsTab && !wsTab.classList.contains("hidden") && typeof renderWorkshopView === "function") renderWorkshopView();
+          if (accTab && !accTab.classList.contains("hidden") && typeof renderAccountsView === "function") renderAccountsView();
+        }
       }, 25000);
       if (!nhVisibilityPollBound) {
         nhVisibilityPollBound = true;
@@ -6277,14 +6317,14 @@ notify pgrst, 'reload schema';</pre>
                     <div class="font-black">الدفعة الثانية (${ps.p2Pct}%): ${formatEGP(ps.p2Amt)} ج.م ${ps.p2Due ? `<span dir="ltr" class="font-mono text-[10px]">(${ps.p2Due})</span>` : ""}</div>
                     <div class="font-bold">${ps.p2Alarm.text}</div>
                   </div>
-                  ${!isWorkshopRole ? `<button type="button" data-toggle-pay="${c.id}:p2" class="px-2.5 py-1.5 rounded-lg ${ps.p2Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p2Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
+                  ${(nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts")) ? `<button type="button" data-toggle-pay="${c.id}:p2" class="px-2.5 py-1.5 rounded-lg ${ps.p2Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p2Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
                 </div>
                 <div class="p-2 rounded-xl border ${pillCls(ps.p3Alarm.level)} flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-black">الدفعة الأخيرة (${ps.p3Pct}%): ${formatEGP(ps.p3Amt)} ج.م ${ps.p3Due ? `<span dir="ltr" class="font-mono text-[10px]">(${ps.p3Due})</span>` : ""}</div>
                     <div class="font-bold">${ps.p3Alarm.text}</div>
                   </div>
-                  ${!isWorkshopRole ? `<button type="button" data-toggle-pay="${c.id}:p3" class="px-2.5 py-1.5 rounded-lg ${ps.p3Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p3Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
+                  ${(nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts")) ? `<button type="button" data-toggle-pay="${c.id}:p3" class="px-2.5 py-1.5 rounded-lg ${ps.p3Paid ? 'bg-slate-200 text-slate-700 hover:bg-slate-300' : 'bg-emerald-600 text-white hover:bg-emerald-700'} font-extrabold text-[10px] shrink-0">${ps.p3Paid ? "تراجع" : "✅ تم الدفع"}</button>` : ""}
                 </div>
               </div>
             `;
@@ -6319,18 +6359,65 @@ notify pgrst, 'reload schema';</pre>
       }).join("");
 
       list.querySelectorAll("[data-toggle-pay]").forEach(btn => {
-        btn.addEventListener("click", () => {
+        btn.addEventListener("click", async () => {
+          if (!nhProfile || (nhProfile.role !== "admin" && nhProfile.role !== "accounts")) {
+            showToast("تسجيل التحصيل مقتصر على الأدمن والمحاسب فقط", "error");
+            return;
+          }
           const [cid, which] = btn.dataset.togglePay.split(":");
           const ctr = archive.find(x => x.id === cid);
           if (!ctr) return;
+          const ps = getContractPaymentStatus(ctr);
           if (which === "p2") {
-            ctr.p2Paid = !ctr.p2Paid;
-            if (ctr.p2Paid) ctr.p2PaidAt = new Date().toISOString();
-            showToast(ctr.p2Paid ? "تم تسجيل تحصيل الدفعة الثانية (25%) بنجاح ✓" : "تم إعادة الدفعة الثانية كغير محصّلة", ctr.p2Paid ? "success" : "warning");
+            if (!ctr.p2Paid) {
+              const rawAmt = prompt(`أدخل المبلغ الفعلي المحصّل للدفعة الثانية (${ctr.clientName}):`, String(Math.round(ps.p2Amt)));
+              if (rawAmt === null) return;
+              const paidAmt = Math.max(0, Number(rawAmt) || 0);
+              if (paidAmt <= 0) { showToast("أدخل مبلغاً صحيحاً أكبر من صفر", "error"); return; }
+              ctr.p2Paid = true;
+              ctr.p2PaidAmt = paidAmt;
+              ctr.p2PaidAt = new Date().toISOString();
+              await nhAddTreasuryTx({
+                tx_type: "in",
+                category: "contract_payment",
+                contract_id: ctr.id,
+                vendor_name: ctr.clientName || "",
+                amount: paidAmt,
+                tx_date: formatDateISO(new Date()),
+                notes: `تحصيل الدفعة الثانية — ${ctr.clientName} (${ctr.clientCode || ""})`
+              });
+              showToast(`تم تسجيل تحصيل الدفعة الثانية (${formatEGP(paidAmt)} ج.م) في الخزنة ✓`, "success");
+            } else {
+              if (nhProfile.role !== "admin") { showToast("التراجع عن تحصيل مقتصر على الأدمن فقط", "error"); return; }
+              ctr.p2Paid = false;
+              ctr.p2PaidAmt = 0;
+              showToast("تم إعادة الدفعة الثانية كغير محصّلة (راجع الخزنة لو محتاج حذف الحركة)", "warning");
+            }
           } else if (which === "p3") {
-            ctr.p3Paid = !ctr.p3Paid;
-            if (ctr.p3Paid) ctr.p3PaidAt = new Date().toISOString();
-            showToast(ctr.p3Paid ? "تم تسجيل تحصيل الدفعة الأخيرة (5%) بنجاح ✓" : "تم إعادة الدفعة الأخيرة كغير محصّلة", ctr.p3Paid ? "success" : "warning");
+            if (!ctr.p3Paid) {
+              const rawAmt = prompt(`أدخل المبلغ الفعلي المحصّل للدفعة الأخيرة (${ctr.clientName}):`, String(Math.round(ps.p3Amt)));
+              if (rawAmt === null) return;
+              const paidAmt = Math.max(0, Number(rawAmt) || 0);
+              if (paidAmt <= 0) { showToast("أدخل مبلغاً صحيحاً أكبر من صفر", "error"); return; }
+              ctr.p3Paid = true;
+              ctr.p3PaidAmt = paidAmt;
+              ctr.p3PaidAt = new Date().toISOString();
+              await nhAddTreasuryTx({
+                tx_type: "in",
+                category: "contract_payment",
+                contract_id: ctr.id,
+                vendor_name: ctr.clientName || "",
+                amount: paidAmt,
+                tx_date: formatDateISO(new Date()),
+                notes: `تحصيل الدفعة الأخيرة — ${ctr.clientName} (${ctr.clientCode || ""})`
+              });
+              showToast(`تم تسجيل تحصيل الدفعة الأخيرة (${formatEGP(paidAmt)} ج.م) في الخزنة ✓`, "success");
+            } else {
+              if (nhProfile.role !== "admin") { showToast("التراجع عن تحصيل مقتصر على الأدمن فقط", "error"); return; }
+              ctr.p3Paid = false;
+              ctr.p3PaidAmt = 0;
+              showToast("تم إعادة الدفعة الأخيرة كغير محصّلة (راجع الخزنة لو محتاج حذف الحركة)", "warning");
+            }
           }
           safeSave(STORAGE_KEYS.ARCHIVE, archive);
           cloudPushArchive(null, ctr.id, false);
@@ -6527,16 +6614,14 @@ notify pgrst, 'reload schema';</pre>
     function didRepCallLeadOnDate(lead, repName, dateStr, wantAnswered) {
       if (!lead || !hasRealPhone(lead)) return false;
       if (Array.isArray(lead.callLog) && lead.callLog.length > 0) {
-        const hit = lead.callLog.find(c =>
+        return Boolean(lead.callLog.find(c =>
           c &&
           c.date === dateStr &&
           (!repName || repNamesMatch(c.rep, repName)) &&
           (wantAnswered ? c.replied !== false : c.replied === false)
-        );
-        if (hit) return true;
+        ));
       }
-      const effDate = getLeadEffectiveActionDate(lead);
-      if (lead.date !== dateStr && effDate !== dateStr) return false;
+      if (lead.firstDate !== dateStr && lead.date !== dateStr) return false;
       if (repName && !repNamesMatch(lead.salesRep, repName)) return false;
       return wantAnswered ? isLeadCountedInDailyCalls(lead) : isLeadUnansweredCall(lead);
     }
@@ -6968,7 +7053,7 @@ notify pgrst, 'reload schema';</pre>
       if (nfEl) nfEl.value = "";
       if (idEl) idEl.value = "";
       document.getElementById("crm-notes").value = "";
-      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v48)</span>`;
+      document.getElementById("crm-form-title").innerHTML = `تسجيل عميل جديد (متابعة المبيعات — نبهان ورجب) <span class="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full mr-1">تحديث 28-12 (v49)</span>`;
       document.getElementById("crm-save-btn-text").textContent = "حفظ العميل في المتابعة";
       document.getElementById("btn-crm-cancel-edit").classList.add("hidden");
       updateCrmRepLockUI(null);
@@ -7400,7 +7485,7 @@ notify pgrst, 'reload schema';</pre>
               <h3 class="text-sm font-black text-ink-900">🏆 تقييم أداء المهندسين والتارجت الشهري (من 10)</h3>
               <p class="text-[11px] font-bold text-slate-500">التقييم بيتحدث تلقائياً: 4 نقاط انضباط وتعديل المتابعات + 2 نقطة تارجت المكالمات (40/يوم) + 4 نقاط تارجت المبيعات (${formatEGP(repSalesTarget)} ج.م)</p>
             </div>
-            <button type="button" id="btn-edit-rep-sales-target" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold border border-slate-300">⚙️ تعديل التارجت (${formatEGP(repSalesTarget)} ج.م)</button>
+            ${nhProfile && nhProfile.role === "admin" ? `<button type="button" id="btn-edit-rep-sales-target" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold border border-slate-300">⚙️ تعديل التارجت (${formatEGP(repSalesTarget)} ج.م)</button>` : ""}
           </div>
           <div class="grid grid-cols-1 ${repStats.length > 1 ? "md:grid-cols-2" : ""} gap-3">
             ${repStats.map(r => {
@@ -7408,7 +7493,8 @@ notify pgrst, 'reload schema';</pre>
               const myActive = myLeads.filter(l => !isLeadActionTaken(l));
               const myOverdue = myActive.filter(isLeadOverdue24h).length;
               const myChatOnly = myActive.filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l)).length;
-              const myContracts = archive.filter(c => isContractActive(c) && repMatchesName(c.salesRep, r.rep));
+              const curMonthYM = formatDateISO(new Date()).slice(0, 7);
+              const myContracts = archive.filter(c => isContractActive(c) && repMatchesName(c.salesRep, r.rep) && String(c.contractDate || c.savedAt || "").slice(0, 7) === curMonthYM);
               const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
               const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
               const remainingSales = Math.max(0, repSalesTarget - achievedSales);
@@ -11994,6 +12080,8 @@ notify pgrst, 'reload schema';</pre>
           appendLeadActivity(entry, selectedRep, "edit_lead", `تحديث الكارت (${stMetaLbl})`, { wasOverdue: existingLead ? isLeadOverdue24h(existingLead) : false });
         }
 
+        entry.lastFollowupAt = new Date().toISOString();
+        entry.lastContactAt = entry.lastFollowupAt;
         if (editingLeadId) {
           const idx = crmLeads.findIndex(x => x.id === editingLeadId);
           if (idx >= 0) crmLeads[idx] = entry;
@@ -12496,7 +12584,8 @@ notify pgrst, 'reload schema';</pre>
       { key: "accessories", label: "🔩 إكسسوار", defaultVendor: "" },
       { key: "cutting_factory", label: "🪚 تقطيع وشريط", defaultVendor: "" },
       { key: "supplies", label: "🧰 مستلزمات ومسامير", defaultVendor: "" },
-      { key: "tricycle_transport", label: "🚚 نقل وشحن / تروسيكل", defaultVendor: "" },
+      { key: "transport_cutting", label: "🛺 نقل تقطيع / تروسيكل مصنع", defaultVendor: "" },
+      { key: "tricycle_transport", label: "🚚 شحن وتوصيل للعميل", defaultVendor: "" },
       { key: "labor", label: "👷 مصنعية وتركيب", defaultVendor: "" },
       { key: "contract_payment", label: "💰 تحصيل دفعة", defaultVendor: "" },
       { key: "opening_reconciliation", label: "⚖️ رصيد افتتاحي / تسوية خزنة سابقة", defaultVendor: "خزنة سابقة" },
@@ -12662,15 +12751,24 @@ notify pgrst, 'reload schema';</pre>
           else if (/ضلفة|درفة/.test(vTxt)) doors = 1;
         }
 
-        // Check addons/notes for extra doors or drawers (e.g. "إضافة درفة شمال")
+        // Check addons/notes for extra doors or drawers (respecting ×2 / ×3 quantities!)
         const extraTxt = `${addonsTxt} ${it.notes || ""}`;
-        if (/إضافة\s*(?:درفة|ضلفة)|اضافة\s*(?:درفة|ضلفة)/.test(extraTxt)) {
+        const addonDoorQtyMatch = addonsTxt.match(/(?:إضافة|اضافة)[^+]*(?:درفة|ضلفة)[^+]*×(\d+)/);
+        if (addonDoorQtyMatch) {
+          doors += Number(addonDoorQtyMatch[1]) || 1;
+        } else if (/إضافة\s*(?:درفة|ضلفة)|اضافة\s*(?:درفة|ضلفة)/.test(extraTxt)) {
           const exDo = extraTxt.match(/(\d+)\s*(?:ضلفة|درفة)/);
           doors += exDo ? Number(exDo[1]) : 1;
         }
-        if (/إضافة\s*درج|اضافة\s*درج/.test(extraTxt)) {
+        const addonDrawerQtyMatch = addonsTxt.match(/(?:إضافة|اضافة)[^+]*درج[^+]*×(\d+)/);
+        if (addonDrawerQtyMatch) {
+          drawers += Number(addonDrawerQtyMatch[1]) || 1;
+        } else if (/إضافة\s*درج|اضافة\s*درج/.test(extraTxt)) {
           const exDr = extraTxt.match(/(\d+)\s*درج/);
           drawers += exDr ? Number(exDr[1]) : 1;
+        }
+        if (/ليد|led|إضاءة|اضاءة/i.test(fullTxt)) {
+          addCount(handlesByType, "شريط ليد + ترانس إضاءة (طقم)", qty);
         }
 
         if (drawers === 0 && doors === 0) {
@@ -13048,12 +13146,6 @@ notify pgrst, 'reload schema';</pre>
       if (!c) return;
       nhEditingWsContractId = contractId;
       nhEditingWsDraft = JSON.parse(JSON.stringify(nhGetOrInitWsOrder(c)));
-      (nhEditingWsDraft.boards_summary || []).forEach(b => {
-        if (!Number(b.sheetPrice)) b.sheetPrice = nhGuessBoardPrice(b.boardType);
-      });
-      (nhEditingWsDraft.accessories_bom || []).forEach(a => {
-        if (!Number(a.unitPrice)) a.unitPrice = nhGuessAccessoryPrice(a.item);
-      });
       const modal = document.getElementById("nh-ws-modal");
       document.getElementById("ws-modal-title").textContent = `🛠️ تجهيز كارت الورشة — ${c.clientName || "عميل"}`;
       document.getElementById("ws-modal-sub").textContent = `${c.clientCode || ""} • ${c.totalPhysicalUnits || 1} وحدة • تسليم: ${c.deliveryFrom || "—"} إلى ${c.deliveryTo || "—"}`;
@@ -13477,11 +13569,15 @@ notify pgrst, 'reload schema';</pre>
 
     // ==================== ACCOUNTS & TREASURY MODULE ====================
     function nhCalcContractCollected(c) {
+      const txPayments = (nhTreasuryTx || []).filter(t => t && t.tx_type === "in" && t.category === "contract_payment" && t.contract_id === c.id);
+      if (txPayments.length > 0) {
+        return Math.round(txPayments.reduce((s, t) => s + (Number(t.amount) || 0), 0));
+      }
       const ps = getContractPaymentStatus(c);
       let col = 0;
-      if (ps.p1Paid) col += ps.p1Amt;
-      if (ps.p2Paid) col += ps.p2Amt;
-      if (ps.p3Paid) col += ps.p3Amt;
+      if (ps.p1Paid) col += (Number(c.p1PaidAmt) > 0 ? Number(c.p1PaidAmt) : ps.p1Amt);
+      if (ps.p2Paid) col += (Number(c.p2PaidAmt) > 0 ? Number(c.p2PaidAmt) : ps.p2Amt);
+      if (ps.p3Paid) col += (Number(c.p3PaidAmt) > 0 ? Number(c.p3PaidAmt) : ps.p3Amt);
       return Math.round(col);
     }
 
@@ -13506,7 +13602,7 @@ notify pgrst, 'reload schema';</pre>
       const wsBoardsEst = ws && Array.isArray(ws.boards_summary)
         ? ws.boards_summary.reduce((s, b) => {
             const unitP = (Number(b.sheetPrice) > 0) ? Number(b.sheetPrice) : nhGuessBoardPrice(b.boardType);
-            return s + ((Number(b.sheets) || 0) * unitP * (Math.max(1, Number(b.contractUnitsShare) || 1) / Math.max(1, Number(b.sharedUnits) || 1)));
+            return s + ((Number(b.sheets) || 0) * unitP * (Math.min(Math.max(1, Number(b.sharedUnits) || 1), Math.max(1, Number(b.contractUnitsShare) || 1)) / Math.max(1, Number(b.sharedUnits) || 1)));
           }, 0)
         : 0;
       const wsAccEst = ws && Array.isArray(ws.accessories_bom)
@@ -13518,8 +13614,12 @@ notify pgrst, 'reload schema';</pre>
 
       const boards = sumCat("boards") || Number(saved.materials_cost) || Math.round(wsBoardsEst);
       const accessories = sumCat("accessories") || Number(saved.standalone_buy_cost) || Math.round(wsAccEst);
-      const cuttingAndLabor = sumCat("cutting_factory") + sumCat("labor") + (sumCat("cutting_factory") + sumCat("labor") === 0 ? (Number(saved.labor_cost) || 0) : 0);
-      const transport = sumCat("tricycle_transport") || Number(saved.shipping_cost) || 0;
+      const cuttingOnly = sumCat("cutting_factory");
+      const laborOnly = sumCat("labor") || Number(saved.labor_cost) || 0;
+      const cuttingAndLabor = cuttingOnly + laborOnly;
+      const transportCutting = sumCat("transport_cutting");
+      const transportClient = sumCat("tricycle_transport") || Number(saved.shipping_cost) || 0;
+      const transport = transportCutting + transportClient;
       const suppliesOther = sumCat("supplies") + sumCat("other") + ((sumCat("supplies") + sumCat("other")) === 0 ? (Number(saved.other_cost) || 0) : 0);
 
       const totalCost = Math.round(boards + accessories + cuttingAndLabor + transport + suppliesOther);
@@ -13527,7 +13627,7 @@ notify pgrst, 'reload schema';</pre>
       const profit = revenue - totalCost;
       const marginPct = revenue > 0 ? Math.round((profit / revenue) * 100) : 0;
       const units = Math.max(1, Number(c.totalPhysicalUnits) || 1);
-      return { boards, accessories, cuttingAndLabor, transport, suppliesOther, totalCost, revenue, profit, marginPct, costPerUnit: Math.round(totalCost / units), units };
+      return { boards, accessories, cuttingOnly, laborOnly, cuttingAndLabor, transportCutting, transportClient, transport, suppliesOther, totalCost, revenue, profit, marginPct, costPerUnit: Math.round(totalCost / units), units };
     }
 
     async function nhAddTreasuryTx(tx) {
@@ -13581,6 +13681,11 @@ notify pgrst, 'reload schema';</pre>
     }
 
     async function nhDeleteTreasuryTx(txId) {
+      if (!nhProfile || nhProfile.role !== "admin") {
+        showToast("حذف حركات الخزنة مقتصر على الأدمن فقط لحماية الرصيد", "error");
+        return;
+      }
+      const target = nhTreasuryTx.find(t => String(t.id) === String(txId));
       const client = getSupabaseClient();
       if (client) {
         const { error } = await client.from("nh_treasury_transactions").delete().eq("id", txId);
@@ -13588,10 +13693,18 @@ notify pgrst, 'reload schema';</pre>
           showToast(`تعذر حذف الحركة: ${error.message}`, "error");
           return;
         }
+        try {
+          await client.from("nh_activity_logs").insert({
+            actor_id: nhProfile.id,
+            actor_name: nhProfile.full_name || nhProfile.username,
+            action_type: "treasury_delete",
+            details: target ? `حذف حركة خزنة (${target.amount} ج.م — ${target.vendor_name || target.category} — ${target.notes || ""})` : `حذف حركة خزنة #${txId}`
+          });
+        } catch {}
       }
       nhTreasuryTx = nhTreasuryTx.filter(t => String(t.id) !== String(txId));
       safeSave("nh_treasury_tx_v1", nhTreasuryTx);
-      showToast("تم حذف الحركة من الخزنة");
+      showToast("تم حذف الحركة وتوثيق الحذف في سجل النشاط");
       renderAccountsView();
     }
 
@@ -13622,7 +13735,7 @@ notify pgrst, 'reload schema';</pre>
       const totalContractCollected = activeContracts.reduce((s, c) => s + nhCalcContractCollected(c), 0);
       const totalRemaining = Math.max(0, totalContractRevenue - totalContractCollected);
 
-      const manualIn = nhTreasuryTx.filter(t => t.tx_type === "in").reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const manualIn = nhTreasuryTx.filter(t => t.tx_type === "in" && !(t.category === "contract_payment" && t.contract_id && activeContracts.some(c => c.id === t.contract_id))).reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalOut = nhTreasuryTx.filter(t => t.tx_type === "out").reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const totalIn = totalContractCollected + manualIn;
       const treasuryBalance = totalIn - totalOut;
@@ -13757,7 +13870,7 @@ notify pgrst, 'reload schema';</pre>
                         <td class="p-2.5 font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(t.amount)} ج.م</td>
                         <td class="p-2.5 text-slate-600">${escapeHtml(t.notes || "—")}</td>
                         <td class="p-2.5 text-[11px] text-slate-500">${escapeHtml(t.created_by_name || "—")}</td>
-                        <td class="p-2.5"><button type="button" data-del-tx="${t.id}" class="text-red-600 hover:underline font-bold text-[11px]">حذف</button></td>
+                        <td class="p-2.5">${nhProfile && nhProfile.role === "admin" ? `<button type="button" data-del-tx="${t.id}" class="text-red-600 hover:underline font-bold text-[11px]">حذف</button>` : `<span class="text-[10px] text-slate-400">🔒</span>`}</td>
                       </tr>
                     `;
                   }).join("") || `<tr><td colspan="9" class="p-6 text-center text-slate-400 font-bold">لم يتم تسجيل مصاريف بعد — دفعات العقود المحصّلة (${formatEGP(totalContractCollected)} ج.م) محسوبة تلقائياً في رصيد الخزنة.</td></tr>`}
@@ -14024,8 +14137,10 @@ notify pgrst, 'reload schema';</pre>
       });
 
       const boards = hasTxCat(["boards"]) ? base.boards : Math.round(batchBoards || base.boards);
-      const cuttingAndLabor = hasTxCat(["cutting_factory", "labor"]) ? base.cuttingAndLabor : Math.round(batchCutting || base.cuttingAndLabor);
-      const transport = hasTxCat(["tricycle_transport"]) ? base.transport : Math.round(batchTransport || base.transport);
+      const finalCutting = hasTxCat(["cutting_factory"]) ? (base.cuttingOnly || 0) : Math.round(batchCutting);
+      const cuttingAndLabor = Math.round(finalCutting + (base.laborOnly || 0));
+      const finalTransCut = hasTxCat(["transport_cutting"]) ? (base.transportCutting || 0) : Math.round(batchTransport);
+      const transport = Math.round(finalTransCut + (base.transportClient || 0));
       const totalCost = Math.round(boards + base.accessories + cuttingAndLabor + transport + base.suppliesOther);
       const profit = base.revenue - totalCost;
       const marginPct = base.revenue > 0 ? Math.round((profit / base.revenue) * 100) : 0;
@@ -14103,10 +14218,18 @@ notify pgrst, 'reload schema';</pre>
           </div>
           <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
             <input id="cb-sheets" type="number" step="0.5" placeholder="عدد الألواح (مثلاً 6)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
-            <input id="cb-boards-cost" type="number" placeholder="فاتورة الألواح (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
-            <input id="cb-cut-cost" type="number" placeholder="تقطيع وشريط المصنع (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
-            <input id="cb-trans-cost" type="number" placeholder="نقل الدفعة (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            ${nhProfile && nhProfile.role !== "workshop" ? `
+              <input id="cb-boards-cost" type="number" placeholder="فاتورة الألواح (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+              <input id="cb-cut-cost" type="number" placeholder="تقطيع وشريط المصنع (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+              <input id="cb-trans-cost" type="number" placeholder="نقل الدفعة للمصنع (ج.م)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+            ` : `<div class="col-span-3 flex items-center text-[11px] font-bold text-slate-400">🔒 خانات الأسعار مخصصة للإدارة والحسابات فقط</div>`}
           </div>
+          ${nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts") ? `
+            <label class="inline-flex items-center gap-2 text-xs font-extrabold text-emerald-800 bg-emerald-50 border border-emerald-200 px-3 py-2 rounded-xl cursor-pointer">
+              <input id="cb-post-treasury" type="checkbox" class="w-4 h-4 accent-emerald-600" checked />
+              <span>🏦 تسجيل مصاريف الدفعة تلقائياً في الخزنة (موزّعة على العقود بدون تكرار)</span>
+            </label>
+          ` : ""}
 
           <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
             <div class="text-xs font-extrabold text-slate-700">✅ اختر العقود المشاركة في الدفعة (ووزن كل عقد: عدد الوحدات أو المساحة م²):</div>
@@ -14147,7 +14270,7 @@ notify pgrst, 'reload schema';</pre>
                       <span class="text-[11px] font-extrabold bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 rounded-full">🏭 ${escapeHtml(b.cutting_factory || "مصنع تقطيع")}</span>
                       ${b.material_code ? `<span class="text-[11px] font-bold bg-amber-50 text-amber-900 px-2 py-0.5 rounded-full">🪵 ${escapeHtml(b.material_code)} (${b.sheets_count || 0} لوح)</span>` : ""}
                     </div>
-                    <div class="text-[11px] font-bold text-slate-500 mt-1">📅 ${escapeHtml(b.batch_date || "")} • إجمالي الدفعة: <strong class="text-rose-700">${formatEGP(totalB)} ج.م</strong> (ألواح ${formatEGP(b.boards_cost)} • تقطيع ${formatEGP(b.cutting_cost)} • نقل ${formatEGP(b.transport_cost)})</div>
+                    <div class="text-[11px] font-bold text-slate-500 mt-1">📅 ${escapeHtml(b.batch_date || "")}${nhProfile && nhProfile.role !== "workshop" ? ` • إجمالي الدفعة: <strong class="text-rose-700">${formatEGP(totalB)} ج.م</strong> (ألواح ${formatEGP(b.boards_cost)} • تقطيع ${formatEGP(b.cutting_cost)} • نقل ${formatEGP(b.transport_cost)})` : ""}</div>
                   </div>
                   <div class="flex items-center gap-2">
                     <button type="button" data-print-batch="${b.id}" class="px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-extrabold shadow-sm">🪚 PDF أمر تقطيع للمصنع</button>
@@ -14156,7 +14279,7 @@ notify pgrst, 'reload schema';</pre>
                   </div>
                 </div>
                 <div class="flex flex-wrap gap-1.5 pt-1 border-t border-slate-100">
-                  ${parts.map(p => `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold">${escapeHtml(p.client_name)}: ${p.share_pct}% (${formatEGP(Math.round(totalB * (p.share_pct / 100)))} ج.م)</span>`).join("")}
+                  ${parts.map(p => `<span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-900 text-[11px] font-bold">${escapeHtml(p.client_name)}: ${p.share_pct}%${nhProfile && nhProfile.role !== "workshop" ? ` (${formatEGP(Math.round(totalB * (p.share_pct / 100)))} ج.م)` : ""}</span>`).join("")}
                 </div>
               </div>
             `;
@@ -14164,31 +14287,35 @@ notify pgrst, 'reload schema';</pre>
         </div>
       `;
 
+      let batchPdfReadingPromise = Promise.resolve();
       document.getElementById("cb-add-factory")?.addEventListener("click", () => {
         const name = prompt("اكتب اسم مصنع التقطيع الجديد (مثلاً: مصنع محمود شعبان):");
         if (!name || !name.trim()) return;
         const clean = name.trim();
         config.cuttingFactories = Array.from(new Set([...(config.cuttingFactories || []), clean]));
         safeSave(STORAGE_KEYS.CONFIG, config);
-        cloudPushConfig();
+        if (nhProfile && nhProfile.role === "admin") cloudPushConfig();
         nhRenderCuttingBatchesPanel();
       });
 
       document.getElementById("cb-pdfs")?.addEventListener("change", (e) => {
         pendingBatchPdfs = [];
         const files = Array.from(e.target.files || []).slice(0, 5);
-        files.forEach(f => {
+        const lbl = document.getElementById("cb-pdfs-label");
+        if (lbl) lbl.textContent = "⏳ جاري قراءة الملفات...";
+        batchPdfReadingPromise = Promise.all(files.map(f => new Promise(resolve => {
+          if (f.size > 2.5 * 1024 * 1024) { showToast(`ملف ${f.name} أكبر من 2.5 ميجا`, "error"); resolve(); return; }
           const r = new FileReader();
-          r.onload = () => {
-            pendingBatchPdfs.push({ name: f.name, data: r.result });
-            const lbl = document.getElementById("cb-pdfs-label");
-            if (lbl) lbl.textContent = `تم إرفاق ${pendingBatchPdfs.length} ملف: ${pendingBatchPdfs.map(x => x.name).join(" • ")}`;
-          };
+          r.onload = () => { pendingBatchPdfs.push({ name: f.name, data: r.result }); resolve(); };
+          r.onerror = () => resolve();
           r.readAsDataURL(f);
+        }))).then(() => {
+          if (lbl) lbl.textContent = pendingBatchPdfs.length ? `✅ تم إرفاق ${pendingBatchPdfs.length} ملف: ${pendingBatchPdfs.map(x => x.name).join(" • ")}` : "لم يتم اختيار ملفات بعد";
         });
       });
 
-      document.getElementById("cb-save-btn")?.addEventListener("click", () => {
+      document.getElementById("cb-save-btn")?.addEventListener("click", async () => {
+        await batchPdfReadingPromise;
         const checked = Array.from(listEl.querySelectorAll(".cb-part-chk:checked"));
         if (!checked.length) { showToast("اختر عقد واحد على الأقل مشارك في الدفعة", "error"); return; }
         let totalWeight = 0;
@@ -14199,18 +14326,40 @@ notify pgrst, 'reload schema';</pre>
           return { contract_id: chk.value, client_name: chk.dataset.name || "عميل", share_weight: w };
         });
         const participants = rawParts.map(p => ({ ...p, share_pct: Math.round((p.share_weight / totalWeight) * 1000) / 10 }));
-        nhSaveCuttingBatch({
-          batch_title: document.getElementById("cb-title")?.value.trim() || `دفعة ${document.getElementById("cb-mat")?.value.trim() || "تقطيع"}`,
+        const pctSum = Math.round(participants.reduce((s, p) => s + p.share_pct, 0) * 10) / 10;
+        if (participants.length && pctSum !== 100) {
+          participants[participants.length - 1].share_pct = Math.round((participants[participants.length - 1].share_pct + (100 - pctSum)) * 10) / 10;
+        }
+        const batchTitle = document.getElementById("cb-title")?.value.trim() || `دفعة ${document.getElementById("cb-mat")?.value.trim() || "تقطيع"}`;
+        const factoryName = document.getElementById("cb-factory")?.value || "مصنع الشيخ";
+        const batchDate = document.getElementById("cb-date")?.value || formatDateISO(new Date());
+        const boardsCost = Number(document.getElementById("cb-boards-cost")?.value) || 0;
+        const cutCost = Number(document.getElementById("cb-cut-cost")?.value) || 0;
+        const transCost = Number(document.getElementById("cb-trans-cost")?.value) || 0;
+        const ok = await nhSaveCuttingBatch({
+          batch_title: batchTitle,
           material_code: document.getElementById("cb-mat")?.value.trim() || "",
-          cutting_factory: document.getElementById("cb-factory")?.value || "مصنع الشيخ",
-          batch_date: document.getElementById("cb-date")?.value || formatDateISO(new Date()),
-          sheets_count: document.getElementById("cb-sheets")?.value || 0,
-          boards_cost: document.getElementById("cb-boards-cost")?.value || 0,
-          cutting_cost: document.getElementById("cb-cut-cost")?.value || 0,
-          transport_cost: document.getElementById("cb-trans-cost")?.value || 0,
+          cutting_factory: factoryName,
+          batch_date: batchDate,
+          sheets_count: Number(document.getElementById("cb-sheets")?.value) || 0,
+          boards_cost: boardsCost,
+          cutting_cost: cutCost,
+          transport_cost: transCost,
           participants,
           pdf_files: pendingBatchPdfs
         });
+        const postTx = document.getElementById("cb-post-treasury")?.checked;
+        if (ok && postTx && nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts")) {
+          const makeAllocs = (amt) => {
+            const arr = participants.map(p => ({ contract_id: p.contract_id, client_name: p.client_name, amount: Math.round(amt * (p.share_pct / 100)) }));
+            const s = arr.reduce((a, b) => a + b.amount, 0);
+            if (arr.length && s !== amt) arr[arr.length - 1].amount += (amt - s);
+            return arr.filter(a => a.amount > 0);
+          };
+          if (boardsCost > 0) await nhAddTreasuryTx({ tx_type: "out", category: "boards", vendor_name: "نور الدين", amount: boardsCost, tx_date: batchDate, allocations: makeAllocs(boardsCost), notes: `ألواح دفعة تقطيع: ${batchTitle}` });
+          if (cutCost > 0) await nhAddTreasuryTx({ tx_type: "out", category: "cutting_factory", vendor_name: factoryName, amount: cutCost, tx_date: batchDate, allocations: makeAllocs(cutCost), notes: `تقطيع وشريط دفعة: ${batchTitle}` });
+          if (transCost > 0) await nhAddTreasuryTx({ tx_type: "out", category: "transport_cutting", vendor_name: factoryName, amount: transCost, tx_date: batchDate, allocations: makeAllocs(transCost), notes: `نقل تقطيع دفعة: ${batchTitle}` });
+        }
       });
 
       listEl.querySelectorAll("[data-print-batch]").forEach(btn => {
