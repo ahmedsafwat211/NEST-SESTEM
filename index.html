@@ -1367,6 +1367,7 @@
             </div>
             <select id="crm-filter-status" class="px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold bg-white">
               <option value="all">كل المتابعات النشطة (بدون تم التعاقد)</option>
+              <option value="top40_today">🎯 مهام اليوم المرتّبة (أول 40 عميل بالأولوية)</option>
               <option value="overdue">🚨 متأخر الآن (مطلوب تواصل فوري)</option>
               <option value="inactive_48h">⏰ لم يتم المتابعة / التعديل منذ يومين+</option>
               <option value="inspection_due">📋 معاينات اليوم / تحتاج متابعة</option>
@@ -5866,7 +5867,7 @@ notify pgrst, 'reload schema';</pre>
     // 7. ARCHIVE MANAGEMENT
     // =========================================================================
     function getLeadLastActivityTs(l) {
-      const candidates = [l.lastContactAt, l.updatedAt, l.createdAt, l.date ? `${l.date}T00:00:00` : null];
+      const candidates = [l.lastFollowupAt, l.lastContactAt, l.date ? `${l.date}T00:00:00` : null, l.createdAt];
       let best = 0;
       for (const c of candidates) {
         if (!c) continue;
@@ -7314,13 +7315,18 @@ notify pgrst, 'reload schema';</pre>
         const callsToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, true)).length;
         const unansweredToday = crmLeads.filter(l => didRepCallLeadOnDate(l, rep, todayStr, false)).length;
         const chatsToday = crmLeads.filter(l => didRepChatLeadOnDate(l, rep, todayStr)).length;
+        const quotesToday = crmLeads.filter(l =>
+          repNamesMatch(l.salesRep, rep) &&
+          l.status === "quoted" &&
+          String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr
+        ).length;
         const chatOnlyPending = crmLeads.filter(l =>
           repNamesMatch(l.salesRep, rep) &&
           hasRealPhone(l) &&
           isLeadNotCalledByPhone(l) &&
           !isLeadActionTaken(l)
         ).length;
-        return { rep, callsToday, unansweredToday, chatsToday, chatOnlyPending };
+        return { rep, callsToday, unansweredToday, chatsToday, quotesToday, chatOnlyPending };
       });
 
       const activeRepRow = selectedRep !== "all"
@@ -7344,9 +7350,17 @@ notify pgrst, 'reload schema';</pre>
       const chatOnlyPendingCount = scopedChatOnlyLeads.length;
       const chatOnlyTodayCount = scopedChatOnlyLeads.filter(l => l.date === todayStr).length;
 
-      const checkCount = activeRepRow ? activeRepRow.callsToday : totalCallsToday;
+      const effectiveCallTarget = activeRepRow ? DAILY_CALL_TARGET : (DAILY_CALL_TARGET * Math.max(1, repStats.length));
+      const checkCount = activeRepRow ? activeRepRow.callsToday : repStats.reduce((s, r) => s + r.callsToday, 0);
       const subjectLabel = activeRepRow ? activeRepRow.rep : "فريق المبيعات";
       const inactive48hCount = crmLeads.filter(isLeadInactive48h).length;
+      const coldCandidateLeads = crmLeads.filter(l => {
+        if (!l || isLeadActionTaken(l) || l.status === "quoted") return false;
+        const noAns = Number(l.noAnswerCount) || 0;
+        const lastTs = getLeadLastActivityTs(l);
+        const daysIdle = lastTs ? (Date.now() - lastTs) / 86400000 : 0;
+        return noAns >= 3 || daysIdle >= 14;
+      });
       const inboxAudit = (typeof getWaAuditReport === "function") ? getWaAuditReport() : { missing: [], unreplied: [] };
       const inboxMissingCount = (inboxAudit.missing || []).length;
       const inboxUnrepliedCount = (inboxAudit.unreplied || []).length;
@@ -7356,8 +7370,8 @@ notify pgrst, 'reload schema';</pre>
       const overdueTodayQueue = overdueCount;
       const overdueBacklogCount = 0;
       const specialCasesTotal = suggestReassignCount + priceHighCount;
-      const callsPct = Math.min(100, Math.round((checkCount / DAILY_CALL_TARGET) * 100));
-      const callsTone = checkCount >= DAILY_CALL_TARGET ? "emerald" : (checkCount > 0 ? "amber" : "red");
+      const callsPct = Math.min(100, Math.round((checkCount / effectiveCallTarget) * 100));
+      const callsTone = checkCount >= effectiveCallTarget ? "emerald" : (checkCount > 0 ? "amber" : "red");
 
       // 1) Compact Unified Daily Calls Strip (no stacked giant alert boxes)
       const bannerHtml = `
@@ -7368,8 +7382,8 @@ notify pgrst, 'reload schema';</pre>
               <div>
                 <div class="flex flex-wrap items-center gap-2">
                   <span class="text-sm font-black text-ink-900">مكالمات اليوم (${todayStr}) — ${subjectLabel}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${callsTone === "emerald" ? "bg-emerald-600 text-white" : (callsTone === "amber" ? "bg-amber-500 text-ink-950" : "bg-red-600 text-white")}">${checkCount} / ${DAILY_CALL_TARGET} مكالمة</span>
-                  ${checkCount < DAILY_CALL_TARGET ? `<span class="text-[11px] font-bold text-slate-500">متبقي ${DAILY_CALL_TARGET - checkCount} لتحقيق التارجت</span>` : `<span class="text-[11px] font-extrabold text-emerald-700">✓ تم تحقيق تارجت اليوم</span>`}
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-black ${callsTone === "emerald" ? "bg-emerald-600 text-white" : (callsTone === "amber" ? "bg-amber-500 text-ink-950" : "bg-red-600 text-white")}">${checkCount} / ${effectiveCallTarget} مكالمة</span>
+                  ${checkCount < effectiveCallTarget ? `<span class="text-[11px] font-bold text-slate-500">متبقي ${effectiveCallTarget - checkCount} لتحقيق تارجت ${activeRepRow ? "اليوم" : "الفريق"}</span>` : `<span class="text-[11px] font-extrabold text-emerald-700">✓ تم تحقيق تارجت اليوم</span>`}
                 </div>
               </div>
             </div>
@@ -7378,7 +7392,7 @@ notify pgrst, 'reload schema';</pre>
                 const badgeCls = r.callsToday === 0
                   ? "bg-red-50 text-red-800 border-red-200"
                   : (r.callsToday < DAILY_CALL_TARGET ? "bg-amber-50 text-amber-900 border-amber-200" : "bg-emerald-50 text-emerald-800 border-emerald-200");
-                return `<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl border ${badgeCls}">${r.rep}: <strong>${r.callsToday}/${DAILY_CALL_TARGET}</strong>${r.unansweredToday > 0 ? ` <span class="text-slate-600">• ${r.unansweredToday} لم يرد</span>` : ""}${r.chatsToday > 0 ? ` <span class="text-sky-700">• ${r.chatsToday} شات</span>` : ""}</span>`;
+                return `<span class="text-[11px] font-extrabold px-2.5 py-1 rounded-xl border ${badgeCls}">${r.rep}: <strong>${r.callsToday}/${DAILY_CALL_TARGET}</strong>${r.unansweredToday > 0 ? ` <span class="text-slate-600">• ${r.unansweredToday} لم يرد</span>` : ""}${r.chatsToday > 0 ? ` <span class="text-sky-700">• ${r.chatsToday} شات</span>` : ""}${r.quotesToday > 0 ? ` <span class="text-emerald-700">• 📄 ${r.quotesToday} عرض</span>` : ""}</span>`;
               }).join("")}
             </div>
           </div>
@@ -7394,8 +7408,15 @@ notify pgrst, 'reload schema';</pre>
       const scoreboardHtml = `
         <div class="space-y-2">
           <div class="flex items-center justify-between px-1">
-            <h3 class="text-xs font-black text-slate-600">🎯 أولويات المتابعة اليومية (ابدأ بالترتيب من 1 إلى 4)</h3>
-            <span class="text-[11px] font-bold text-slate-400">عملاء «تم التعاقد» مستبعدون تلقائياً من كل التنبيهات</span>
+            <div>
+              <h3 class="text-xs font-black text-slate-700">🎯 أولويات المتابعة اليومية (ابدأ بالترتيب من 1 إلى 4)</h3>
+              <p class="text-[11px] font-extrabold text-emerald-800 mt-0.5">📌 ترتيب الشغل: (1) سجّل رسايل الإعلان الجديدة ورد على «بدون رد» أولاً ← (2) بعدها اضغط «🎯 مهام اليوم المرتّبة (أول 40)» واشتغل فيها بالترتيب.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-pill-top40-today" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm cursor-pointer">🎯 مهام اليوم المرتّبة (أول 40)</button>
+            ${(nhProfile && nhProfile.role === "admin" && coldCandidateLeads.length > 0) ? `<button type="button" id="btn-archive-cold-leads" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-black shadow-sm cursor-pointer">🧊 أرشفة البارد (${coldCandidateLeads.length})</button>` : ""}
+            <span class="text-[11px] font-bold text-slate-400">عملاء «تم التعاقد» والبارد مستبعدون تلقائياً</span>
+          </div>
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <!-- Priority 1: Hot Ad Messages (WhatsApp + Messenger + Instagram) -->
@@ -7599,6 +7620,46 @@ notify pgrst, 'reload schema';</pre>
       document.getElementById("btn-pill-chat-only")?.addEventListener("click", () => jumpCrmFilter("not_called"));
       document.getElementById("btn-pill-overdue")?.addEventListener("click", () => jumpCrmFilter("overdue"));
       document.getElementById("btn-pill-inactive-48h")?.addEventListener("click", () => jumpCrmFilter("inactive_48h"));
+      document.getElementById("btn-pill-top40-today")?.addEventListener("click", () => jumpCrmFilter("top40_today"));
+      document.getElementById("btn-archive-cold-leads")?.addEventListener("click", () => {
+        if (!nhProfile || nhProfile.role !== "admin") return;
+        const cands = crmLeads.filter(l => {
+          if (!l || isLeadActionTaken(l) || l.status === "quoted") return false;
+          const noAns = Number(l.noAnswerCount) || 0;
+          const lastTs = getLeadLastActivityTs(l);
+          const daysIdle = lastTs ? (Date.now() - lastTs) / 86400000 : 0;
+          return noAns >= 3 || daysIdle >= 14;
+        });
+        if (!cands.length) { showToast("لا توجد كروت باردة للأرشفة حالياً ✓"); return; }
+        openConfirmModal(
+          "أرشفة العملاء الباردين",
+          `سيتم نقل ${cands.length} عميل (3+ محاولات بدون رد أو خمول 14+ يوم بدون عرض سعر) إلى حالة «🧊 عميل بارد» لإخراجهم من عداد المتأخر والفرص مع بقائهم في السجل للبحث. هل تريد المتابعة؟`,
+          async () => {
+            const client = getSupabaseClient();
+            const nowIso = new Date().toISOString();
+            const ids = [];
+            cands.forEach(l => {
+              l.status = "cold";
+              l.updatedAt = nowIso;
+              ids.push(l.id);
+            });
+            lastLocalCrmWriteAt = Date.now();
+            safeSave(STORAGE_KEYS.CRM, crmLeads);
+            if (client && ids.length) {
+              try {
+                for (let i = 0; i < ids.length; i += 50) {
+                  await client.from("nh_leads").update({ status: "cold", updated_at: nowIso }).in("id", ids.slice(i, i + 50));
+                }
+              } catch (e) {
+                showToast(`حدث خطأ أثناء تحديث السحابة: ${e.message}`, "error");
+              }
+            }
+            updateArchiveBadges();
+            renderCrmView();
+            showToast(`تم نقل ${cands.length} عميل إلى «أرشيف بارد» وتنظيف عداد المتأخر بنجاح ✓`);
+          }
+        );
+      });
       document.getElementById("btn-pill-reassign")?.addEventListener("click", () => jumpCrmFilter("suggest_reassign"));
       document.getElementById("btn-pill-price-high")?.addEventListener("click", () => jumpCrmFilter("price_high"));
       document.getElementById("btn-kpi-total-card")?.addEventListener("click", () => jumpCrmFilter("all"));
@@ -8095,7 +8156,7 @@ notify pgrst, 'reload schema';</pre>
       const byPhone = {};
       const byUser = {};
       const byNameNoContact = {};
-      const ignoreNames = new Set(["", "عميل", "عميل بدون اسم", "عميل واتساب", "عميل ماسنجر", "عميل انستجرام", "بدون اسم", "غير محدد"]);
+      const ignoreNames = new Set(["", "عميل", "عميل بدون اسم", "عميل واتساب", "عميل ماسنجر", "عميل انستجرام", "بدون اسم", "غير محدد", "لا يوجد", "لايوجد", "مفيش", "غير معروف", "غير مسجل", "بدون", "واتساب", "ماسنجر", "انستجرام", "عميل جديد", "none", "n/a", "-"]);
 
       crmLeads.forEach(l => {
         if (!l) return;
@@ -8142,7 +8203,7 @@ notify pgrst, 'reload schema';</pre>
 
     function getCrmSuspiciousReport(missingInboxList = []) {
       const suspicious = [];
-      const ignoreNames = new Set(["", "عميل", "عميل بدون اسم", "عميل واتساب", "عميل ماسنجر", "عميل انستجرام", "بدون اسم", "غير محدد"]);
+      const ignoreNames = new Set(["", "عميل", "عميل بدون اسم", "عميل واتساب", "عميل ماسنجر", "عميل انستجرام", "بدون اسم", "غير محدد", "لا يوجد", "لايوجد", "مفيش", "غير معروف", "غير مسجل", "بدون", "واتساب", "ماسنجر", "انستجرام", "عميل جديد", "none", "n/a", "-"]);
       const commonFirstOnly = new Set(["احمد", "محمد", "محمود", "مصطفي", "خالد", "كريم", "طارق", "عمر", "يوسف", "علي", "حسن", "حسين", "ابراهيم", "مروان", "ياسر", "شريف", "هاني", "سيد", "ايمن", "تامر", "وليد", "رامي", "سامح", "عمرو", "علاء", "اسلام", "عبدالله", "ساره", "مريم", "نور", "مني", "هبه", "مي", "دينا", "رنا", "نهي", "اميره", "فاطمه", "هدي", "اسماء", "ايه", "ايمان", "دعاء", "شيماء"]);
 
       // 1) Near-phone (1-digit typo in 10-digit normalized phone) via O(N) wildcard masks
@@ -8259,6 +8320,18 @@ notify pgrst, 'reload schema';</pre>
         });
       }
 
+      // 5) Admin review queue: leads flagged as duplicates by sales reps (anti-cheat approval)
+      if (nhProfile && nhProfile.role === "admin") {
+        const flaggedByReps = crmLeads.filter(l => l && String(l.notes || "").includes("🚩 طلب حذف مكرر"));
+        if (flaggedByReps.length > 0) {
+          suspicious.unshift({
+            kind: "rep_flagged_dup",
+            label: `🚩 طلبات حذف مكرر مرفوعة من المبيعات (${flaggedByReps.length} كارت — بانتظار اعتمادك)`,
+            hint: "الموظف جمّد الكروت دي وكتب السبب في الملاحظات — راجعها واضغط «حذف» لاعتماد الحذف النهائي أو «تعديل» للاسترجاع",
+            items: flaggedByReps
+          });
+        }
+      }
       return suspicious;
     }
 
@@ -8602,7 +8675,9 @@ notify pgrst, 'reload schema';</pre>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
                               <button type="button" data-dup-edit-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-extrabold">✏️ تعديل</button>
-                              ${(nhProfile && nhProfile.role === "admin") ? `<button type="button" data-dup-del-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold">🗑️ حذف</button>` : ""}
+                              ${(nhProfile && nhProfile.role === "admin")
+                                ? `${(nhProfile && nhProfile.role === "admin") ? `<button type="button" data-dup-del-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-red-600 hover:bg-red-700 text-white text-[11px] font-extrabold">🗑️ حذف</button>` : `<button type="button" data-dup-flag-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">🚩 تجميد مكرر (بإشعار للأدمن)</button>`}`
+                                : `<button type="button" data-dup-flag-id="${esc(item.id)}" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-extrabold">🚩 تجميد مكرر (بإشعار للأدمن)</button>`}
                             </div>
                           </div>
                         `;
@@ -8977,6 +9052,29 @@ notify pgrst, 'reload schema';</pre>
           });
         });
       });
+      box.querySelectorAll("[data-dup-flag-id]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.dupFlagId;
+          const lead = crmLeads.find(x => x.id === id);
+          if (!lead) return;
+          const reason = window.prompt(`سبب تجميد/طلب حذف الكارت المكرر للعميل (${lead.name || lead.phone || ""}):`, "عميل مكرر / خطأ في الرقم");
+          if (reason === null || !reason.trim()) return;
+          const repLabel = (nhProfile && (nhProfile.full_name || nhProfile.username)) || "موظف";
+          const tag = `[🚩 طلب حذف مكرر بواسطة ${repLabel}: ${reason.trim()}]`;
+          lead.status = "cold";
+          lead.notes = ((lead.notes || "").trim() ? (lead.notes.trim() + " | ") : "") + tag;
+          lead.updatedAt = new Date().toISOString();
+          lastLocalCrmWriteAt = Date.now();
+          safeSave(STORAGE_KEYS.CRM, crmLeads);
+          cloudPushCrm(null, lead.id);
+          if (typeof nhLogActivity === "function") {
+            nhLogActivity("flag_duplicate_lead", `طلب حذف مكرر: ${lead.name || "بدون اسم"} (${lead.phone || "-"}) — السبب: ${reason.trim()}`, lead.id, null);
+          }
+          updateArchiveBadges();
+          renderCrmView();
+          showToast("تم تجميد الكارت المكرر وإرسال إشعار للأدمن للمراجعة والحذف النهائي ✓");
+        });
+      });
 
       box.querySelectorAll("[data-audit-fill]").forEach(btn => {
         btn.addEventListener("click", () => {
@@ -9071,14 +9169,15 @@ notify pgrst, 'reload schema';</pre>
 
       const filtered = crmLeads.filter(l => {
         const rule = getLeadFollowupRule(l);
-        if (fStatus === "all" && l.status === "won") return false;
-        if (fStatus === "overdue" && !rule.overdue) return false;
+        if (fStatus === "all" && (l.status === "won" || l.status === "cold")) return false;
+        if (fStatus === "top40_today" && isLeadActionTaken(l)) return false;
+        else if (fStatus === "overdue" && !rule.overdue) return false;
         else if (fStatus === "inactive_48h" && !isLeadInactive48h(l)) return false;
         else if (fStatus === "inspection_due" && !rule.inspectionDue) return false;
         else if (fStatus === "suggest_reassign" && !rule.suggestReassign) return false;
         else if (fStatus === "not_called" && (!isLeadNotCalledByPhone(l) || isLeadActionTaken(l))) return false;
         else if (fStatus === "no_phone" && (hasRealPhone(l) || isLeadActionTaken(l))) return false;
-        else if (!["all", "overdue", "inactive_48h", "inspection_due", "suggest_reassign", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
+        else if (!["all", "top40_today", "overdue", "inactive_48h", "inspection_due", "suggest_reassign", "not_called", "no_phone"].includes(fStatus) && l.status !== fStatus) return false;
 
         if (fRep !== "all" && !repNamesMatch(l.salesRep, fRep)) return false;
         if (q) {
@@ -9130,6 +9229,52 @@ notify pgrst, 'reload schema';</pre>
         const u = normalizeWaUsername(item.waUsername);
         if (u && u.length >= 2) userDupCounts[u] = (userDupCounts[u] || 0) + 1;
       });
+      if (fStatus === "top40_today") {
+        // Balanced daily 40-lead queue:
+        // 15 Hot (with phone, not called yet — oldest waiting chat first!)
+        // + 10 Warm Closing (quoted / price_high — newest first)
+        // + 10 Overdue / Old follow-ups (overdue leads — most urgent first)
+        // + 5 Active / Remaining (fills up to 40 cleanly)
+        const usedIds = new Set();
+        const pick = (list, limit) => {
+          const out = [];
+          for (const l of list) {
+            if (out.length >= limit) break;
+            if (!usedIds.has(l.id)) { usedIds.add(l.id); out.push(l); }
+          }
+          return out;
+        };
+        const hotUncalled = filtered
+          .filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l))
+          .sort((a, b) => getLeadLastActivityTs(a) - getLeadLastActivityTs(b)); // oldest waiting chat (e.g. 28h+) FIRST!
+        const warmQuotes = filtered
+          .filter(l => l.status === "quoted" || l.status === "price_high")
+          .sort((a, b) => getLeadLatestTs(b) - getLeadLatestTs(a));
+        const overdueOld = filtered
+          .filter(l => getLeadFollowupRule(l).overdue)
+          .sort((a, b) => getLeadLastActivityTs(a) - getLeadLastActivityTs(b)); // oldest overdue FIRST!
+        const restActive = filtered
+          .filter(l => !usedIds.has(l.id))
+          .sort((a, b) => getLeadLatestTs(b) - getLeadLatestTs(a));
+
+        const balanced = [
+          ...pick(hotUncalled, 15),
+          ...pick(warmQuotes, 10),
+          ...pick(overdueOld, 10),
+          ...pick(restActive, 5)
+        ];
+        // Backfill to 40 if any bucket had fewer than its quota
+        if (balanced.length < 40) {
+          for (const pool of [hotUncalled, warmQuotes, overdueOld, restActive]) {
+            for (const l of pool) {
+              if (balanced.length >= 40) break;
+              if (!usedIds.has(l.id)) { usedIds.add(l.id); balanced.push(l); }
+            }
+          }
+        }
+        filtered.length = 0;
+        balanced.forEach(l => filtered.push(l));
+      }
       listEl.innerHTML = filtered.map(l => {
         const meta = CRM_STATUS_META[l.status] || CRM_STATUS_META.followup;
         const rule = getLeadFollowupRule(l);
@@ -13183,6 +13328,26 @@ notify pgrst, 'reload schema';</pre>
       }
     }
 
+    async function nhUploadFileToStorage(file, folder = "cutlists") {
+      try {
+        const client = getSupabaseClient();
+        if (!client || !file) return null;
+        const safeExt = (String(file.name || "file.pdf").split(".").pop() || "bin").replace(/[^a-zA-Z0-9]/g, "").slice(0, 8);
+        const safeBase = String(file.name || "file").replace(/\.[^/.]+$/, "").replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 40) || "file";
+        const storagePath = `${folder}/${Date.now()}_${Math.random().toString(36).slice(2, 7)}_${safeBase}.${safeExt}`;
+        const { error } = await client.storage.from("nest-home-files").upload(storagePath, file, {
+          cacheControl: "3600",
+          upsert: true,
+          contentType: file.type || "application/octet-stream"
+        });
+        if (error) return null;
+        const { data: pub } = client.storage.from("nest-home-files").getPublicUrl(storagePath);
+        return pub && pub.publicUrl ? pub.publicUrl : null;
+      } catch {
+        return null;
+      }
+    }
+
     function nhGetCutlistFiles(ws) {
       if (!ws) return [];
       const raw = String(ws.cutlist_file_data || "");
@@ -13586,16 +13751,17 @@ notify pgrst, 'reload schema';</pre>
             showToast(`حجم الملف ${file.name} أكبر من 2.5 ميجا`, "error");
             continue;
           }
-          const dataUrl = await new Promise((resolve) => {
+          const storageUrl = await nhUploadFileToStorage(file, "workshop_cutlists");
+          const filePayload = storageUrl || await new Promise((resolve) => {
             const reader = new FileReader();
             reader.onload = () => resolve(reader.result);
             reader.onerror = () => resolve(null);
             reader.readAsDataURL(file);
           });
-          if (!dataUrl) continue;
+          if (!filePayload) continue;
           const existingIdx = current.findIndex(f => f.name === file.name);
-          if (existingIdx >= 0) current[existingIdx] = { name: file.name, data: dataUrl };
-          else current.push({ name: file.name, data: dataUrl });
+          if (existingIdx >= 0) current[existingIdx] = { name: file.name, data: filePayload };
+          else current.push({ name: file.name, data: filePayload });
           addedCount++;
         }
         if (addedCount > 0) {
