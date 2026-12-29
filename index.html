@@ -3546,9 +3546,20 @@ notify pgrst, 'reload schema';</pre>
       lastLocalArchiveWriteAt = Date.now();
       try {
         updateCloudStatusUI(true, true);
-        if (deletedId && nhProfile.role === "admin") {
-          const { error: delErr } = await client.from("nh_contracts").delete().eq("id", deletedId);
+        if (deletedId) {
+          if (nhProfile.role !== "admin" && nhProfile.role !== "sales") {
+            showToast("الحذف غير مسموح لهذا الحساب", "error");
+            return false;
+          }
+          let q = client.from("nh_contracts").delete().eq("id", deletedId);
+          if (nhProfile.role === "sales") {
+            q = q.eq("assigned_to", nhProfile.id).eq("contract_status", "draft");
+          }
+          const { data: delRows, error: delErr } = await q.select("id");
           if (delErr) throw delErr;
+          if (!Array.isArray(delRows) || delRows.length === 0) {
+            throw new Error("لا تملك صلاحية حذف هذا العقد من قاعدة البيانات (يُسمح للمبيعات بحذف المسودات الخاصة بهم فقط)");
+          }
         } else if (forceLocalId) {
           const target = archive.find(c => c.id === forceLocalId);
           if (target) {
@@ -3587,7 +3598,11 @@ notify pgrst, 'reload schema';</pre>
       lastLocalCrmWriteAt = Date.now();
       try {
         updateCloudStatusUI(true, true);
-        if (deletedId && nhProfile.role === "admin") {
+        if (deletedId) {
+          if (nhProfile.role !== "admin") {
+            showToast("حذف العميل نهائياً متاح للأدمن فقط — استخدم «تجميد مكرر» أو غيّر الحالة لـ بارد", "error");
+            return false;
+          }
           const { error: delErr } = await client.from("nh_leads").delete().eq("id", deletedId);
           if (delErr) throw delErr;
         } else {
@@ -6288,7 +6303,7 @@ notify pgrst, 'reload schema';</pre>
                 ${(!isOpsContractsOnly && isDraftCtr) ? `<button type="button" data-activate-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">✅ تفعيل العقد (تم التحويل)</button>` : ""}
                 <button type="button" data-open-ctr="${c.id}" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm">${(!isOpsContractsOnly && (isPending || isRejected)) ? "معاينة / اعتماد" : "📄 فتح / تحميل PDF"}</button>
                 ${!isOpsContractsOnly ? `<button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>` : ""}
-                ${(!isOpsContractsOnly && (!nhProfile || nhProfile.role !== "supervisor")) ? `<button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">حذف</button>` : ""}
+                ${(!isOpsContractsOnly && ((nhProfile && nhProfile.role === "admin") || (isDraftCtr && nhProfile && nhProfile.role === "sales"))) ? `<button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">${isDraftCtr ? "حذف المسودة" : "حذف"}</button>` : ""}
               </div>
             </div>
           </div>
@@ -6476,14 +6491,28 @@ notify pgrst, 'reload schema';</pre>
       list.querySelectorAll("[data-del-ctr]").forEach(btn => {
         btn.addEventListener("click", () => {
           const id = btn.dataset.delCtr;
-          openConfirmModal("حذف العقد", "هل أنت متأكد من حذف هذا العقد من السجل نهائياً؟", () => {
-            archive = archive.filter(x => x.id !== id);
-            safeSave(STORAGE_KEYS.ARCHIVE, archive);
-            cloudPushArchive(id);
-            renderArchive();
-            updateArchiveBadges();
-            showToast("تم حذف العقد من السجل", "warning");
-          });
+          const prevCopy = [...archive];
+          const targetCtr = archive.find(x => x.id === id);
+          const isDraftTarget = targetCtr && targetCtr.contractStatus === "draft";
+          openConfirmModal(
+            isDraftTarget ? "حذف المسودة" : "حذف العقد",
+            isDraftTarget ? "هل أنت متأكد من حذف هذه المسودة نهائياً؟" : "هل أنت متأكد من حذف هذا العقد من السجل نهائياً؟",
+            async () => {
+              archive = archive.filter(x => x.id !== id);
+              safeSave(STORAGE_KEYS.ARCHIVE, archive);
+              renderArchive();
+              updateArchiveBadges();
+              const ok = await cloudPushArchive(id);
+              if (!ok) {
+                archive = prevCopy;
+                safeSave(STORAGE_KEYS.ARCHIVE, archive);
+                renderArchive();
+                updateArchiveBadges();
+                return;
+              }
+              showToast(isDraftTarget ? "تم حذف المسودة نهائياً من قاعدة البيانات ✓" : "تم حذف العقد من السجل نهائياً ✓", "warning");
+            }
+          );
         });
       });
     }
@@ -6666,7 +6695,7 @@ notify pgrst, 'reload schema';</pre>
         safeSave(STORAGE_KEYS.CRM, crmLeads);
         if (pushIfChanged && !hasReconciledLegacyEditedLeads && !isPushingCrm) {
           hasReconciledLegacyEditedLeads = true;
-          cloudPushCrm();
+          // Legacy local reconciliation stays local only; avoids overwriting unrelated rows
         }
       }
     }
@@ -12524,7 +12553,7 @@ notify pgrst, 'reload schema';</pre>
               ? (document.getElementById("crm-chat-after-call")?.value || "none")
               : "none");
         let statusVal = document.getElementById("crm-status").value;
-        if (!repliedVal && chatAfterCallVal !== "replied" && !["won", "inspection", "lost"].includes(statusVal)) {
+        if (!repliedVal && chatAfterCallVal !== "replied" && !["won", "inspection", "lost", "cold"].includes(statusVal)) {
           statusVal = "no_answer";
         } else if (repliedVal && statusVal === "no_answer") {
           statusVal = "followup";
