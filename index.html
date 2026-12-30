@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.2</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.3</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -1301,8 +1301,12 @@
         </button>
       </div>
 
+      <!-- v61.3: while the ad is stopped the form folds behind this button -->
+      <div data-nh-ad-paused-only="1" class="hidden">
+        <button type="button" id="btn-nh-open-lead-form" class="w-full py-3 rounded-2xl bg-white border-2 border-dashed border-slate-300 hover:border-brand-500 text-slate-700 text-sm font-black">➕ عميل جديد</button>
+      </div>
       <!-- Add / Edit Lead Form -->
-      <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+      <div data-nh-ad="form" class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
         <div class="flex items-center justify-between gap-2 mb-4">
           <div class="flex items-center gap-2">
             <span class="w-8 h-8 rounded-xl bg-brand-100 text-brand-600 flex items-center justify-center">
@@ -7591,7 +7595,7 @@ notify pgrst, 'reload schema';</pre>
 
       // 1) Compact Unified Daily Calls Strip (no stacked giant alert boxes)
       const bannerHtml = `
-        <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
+        <div data-nh-ad="1" class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-sm space-y-2.5">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-start sm:items-center gap-2.5 min-w-0 flex-1">
               <span class="w-8 h-8 rounded-xl ${callsTone === "emerald" ? "bg-emerald-100 text-emerald-700" : (callsTone === "amber" ? "bg-amber-100 text-amber-800" : "bg-red-100 text-red-700")} flex items-center justify-center text-base font-black shrink-0">📞</span>
@@ -7720,20 +7724,21 @@ notify pgrst, 'reload schema';</pre>
             `;
           })() : ""}
           <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 px-1">
-            <div class="min-w-0">
+            <div data-nh-ad="1" class="min-w-0">
               <h3 class="text-xs font-black text-slate-700">🎯 أولويات المتابعة اليومية (ابدأ بالترتيب من 1 إلى 4)</h3>
               <p class="text-[11px] font-extrabold text-emerald-800 mt-0.5 leading-relaxed">📌 ترتيب الشغل: (1) سجّل رسايل الإعلان الجديدة ورد على «بدون رد» أولاً ← (2) بعدها اضغط «🎯 مهام اليوم المرتّبة (أول ${Number(config.sprintDailyQuota) || 40})» واشتغل فيها بالترتيب.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto">
-            <button type="button" id="btn-open-speed-mode" class="flex-1 sm:flex-none text-center px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shadow-sm cursor-pointer">⚡ وضع الإنجاز السريع (العميل التالي)</button>
-            <button type="button" id="btn-pill-top40-today" class="flex-1 sm:flex-none text-center px-3 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm cursor-pointer">🎯 مهام اليوم المرتّبة (أول ${Number(config.sprintDailyQuota) || 40})</button>
+            ${(nhProfile && nhProfile.role === "admin") ? `<button type="button" id="btn-nh-ad-toggle" class="px-3 py-1.5 rounded-xl ${nhAdPausedNow() ? "bg-slate-700 hover:bg-slate-800" : "bg-emerald-600 hover:bg-emerald-700"} text-white text-[11px] font-black shadow-sm">${nhAdPausedNow() ? "📢 الإعلان: متوقف — تشغيل" : "📢 الإعلان: شغال — إيقاف"}</button>` : ""}
+            <button type="button" data-nh-ad="1" id="btn-open-speed-mode" class="flex-1 sm:flex-none text-center px-3 py-2 sm:py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-black shadow-sm cursor-pointer">⚡ وضع الإنجاز السريع (العميل التالي)</button>
+            <button type="button" data-nh-ad="1" id="btn-pill-top40-today" class="flex-1 sm:flex-none text-center px-3 py-2 sm:py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black shadow-sm cursor-pointer">🎯 مهام اليوم المرتّبة (أول ${Number(config.sprintDailyQuota) || 40})</button>
             ${(nhProfile && nhProfile.role === "admin") ? `<button type="button" id="btn-open-sprint-balancer" class="px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-black shadow-sm cursor-pointer">⚖️ توزيع الحملة بالتساوي + الحصة اليومية</button>` : ""}
             ${(nhProfile && nhProfile.role === "admin" && coldCandidateLeads.length > 0) ? `<button type="button" id="btn-archive-cold-leads" class="px-3 py-1.5 rounded-xl bg-sky-700 hover:bg-sky-800 text-white text-[11px] font-black shadow-sm cursor-pointer">🧊 أرشفة البارد (${coldCandidateLeads.length})</button>` : ""}
-            <span class="text-[11px] font-bold text-slate-400">عملاء «تم التعاقد» والبارد مستبعدون تلقائياً</span>
+            <span data-nh-ad="1" class="text-[11px] font-bold text-slate-400">عملاء «تم التعاقد» والبارد مستبعدون تلقائياً</span>
           </div>
           </div>
           ${typeof nhCampaignBannerHtml === "function" ? nhCampaignBannerHtml() : ""}
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          <div data-nh-ad="1" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <!-- Priority 1: Hot Ad Messages (WhatsApp + Messenger + Instagram) -->
             <div class="bg-white rounded-2xl border-2 ${inboxUrgentTotal > 0 ? "border-emerald-400" : "border-slate-200"} p-3.5 shadow-sm flex flex-col justify-between gap-2.5">
               <div class="flex items-start justify-between gap-2">
@@ -7953,6 +7958,7 @@ notify pgrst, 'reload schema';</pre>
         if (typeof nhOpenSprintBalancerModal === "function") nhOpenSprintBalancerModal();
       });
       if (typeof nhBindCampaignBanner === "function") nhBindCampaignBanner();
+      document.getElementById("btn-nh-ad-toggle")?.addEventListener("click", () => { if (typeof nhToggleAdPaused === "function") nhToggleAdPaused(); });
       document.getElementById("btn-archive-cold-leads")?.addEventListener("click", () => {
         if (!nhProfile || nhProfile.role !== "admin") return;
         const cands = crmLeads.filter(l => {
@@ -18121,6 +18127,67 @@ notify pgrst, 'reload schema';</pre>
     };
 
 
+  </script>
+
+  <style>
+    body.nh-ad-paused [data-nh-ad="1"],
+    body.nh-ad-paused #crm-ad-conversations-card,
+    body.nh-ad-paused #crm-auto-inbox-card { display: none !important; }
+    body.nh-ad-paused:not(.nh-lead-form-open) [data-nh-ad="form"] { display: none !important; }
+    body.nh-ad-paused [data-nh-ad-paused-only="1"] { display: block !important; }
+    body.nh-ad-paused.nh-lead-form-open [data-nh-ad-paused-only="1"] { display: none !important; }
+  </style>
+  <script>
+    // ==================== v61.3: «الإعلان: متوقف» — hide the ad parts until the owner turns the ad back on ====================
+    // Stored in the shared settings as config.adPaused. Nothing is deleted; turning the ad on brings everything back.
+    // Default (never set) = stopped, since the ad ended on Dec 30 2026.
+    function nhAdPausedNow() {
+      return !(config && config.adPaused === false);
+    }
+    function nhSyncAdPausedClass() {
+      if (!document.body) return;
+      document.body.classList.toggle("nh-ad-paused", nhAdPausedNow());
+    }
+    async function nhToggleAdPaused() {
+      if (!nhProfile || nhProfile.role !== "admin") return;
+      config.adPaused = !nhAdPausedNow();
+      safeSave(STORAGE_KEYS.CONFIG, config);
+      nhSyncAdPausedClass();
+      renderCrmView();
+      const ok = await cloudPushConfig();
+      showToast(ok === false
+        ? "اتغيّر عندك بس، وماوصلش للسحابة. جرّب تاني."
+        : (config.adPaused ? "📢 الإعلان متوقف: أجزاء الإعلان اتخبّت عندك وعند الشباب" : "📢 الإعلان شغال: كل أجزاء الإعلان رجعت"));
+    }
+    (function () {
+      const prevRender = window.renderCrmView;
+      if (typeof prevRender === "function") {
+        window.renderCrmView = function () {
+          nhSyncAdPausedClass();
+          return prevRender.apply(this, arguments);
+        };
+      }
+      const prevEdit = window.populateCrmFormForEdit;
+      if (typeof prevEdit === "function") {
+        window.populateCrmFormForEdit = function () {
+          document.body.classList.add("nh-lead-form-open");
+          return prevEdit.apply(this, arguments);
+        };
+      }
+      const bindOpen = () => {
+        const b = document.getElementById("btn-nh-open-lead-form");
+        if (b && !b.dataset.nhBound) {
+          b.dataset.nhBound = "1";
+          b.addEventListener("click", () => {
+            document.body.classList.add("nh-lead-form-open");
+            document.querySelector('[data-nh-ad="form"]')?.scrollIntoView({ behavior: "smooth", block: "start" });
+          });
+        }
+      };
+      const start = () => { nhSyncAdPausedClass(); bindOpen(); };
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+      setInterval(nhSyncAdPausedClass, 5000);
+    })();
   </script>
 </body>
 </html>
