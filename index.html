@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7.2</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.8</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -16994,11 +16994,13 @@ notify pgrst, 'reload schema';</pre>
       not_interested: "مش مهتم"
     };
     const NH_DEFAULT_WA_TEMPLATES = {
+      ask_number: "أهلاً بحضرتك، معاك {rep} من نست هوم. ممكن رقم موبايل حضرتك أكلمك أشرحلك عرض الوحدات؟ العرض ساري لحد {offer_until}",
       after_call: "{greet}\nمعاك {rep} من Nest Home، شكرًا على وقتك في المكالمة.\nزي ما اتكلمنا، عروضنا على وحدات الحمام (وحدة + وحدة مجانًا، أو خصم 2000 جنيه على الوحدة) سارية لحد {offer_until}.\nابعتلي المقاس اللي عندك وأنا أجهزلك عرض سعر على طول.",
       no_answer: "{greet}\nمعاك {rep} من Nest Home. حاولت أكلم حضرتك بخصوص وحدات الحمام اللي سألت عليها.\nالعروض سارية لحد {offer_until}: وحدة + وحدة مجانًا، أو خصم 2000 جنيه على الوحدة.\nقولّي الوقت اللي يناسبك وأنا أكلمك.",
       quote_followup: "{greet}\nمعاك {rep} من Nest Home، بتابع مع حضرتك على عرض السعر اللي بعتهولك.\nلو عندك أي سؤال عن المقاس أو اللون أنا موجود، والعرض ساري لحد {offer_until}."
     };
     const NH_WA_TEMPLATE_LABELS = {
+      ask_number: "📱 اطلب رقمه",
       after_call: "💬 رسالة بعد المكالمة",
       no_answer: "📵 رسالة ماردش",
       quote_followup: "📄 متابعة عرض السعر"
@@ -17160,7 +17162,9 @@ notify pgrst, 'reload schema';</pre>
       let doneBefore = 0;
       const doneToday = [];
       const pending = [];
+      let notFound = 0;
       mine.forEach(l => {
+        if (l.distNotFound && !hasRealPhone(l)) { notFound++; return; }
         const t = nhLeadDoneTs(l, dist);
         if (t) {
           if (nhCairoDateISO(t) < todayIso) doneBefore++;
@@ -17185,7 +17189,7 @@ notify pgrst, 'reload schema';</pre>
       }).sort((a, b) => (Date.parse(a.nextFollowupAt) || 0) - (Date.parse(b.nextFollowupAt) || 0));
 
       return {
-        dist, key, todayIso, dayIdx, cap, target, doneBefore, doneToday, todayPending,
+        dist, key, todayIso, dayIdx, cap, target, doneBefore, doneToday, todayPending, notFound,
         remaining: pending.length, totalQueue: mine.length, hot, hotOverdue, due
       };
     }
@@ -17219,6 +17223,22 @@ notify pgrst, 'reload schema';</pre>
       return "أهلاً بحضرتك 👋";
     }
 
+    // v61.8: clients with a WhatsApp username only (no phone) can have their own «ماردش» limit
+    function nhFindInboxChatForLead(lead) {
+      try {
+        const items = Array.isArray(autoInboxItems) ? autoInboxItems : [];
+        const un = (typeof normalizeWaUsername === "function") ? normalizeWaUsername(lead.waUsername || "") : String(lead.waUsername || "").toLowerCase().replace(/^@/, "");
+        const nm = String(lead.name || "").trim().toLowerCase();
+        let it = un ? items.find(x => x && ((typeof normalizeWaUsername === "function") ? normalizeWaUsername(x.username || "") : String(x.username || "").toLowerCase().replace(/^@/, "")) === un) : null;
+        if (!it && nm && nm.length >= 3) it = items.find(x => x && String(x.name || "").trim().toLowerCase() === nm);
+        return it || null;
+      } catch (_) { return null; }
+    }
+    function nhNoAnswerLimitFor(lead) {
+      if (hasRealPhone(lead)) return 3;
+      const n = Number(config && config.chatNoAnswerLimit);
+      return (n >= 1 && n <= 5) ? n : 3;
+    }
     function nhFillWaTemplate(kind, lead) {
       const tpl = (config.nhWaTemplates && config.nhWaTemplates[kind]) || NH_DEFAULT_WA_TEMPLATES[kind] || "";
       const rep = (nhProfile && nhProfile.role === "sales" && nhProfile.full_name) || (lead && lead.salesRep) || "فريق Nest Home";
@@ -17271,7 +17291,7 @@ notify pgrst, 'reload schema';</pre>
         lead.noAnswerDay = todayIso;
         lead.noAnswerTodayCount = todayCount;
         lead.replied = false;
-        if (total >= 3) {
+        if (total >= nhNoAnswerLimitFor(lead)) {
           lead.status = "cold";
           lead.hotFlag = false;
           lead.vipHot = false;
@@ -17568,7 +17588,7 @@ notify pgrst, 'reload schema';</pre>
       const plan = dist ? nhGetRepCampaignPlan((nhProfile && nhProfile.role === "sales") ? nhProfile.full_name : (_nhCampaignViewRep || lead.salesRep)) : null;
       const progressTxt = plan ? `دفعة النهارده: ${plan.doneToday.length}/${plan.target}` : `عميل ${_nhSpeedIdx + 1} من ${_nhSpeedQueue.length}`;
       const quotesCount = Array.isArray(lead.quotes) ? lead.quotes.length : 0;
-      const tplBtns = Object.keys(NH_WA_TEMPLATE_LABELS).map(k =>
+      const tplBtns = Object.keys(NH_WA_TEMPLATE_LABELS).filter(k => k !== "ask_number" || !leadHasPhone).map(k =>
         `<button type="button" data-sp-tpl="${k}" class="flex-1 min-w-[30%] py-2 px-2 rounded-xl bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-[11px] font-black">${NH_WA_TEMPLATE_LABELS[k]}</button>`
       ).join("");
       const reasonBtns = NH_REFUSAL_REASONS.map(r =>
@@ -17603,7 +17623,29 @@ notify pgrst, 'reload schema';</pre>
             <div class="flex gap-2 pt-1">
               ${leadHasPhone ? `<a id="nh-sp-call" href="tel:${escapeHtml(String(lead.phone).replace(/[^0-9+]/g, ""))}" class="flex-1 text-center py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-black no-underline">📞 اتصال</a>` : ""}
               ${safeWa ? `<a id="nh-sp-wa" href="https://wa.me/${safeWa}" target="_blank" rel="noopener" class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black no-underline">💬 واتساب</a>` : ""}
+              ${!leadHasPhone ? `<button type="button" id="nh-sp-chat" class="flex-1 text-center py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black">💬 افتح الشات واطلب رقمه</button>` : ""}
             </div>
+            ${!leadHasPhone ? `
+            <div class="p-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 space-y-1.5">
+              <div class="text-[11px] font-black text-emerald-900">العميل ده يوزر بس. دوّر عليه في واتساب بيزنس على موبايل الشركة بالاسم أو بكلمة من رسالته:</div>
+              ${(() => {
+                const chat = nhFindInboxChatForLead(lead);
+                const nameTxt = String((chat && chat.name) || lead.name || "").trim();
+                const msgTxt = String((chat && chat.message) || "").replace(/\s+/g, " ").trim().slice(0, 60);
+                const rows = [];
+                if (nameTxt) rows.push(`<div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-600 shrink-0">الاسم:</span><span class="flex-1 min-w-0 truncate text-xs font-black text-ink-900">${escapeHtml(nameTxt)}</span><button type="button" data-sp-copy="${escapeHtml(nameTxt)}" class="px-2 py-1 rounded-lg bg-white border border-emerald-300 text-[10.5px] font-black text-emerald-800 shrink-0">📋 انسخ</button></div>`);
+                if (lead.waUsername) rows.push(`<div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-600 shrink-0">اليوزر:</span><span dir="ltr" class="flex-1 min-w-0 truncate text-xs font-black text-ink-900">${escapeHtml(lead.waUsername)}</span><button type="button" data-sp-copy="${escapeHtml(lead.waUsername)}" class="px-2 py-1 rounded-lg bg-white border border-emerald-300 text-[10.5px] font-black text-emerald-800 shrink-0">📋 انسخ</button></div>`);
+                if (msgTxt) rows.push(`<div class="flex items-center gap-1.5"><span class="text-[11px] font-bold text-slate-600 shrink-0">رسالته:</span><span class="flex-1 min-w-0 truncate text-xs font-bold text-ink-900">«${escapeHtml(msgTxt)}»</span><button type="button" data-sp-copy="${escapeHtml(msgTxt.slice(0, 25))}" class="px-2 py-1 rounded-lg bg-white border border-emerald-300 text-[10.5px] font-black text-emerald-800 shrink-0">📋 انسخ</button></div>`);
+                return rows.join("");
+              })()}
+              <div class="text-[10.5px] font-bold text-emerald-800">لقيته؟ دوس «💬 افتح الشات واطلب رقمه» وابعتله الرسالة. مالقيتوش؟ دوس «🔍 مش لاقيه» تحت.</div>
+              <div class="flex gap-2">
+                <input id="nh-sp-phone" type="tel" dir="ltr" inputmode="tel" placeholder="01xxxxxxxxx" class="flex-1 min-w-0 px-2 py-2 rounded-xl border border-emerald-300 text-xs font-bold bg-white" />
+                <button type="button" id="nh-sp-phone-save" class="px-3 py-2 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white text-[11px] font-black shrink-0">📱 بعت رقمه</button>
+              </div>
+              <div class="text-[10.5px] font-bold text-emerald-800">لما يبعت رقمه اكتبه هنا: العميل هيتحول لعميل عادي وهيظهرلك زرار «📞 اتصال» تكلمه على طول.</div>
+              <button type="button" id="nh-sp-notfound" class="w-full py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-[11px] font-black">🔍 مش لاقيه على الواتساب (مايتحسبش عليك، ويتحفظ للإعلان الجاي)</button>
+            </div>` : ""}
             <div id="nh-sp-contact-hint" class="text-[11px] font-black ${contactDone ? "text-emerald-700" : "text-rose-700"}">${contactDone ? "✓ اتسجّل إنك اتواصلت" : (leadHasPhone ? "⚠️ اتصل بالعميل من زرار «📞 اتصال» الأول، بعدها تقدر تسجل النتيجة" : "⚠️ ابعتله واتساب الأول، بعدها تقدر تسجل النتيجة")}</div>
           </div>
 
@@ -17612,8 +17654,8 @@ notify pgrst, 'reload schema';</pre>
           <textarea id="nh-speed-note" rows="2" placeholder="اكتب حصل إيه في المكالمة (إجباري مع رد، مهتم جدًا، مش مهتم، معاينة)" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs font-bold"></textarea>
 
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" data-sp-act="answered" class="py-3 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-ink-950 text-xs font-black">✅ رد (بيفكر)</button>
-            <button type="button" data-sp-act="no_answer" class="py-3 px-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black">📵 ماردش${noAnsCount + 1 >= 3 ? " (هيتنقل بارد)" : ""}</button>
+            <button type="button" data-sp-act="answered" class="py-3 px-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-ink-950 text-xs font-black">${leadHasPhone ? "✅ رد (بيفكر)" : "✅ رد على الشات من غير رقم"}</button>
+            <button type="button" data-sp-act="no_answer" class="py-3 px-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-black">${leadHasPhone ? "📵 ماردش" : "📵 ماردش على الشات"}${noAnsCount + 1 >= nhNoAnswerLimitFor(lead) ? " (هيتنقل بارد)" : ""}</button>
             <button type="button" id="nh-sp-fq-toggle" class="py-3 px-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-black">📄 عرض سعر</button>
             <button type="button" id="nh-sp-insp-toggle" class="py-3 px-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-black">🗓️ معاينة</button>
             <button type="button" data-sp-act="hot" class="py-3 px-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-black">🔥 مهتم جدًا</button>
@@ -17698,6 +17740,74 @@ notify pgrst, 'reload schema';</pre>
 
       document.getElementById("nh-sp-call")?.addEventListener("click", () => markContact("call"));
       document.getElementById("nh-sp-wa")?.addEventListener("click", () => markContact("wa"));
+      // v61.8: username-only client — copy the username and open WhatsApp with the «اطلب رقمه» message
+      document.getElementById("nh-sp-chat")?.addEventListener("click", () => {
+        const handle = String(lead.waUsername || lead.name || "").trim();
+        try { if (handle && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(handle).catch(() => {}); } catch (_) {}
+        markContact("wa");
+        _nhSpeedContact.tpls.ask_number = 1;
+        nhOpenWaText(lead, nhFillWaTemplate("ask_number", lead));
+        if (handle) showToast(`📋 اتنسخ «${handle}»: دوّر عليه في واتساب وابعتله الرسالة`);
+      });
+      modal.querySelectorAll("[data-sp-copy]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const txt = btn.dataset.spCopy || "";
+          try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).catch(() => {}); } catch (_) {}
+          showToast(`📋 اتنسخ «${txt}»: الصقه في البحث في واتساب بيزنس`);
+        });
+      });
+      document.getElementById("nh-sp-notfound")?.addEventListener("click", async (ev) => {
+        ev.currentTarget.disabled = true;
+        const cur = (crmLeads || []).find(x => x && x.id === lead.id) || lead;
+        const nowIso = new Date().toISOString();
+        const todayIso = nhCairoDateISO(Date.now());
+        const repLabel = (nhProfile && nhProfile.role === "sales" && nhProfile.full_name) || cur.salesRep || "";
+        cur.distNotFound = { at: nowIso, rep: repLabel };
+        cur.nextFollowupAt = null;
+        cur.nextFollowupDate = "";
+        cur.notes = (cur.notes ? cur.notes + " | " : "") + `[${todayIso}] مش لاقيه على الواتساب — محفوظ للإعلان الجاي`;
+        if (typeof appendLeadActivity === "function") appendLeadActivity(cur, repLabel, "chat_followup", "مش لاقيه على الواتساب", {});
+        lastLocalCrmWriteAt = Date.now();
+        safeSave(STORAGE_KEYS.CRM, crmLeads);
+        const ok = await cloudPushCrm(null, cur.id);
+        showToast(ok === false ? "⚠️ اتحفظ على جهازك بس، جرّب تاني لما النت يرجع" : "🔍 اتشال من قايمة النهارده ومش محسوب عليك، وهيتحفظ للإعلان الجاي");
+        _nhSpeedFastQuoteOpen = false;
+        _nhSpeedReasonOpen = false;
+        _nhSpeedIdx++;
+        nhRenderSpeedCard();
+      });
+      document.getElementById("nh-sp-phone-save")?.addEventListener("click", async (ev) => {
+        const inp = document.getElementById("nh-sp-phone");
+        const raw = String(inp && inp.value || "").replace(/[^0-9+]/g, "");
+        if (!hasRealPhone({ phone: raw })) {
+          showToast("⚠️ اكتب رقم موبايل صحيح (11 رقم يبدأ بـ 01)", "error");
+          inp && inp.focus();
+          return;
+        }
+        const dup = findDuplicateLeadsByPhone(raw, lead.id)
+          .concat((Array.isArray(nhOpportunities) ? nhOpportunities : []).filter(o => o && o.id !== lead.id && hasRealPhone(o) && normalizeWaPhone(o.phone) === normalizeWaPhone(raw)));
+        if (dup.length) {
+          showToast(`⚠️ الرقم ده متسجّل قبل كده على «${dup[0].name || dup[0].phone}» عند ${dup[0].salesRep || "زميلك"}. ماتسجلوش مرتين، وبلّغ المهندس أحمد`, "error");
+          return;
+        }
+        ev.currentTarget.disabled = true;
+        const todayIso = nhCairoDateISO(Date.now());
+        const repLabel = (nhProfile && nhProfile.role === "sales" && nhProfile.full_name) || lead.salesRep || "";
+        lead.phone = raw;
+        lead.channel = "call";
+        lead.notes = (lead.notes ? lead.notes + " | " : "") + `[${todayIso}] العميل بعت رقمه على الشات: ${raw}`;
+        if (typeof appendLeadActivity === "function") appendLeadActivity(lead, repLabel, "chat_followup", `العميل بعت رقمه على الشات: ${raw}`, {});
+        lastLocalCrmWriteAt = Date.now();
+        safeSave(STORAGE_KEYS.CRM, crmLeads);
+        const ok = await cloudPushCrm(null, lead.id);
+        if (ok === false) {
+          showToast("⚠️ الرقم اتحفظ على جهازك بس، جرّب تاني لما النت يرجع", "error");
+        } else {
+          showToast("✅ الرقم اتحفظ: اتصل بالعميل دلوقتي من زرار «📞 اتصال»");
+        }
+        _nhSpeedContact.callAt = 0;
+        nhRenderSpeedCard();
+      });
       document.getElementById("nh-speed-close-btn")?.addEventListener("click", () => {
         _nhSpeedFastQuoteOpen = false;
         _nhSpeedReasonOpen = false;
@@ -18182,7 +18292,7 @@ notify pgrst, 'reload schema';</pre>
         const rows = nhCampaignReps().map(r => {
           const p = nhGetRepCampaignPlan(r);
           if (!p) return "";
-          return `<span class="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-900">${escapeHtml(r)}: ${p.doneToday.length}/${p.target}${p.hotOverdue.length ? ` • 🔥${p.hotOverdue.length}` : ""}</span>`;
+          return `<span class="px-2 py-0.5 rounded-lg bg-white border border-indigo-200 text-indigo-900">${escapeHtml(r)}: ${p.doneToday.length}/${p.target}${p.notFound ? ` • 🔍 مش لاقيه ${p.notFound}` : ""}${p.hotOverdue.length ? ` • 🔥${p.hotOverdue.length}` : ""}</span>`;
         }).join("");
         return `
           <div class="p-3 rounded-2xl bg-indigo-50 border border-indigo-200 flex flex-wrap items-center justify-between gap-2">
