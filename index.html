@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7.1</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7.2</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -18332,6 +18332,43 @@ notify pgrst, 'reload schema';</pre>
         events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
         return { repName, totalUniqueLeads: uniq.size, newLeadsCount, editedOldCount, callsAnswered, callsNoAnswer, chatsCount, claimsCount, overdueClearedCount: overdueSet.size, events };
       };
+    })();
+  </script>
+
+  <script>
+    // ==================== v61.7.2: speed — the ad-chat audit was rebuilt up to 10 times on every 25s refresh ====================
+    (function () {
+      const orig = window.getWaAuditReport;
+      if (typeof orig === "function") {
+        let memo = null;
+        const copy = (r) => {
+          const o = { ...r };
+          Object.keys(o).forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].slice(); });
+          return o;
+        };
+        window.getWaAuditReport = function () {
+          const sig = [
+            Array.isArray(autoInboxItems) ? autoInboxItems.length : 0,
+            inboxDismissed ? Object.keys(inboxDismissed).length : 0,
+            Array.isArray(crmLeads) ? crmLeads.length : 0,
+            (Array.isArray(autoInboxItems) && autoInboxItems.length) ? (autoInboxItems[0].key + "~" + autoInboxItems[autoInboxItems.length - 1].key) : "",
+            (typeof lastLocalCrmWriteAt === "number") ? lastLocalCrmWriteAt : 0
+          ].join("|");
+          const now = Date.now();
+          if (memo && memo.sig === sig && (now - memo.at) < 4000) return copy(memo.val);
+          const val = orig.apply(this, arguments);
+          memo = { sig, at: now, items: autoInboxItems, val };
+          return copy(val);
+        };
+      }
+      // the ad review box is hidden while the ad is stopped: don't build it in the background
+      const origInbox = window.renderAutoInboxCard;
+      if (typeof origInbox === "function") {
+        window.renderAutoInboxCard = function () {
+          if (typeof nhAdPausedNow === "function" && nhAdPausedNow()) return;
+          return origInbox.apply(this, arguments);
+        };
+      }
     })();
   </script>
 </body>
