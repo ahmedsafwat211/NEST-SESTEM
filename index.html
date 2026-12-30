@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.6</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -6732,6 +6732,33 @@ notify pgrst, 'reload schema';</pre>
     // =========================================================================
     const DAILY_CALL_TARGET_BASE = 40;
     // v61.5: while the follow-up campaign runs, the daily call target is the campaign's daily share (65)
+    // v61.7: the post-ad follow-up system starts its scores from zero at the campaign start
+    function nhCampStartTs() {
+      try { const d = (typeof nhGetDist === "function") ? nhGetDist() : null; return d ? (Date.parse(d.startedAt) || 0) : 0; } catch (_) { return 0; }
+    }
+    function nhCampAfterStart(ts) {
+      const st = nhCampStartTs();
+      if (!st) return true;
+      const t = typeof ts === "number" ? ts : (Date.parse(ts || "") || 0);
+      return t >= st;
+    }
+    function nhCampContractCounts(c) {
+      const st = nhCampStartTs();
+      if (!st || !c) return true;
+      const t = Date.parse(c.savedAt || c.createdAt || "") || 0;
+      if (t) return t >= st;
+      const startDay = new Date(st).toISOString().slice(0, 10);
+      return String(c.contractDate || "").slice(0, 10) > startDay;
+    }
+    // today's own share (tonight's first batch, then the daily quota) and what rolled over from earlier days
+    function nhCampDayNumbers(plan) {
+      if (!plan) return null;
+      const daily = Number(plan.dist && plan.dist.dailyQuota) || 65;
+      const share = plan.dayIdx === 0 ? plan.cap : daily;
+      const capPrev = Math.max(0, plan.cap - share);
+      const behind = Math.max(0, Math.min(capPrev - plan.doneBefore, plan.remaining));
+      return { share, capPrev, behind, done: plan.doneToday.length };
+    }
     function nhDailyCallTarget() {
       try {
         const d = (typeof nhGetDist === "function") ? nhGetDist() : null;
@@ -7565,7 +7592,8 @@ notify pgrst, 'reload schema';</pre>
         const quotesToday = crmLeads.filter(l =>
           repNamesMatch(l.salesRep, rep) &&
           l.status === "quoted" &&
-          String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr
+          String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr &&
+          nhCampAfterStart(l.lastFollowupAt || l.lastContactAt)
         ).length;
         const chatOnlyPending = crmLeads.filter(l =>
           repNamesMatch(l.salesRep, rep) &&
@@ -7702,19 +7730,20 @@ notify pgrst, 'reload schema';</pre>
             const speedFlags = (() => { try { return JSON.parse(localStorage.getItem("nh_speed_cheat_flags_v1") || "{}"); } catch { return {}; } })();
             const todayFlags = speedFlags[todayStr] || {};
             const rows = repStats.map(r => {
-              const inspToday = crmLeads.filter(l => repNamesMatch(l.salesRep, r.rep) && l.status === "inspection" && String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr).length;
+              const inspToday = crmLeads.filter(l => repNamesMatch(l.salesRep, r.rep) && l.status === "inspection" && String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr && nhCampAfterStart(l.lastFollowupAt || l.lastContactAt)).length;
               const wonToday = archive.filter(c => isContractActive(c) && repNamesMatch(c.salesRep, r.rep) && String(c.contractDate || "").slice(0, 10) === todayStr).length;
               const doneTotal = r.callsToday + r.unansweredToday;
               const flags = Number(todayFlags[r.rep] || 0);
               // v61.5: during the campaign, «المنجز» = campaign clients handled today / today's campaign share
               const campPlan = (typeof nhGetRepCampaignPlan === "function" && typeof nhGetDist === "function" && nhGetDist()) ? nhGetRepCampaignPlan(r.rep) : null;
-              const shownDone = campPlan ? campPlan.doneToday.length : doneTotal;
-              const shownQuota = campPlan ? campPlan.target : quota;
+              const campDayB = nhCampDayNumbers(campPlan);
+              const shownDone = campDayB ? campDayB.done : doneTotal;
+              const shownQuota = campDayB ? campDayB.share : quota;
               return `
                 <div class="p-2.5 rounded-xl bg-white border ${flags > 0 ? "border-red-300" : "border-slate-200"} flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span class="font-black text-ink-900">${escapeHtml(r.rep)}</span>
                   <div class="flex flex-wrap items-center gap-1.5 font-extrabold">
-                    <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200">⚡ المنجز: ${shownDone}/${shownQuota}</span>
+                    <span class="px-2 py-0.5 rounded-lg bg-indigo-50 text-indigo-800 border border-indigo-200">⚡ المنجز: ${shownDone}/${shownQuota}</span>${(campDayB && campDayB.behind > 0) ? `<span class="px-2 py-0.5 rounded-lg bg-red-600 text-white">⏰ متأخر: ${campDayB.behind}</span>` : ""}
                     <span class="px-2 py-0.5 rounded-lg bg-blue-600 text-white font-black">📄 عروض اليوم: ${r.quotesToday} (${doneTotal > 0 ? Math.round((r.quotesToday / doneTotal) * 100) : 0}%)</span>
                     <span class="px-2 py-0.5 rounded-lg bg-rose-600 text-white font-black">🔥 ساخن: ${crmLeads.filter(l => l && l.vipHot && !isLeadActionTaken(l) && repNamesMatch(l.salesRep, r.rep)).length}</span>
                     <span class="px-2 py-0.5 rounded-lg bg-purple-50 text-purple-800 border border-purple-200">🗓️ معاينات: ${inspToday}</span>
@@ -7855,7 +7884,7 @@ notify pgrst, 'reload schema';</pre>
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 class="text-sm font-black text-ink-900">🏆 تقييم أداء المهندسين والتارجت الشهري (من 10)</h3>
-              <p class="text-[11px] font-bold text-slate-500">التقييم بيتحدث تلقائياً: 4 نقاط انضباط وتعديل المتابعات + 2 نقطة تارجت المكالمات (${nhDailyCallTarget()}/يوم) + 4 نقاط تارجت المبيعات (${formatEGP(repSalesTarget)} ج.م)</p>
+              <p class="text-[11px] font-bold text-slate-500">${nhCampStartTs() ? "التقييم يوم بيوم ويتصفر 12 بالليل: 4 نقاط انضباط (عملاء الحملة المتأخرين من أيام فاتت) + 2 نقطة على حصة النهارده من الحملة" : `التقييم بيتحدث تلقائياً: 4 نقاط انضباط وتعديل المتابعات + 2 نقطة تارجت المكالمات (${nhDailyCallTarget()}/يوم)`} + 4 نقاط تارجت المبيعات (${formatEGP(repSalesTarget)} ج.م)</p>
             </div>
             ${nhProfile && nhProfile.role === "admin" ? `<button type="button" id="btn-edit-rep-sales-target" class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold border border-slate-300">⚙️ تعديل التارجت (${formatEGP(repSalesTarget)} ج.م)</button>` : ""}
           </div>
@@ -7866,14 +7895,24 @@ notify pgrst, 'reload schema';</pre>
               const myOverdue = myActive.filter(isLeadOverdue24h).length;
               const myChatOnly = myActive.filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l)).length;
               const curMonthYM = formatDateISO(new Date()).slice(0, 7);
+              const campPlanR = (typeof nhGetDist === "function" && nhGetDist() && typeof nhGetRepCampaignPlan === "function") ? nhGetRepCampaignPlan(r.rep) : null;
               const myContracts = archive.filter(c => isContractActive(c) && repMatchesName(c.salesRep, r.rep) && String(c.contractDate || c.savedAt || "").slice(0, 7) === curMonthYM);
               const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
               const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
               const remainingSales = Math.max(0, repSalesTarget - achievedSales);
 
-              const cleanRate = myActive.length === 0 ? 1 : Math.max(0, 1 - ((myOverdue + myChatOnly * 0.5) / Math.max(1, myActive.length)));
+              // v61.7: during the campaign, discipline = campaign clients due so far that are done; calls = today's campaign share
+              const campDay = nhCampDayNumbers(campPlanR);
+              const campLeft = campDay ? campDay.behind : 0;
+              const campDoneToday = campDay ? campDay.done : 0;
+              const campTarget = campDay ? campDay.share : 0;
+              const cleanRate = campPlanR
+                ? (campDay.capPrev > 0 ? Math.max(0, 1 - (campDay.behind / campDay.capPrev)) : 1)
+                : (myActive.length === 0 ? 1 : Math.max(0, 1 - ((myOverdue + myChatOnly * 0.5) / Math.max(1, myActive.length))));
               const disciplinePts = Number((cleanRate * 4).toFixed(1));
-              const callsPts = Number((Math.min(1, r.callsToday / nhDailyCallTarget()) * 2).toFixed(1));
+              const callsPts = campPlanR
+                ? Number(((campTarget > 0 ? Math.min(1, campDoneToday / campTarget) : 1) * 2).toFixed(1))
+                : Number((Math.min(1, r.callsToday / nhDailyCallTarget()) * 2).toFixed(1));
               const salesPts = Number((Math.min(1, achievedSales / repSalesTarget) * 4).toFixed(1));
               const totalScore = Math.min(10, Number((disciplinePts + callsPts + salesPts).toFixed(1)));
 
@@ -7919,12 +7958,14 @@ notify pgrst, 'reload schema';</pre>
                     <div class="bg-white border border-slate-200 rounded-lg p-1.5">
                       <div class="font-bold text-slate-500">الانضباط والتعديل</div>
                       <div class="font-black text-ink-900 text-xs">${disciplinePts} / 4</div>
-                      <div class="text-[9px] font-bold ${myOverdue > 0 ? 'text-red-600' : 'text-emerald-600'}">${myOverdue > 0 ? `${myOverdue} متأخر` : "مظبوط ✓"}</div>
+                      ${campPlanR
+                        ? `<div class="text-[9px] font-bold ${campLeft > 0 ? 'text-red-600' : 'text-emerald-600'}">${campLeft > 0 ? `${campLeft} متأخر من الأيام اللي فاتت` : "مظبوط ✓"}</div>`
+                        : `<div class="text-[9px] font-bold ${myOverdue > 0 ? 'text-red-600' : 'text-emerald-600'}">${myOverdue > 0 ? `${myOverdue} متأخر` : "مظبوط ✓"}</div>`}
                     </div>
                     <div class="bg-white border border-slate-200 rounded-lg p-1.5">
                       <div class="font-bold text-slate-500">مكالمات اليوم</div>
                       <div class="font-black text-ink-900 text-xs">${callsPts} / 2</div>
-                      <div class="text-[9px] font-bold text-slate-600">${r.callsToday} / ${nhDailyCallTarget()}</div>
+                      <div class="text-[9px] font-bold text-slate-600">${campPlanR ? `${campDoneToday} / ${campTarget}` : `${r.callsToday} / ${nhDailyCallTarget()}`}</div>
                     </div>
                     <div class="bg-white border border-slate-200 rounded-lg p-1.5">
                       <div class="font-bold text-slate-500">تارجت العقود</div>
@@ -7934,7 +7975,7 @@ notify pgrst, 'reload schema';</pre>
                   </div>
 
                   <div class="flex items-center justify-end gap-1.5">
-                    ${myOverdue > 0 ? `<button type="button" data-perf-rep-overdue="${r.rep}" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold">🚨 متأخراته (${myOverdue})</button>` : ""}
+                    ${(!campPlanR && myOverdue > 0) ? `<button type="button" data-perf-rep-overdue=""${r.rep}" class="px-2.5 py-1 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-[11px] font-extrabold">🚨 متأخراته (${myOverdue})</button>` : ""}
                     <button type="button" data-perf-rep-all="${r.rep}" class="px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 text-ink-900 border border-slate-300 text-[11px] font-extrabold">عرض عملاءه</button>
                   </div>
                 </div>
@@ -18224,6 +18265,61 @@ notify pgrst, 'reload schema';</pre>
       const start = () => { nhSyncAdPausedClass(); bindOpen(); };
       if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
       setInterval(nhSyncAdPausedClass, 5000);
+    })();
+  </script>
+
+  <script>
+    // ==================== v61.7: «تقرير إنجاز اليوم» counts only real activity since the campaign start ====================
+    (function () {
+      const orig = window.getRepActivityEventsForDate;
+      if (typeof orig !== "function") return;
+      window.getRepActivityEventsForDate = function (repName, targetDate) {
+        const st = (typeof nhCampStartTs === "function") ? nhCampStartTs() : 0;
+        if (!st) return orig.apply(this, arguments);
+        const startDay = (typeof nhCairoDateISO === "function") ? nhCairoDateISO(st) : new Date(st).toISOString().slice(0, 10);
+        if (String(targetDate || "") < startDay) return orig.apply(this, arguments);
+        const META = {
+          new_lead: ["🆕", "عميل جديد", "bg-emerald-100 text-emerald-800 border-emerald-200"],
+          edit_lead: ["✏️", "تعديل ومتابعة", "bg-blue-100 text-blue-800 border-blue-200"],
+          call_answered: ["📞", "مكالمة (ردّ)", "bg-green-100 text-green-800 border-green-200"],
+          call_no_answer: ["📵", "مكالمة (لم يرد)", "bg-orange-100 text-orange-800 border-orange-200"],
+          call_no_answer_chat: ["💬", "رنّ ومردش + شات", "bg-teal-100 text-teal-800 border-teal-200"],
+          chat_followup: ["💬", "متابعة شات", "bg-sky-100 text-sky-800 border-sky-200"],
+          status_change: ["🔄", "نتيجة متابعة", "bg-purple-100 text-purple-800 border-purple-200"],
+          claim_48h: ["🤝", "استلام (+48س)", "bg-indigo-100 text-indigo-800 border-indigo-200"]
+        };
+        const events = [];
+        const uniq = new Set();
+        let newLeadsCount = 0, editedOldCount = 0, callsAnswered = 0, callsNoAnswer = 0, chatsCount = 0, claimsCount = 0;
+        const overdueSet = new Set();
+        (crmLeads || []).forEach(l => {
+          if (!l) return;
+          const log = Array.isArray(l.activityLog) ? l.activityLog : [];
+          const day = log.filter(ev => ev && ev.date === targetDate && repNamesMatch(ev.rep, repName) && (Date.parse(ev.at || "") || 0) >= st);
+          if (!day.length) return;
+          uniq.add(l.id);
+          let hadNew = false, hadEdit = false;
+          day.forEach(ev => {
+            const m = META[ev.type] || META.edit_lead;
+            events.push({ leadId: l.id, leadName: l.name || l.phone || l.waUsername || "عميل", leadPhone: l.phone || l.waUsername || "", at: ev.at, type: ev.type, icon: m[0], label: m[1], cls: m[2], detail: ev.detail || "" });
+            if (ev.type === "new_lead") hadNew = true; else hadEdit = true;
+            if (ev.type === "call_answered") callsAnswered++;
+            if (ev.type === "call_no_answer" || ev.type === "call_no_answer_chat") callsNoAnswer++;
+            if (ev.type === "chat_followup" || ev.type === "call_no_answer_chat") chatsCount++;
+            if (ev.type === "claim_48h") claimsCount++;
+            if (ev.wasOverdue) overdueSet.add(l.id);
+          });
+          // campaign outcomes: answered / no answer come from the lead's own campaign log
+          (Array.isArray(l.distLog) ? l.distLog : []).forEach(d => {
+            if (!d || (Date.parse(d.at || "") || 0) < st || !repNamesMatch(d.rep, repName)) return;
+            if (((typeof nhCairoDateISO === "function") ? nhCairoDateISO(Date.parse(d.at)) : String(d.at).slice(0, 10)) !== targetDate) return;
+            if (d.act === "no_answer") callsNoAnswer++; else callsAnswered++;
+          });
+          if (hadNew) newLeadsCount++; else if (hadEdit) editedOldCount++;
+        });
+        events.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+        return { repName, totalUniqueLeads: uniq.size, newLeadsCount, editedOldCount, callsAnswered, callsNoAnswer, chatsCount, claimsCount, overdueClearedCount: overdueSet.size, events };
+      };
     })();
   </script>
 </body>
