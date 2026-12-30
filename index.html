@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.8</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.8.1</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -3789,6 +3789,10 @@ notify pgrst, 'reload schema';</pre>
       if (row && row.id && nhCtrSync.lastFull) nhCtrSync.rows.set(row.id, { ...row });
     }
 
+    let _nhLastPollRenderAt = 0;
+    let _nhPollSawRows = false;
+    const _nhStoreSeen = new Map();
+    const _nhCtrSeen = new Map();
     async function cloudPullAll(silent = true) {
       if (!nhProfile) return false;
       const forceFull = !silent;
@@ -3879,6 +3883,7 @@ notify pgrst, 'reload schema';</pre>
               const ctrRows = Array.from(nhCtrSync.rows.values())
                 .sort((a, b) => (Date.parse(b.updated_at || "") || 0) - (Date.parse(a.updated_at || "") || 0));
               if (ctrFull || ctrRowsNew.length) {
+                if (ctrFull || ctrRowsNew.some(r => { if (!r || !r.id) return false; const was = _nhCtrSeen.get(r.id); _nhCtrSeen.set(r.id, r.updated_at || ""); return was !== (r.updated_at || ""); })) _nhPollSawRows = true;
                 archive = ctrRows.map(nhRowToContract);
                 safeSave(STORAGE_KEYS.ARCHIVE, archive);
               }
@@ -3904,6 +3909,7 @@ notify pgrst, 'reload schema';</pre>
                 else nhLeadSync.rows.set(r.id, r);
               });
               nhSyncTrack(nhLeadSync, leadRowsNew);
+              if (leadFull || leadRowsNew.some(r => { const pv = r && nhPrevLeadRows.get(r.id); return !pv || pv.updated_at !== r.updated_at; })) _nhPollSawRows = true;
               leadRows = Array.from(nhLeadSync.rows.values())
                 .sort((a, b) => (Date.parse(b.updated_at || "") || 0) - (Date.parse(a.updated_at || "") || 0));
             }
@@ -4005,10 +4011,17 @@ notify pgrst, 'reload schema';</pre>
           }
         }
 
-        updateArchiveBadges();
-        if (activeTab === "builder") renderBuilderAll();
-        if (activeTab === "archive") renderArchive();
-        if (activeTab === "crm") renderCrmView();
+        const nhStoreChanged = Array.isArray(rows) && rows.some(r => { if (!r || !r.key) return false; const was = _nhStoreSeen.get(r.key); _nhStoreSeen.set(r.key, r.updated_at || ""); return was !== (r.updated_at || ""); });
+        const nhPollChanged = !silent || storeFull || nhStoreChanged || (typeof _nhPollSawRows !== "undefined" && _nhPollSawRows)
+          || (Date.now() - _nhLastPollRenderAt) > 120000;
+        _nhPollSawRows = false;
+        if (nhPollChanged) {
+          _nhLastPollRenderAt = Date.now();
+          updateArchiveBadges();
+          if (activeTab === "builder") renderBuilderAll();
+          if (activeTab === "archive") renderArchive();
+          if (activeTab === "crm") renderCrmView();
+        }
         updateCloudStatusUI(true, false);
         if (!silent) showToast("تم التحديث والمزامنة مع السحابة بنجاح ✓");
         return true;
@@ -8333,10 +8346,19 @@ notify pgrst, 'reload schema';</pre>
       lost:       { label: "غير مهتم",             cls: "bg-slate-500 text-white" }
     };
 
+    // v61.8.1: phone checks run tens of thousands of times per screen, so each phone text is worked out once
+    const _nhPhoneNormCache = new Map();
+    const _nhPhoneRealCache = new Map();
     function normalizeWaPhone(p) {
-      const ascii = String(p || "").replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
+      const key = String(p || "");
+      const hit = _nhPhoneNormCache.get(key);
+      if (hit !== undefined) return hit;
+      const ascii = key.replace(/[٠-٩]/g, ch => String(ch.charCodeAt(0) - 0x0660));
       const d = ascii.replace(/[^0-9]/g, "");
-      return d.length >= 10 ? d.slice(-10) : d;
+      const out = d.length >= 10 ? d.slice(-10) : d;
+      if (_nhPhoneNormCache.size > 20000) _nhPhoneNormCache.clear();
+      _nhPhoneNormCache.set(key, out);
+      return out;
     }
 
     function normalizeWaUsername(u) {
@@ -8355,10 +8377,19 @@ notify pgrst, 'reload schema';</pre>
 
     function hasRealPhone(lead) {
       if (!lead || !lead.phone) return false;
-      const raw = String(lead.phone).trim();
-      if (/[a-zA-Z@_]/.test(raw)) return false;
-      const norm = normalizeWaPhone(raw);
-      return norm.length >= 10 && norm.length <= 15 && !isDummyPhone(raw);
+      const key = String(lead.phone);
+      const hit = _nhPhoneRealCache.get(key);
+      if (hit !== undefined) return hit;
+      const raw = key.trim();
+      let out;
+      if (/[a-zA-Z@_]/.test(raw)) out = false;
+      else {
+        const norm = normalizeWaPhone(raw);
+        out = norm.length >= 10 && norm.length <= 15 && !isDummyPhone(raw);
+      }
+      if (_nhPhoneRealCache.size > 20000) _nhPhoneRealCache.clear();
+      _nhPhoneRealCache.set(key, out);
+      return out;
     }
 
     function getSafeWaPhone(rawPhone) {
@@ -8805,6 +8836,29 @@ notify pgrst, 'reload schema';</pre>
       return d.length >= 4 ? d.slice(-4) : "";
     }
 
+    let _nhWaIx = null;
+    function nhWaMatchIndex() {
+      try {
+        if (!Array.isArray(crmLeads)) return null;
+        const sig = crmLeads.length + "|" + (typeof lastLocalCrmWriteAt !== "undefined" ? lastLocalCrmWriteAt : 0);
+        if (_nhWaIx && _nhWaIx.arr === crmLeads && _nhWaIx.sig === sig && (Date.now() - _nhWaIx.at) < 3000) return _nhWaIx;
+        const ix = { arr: crmLeads, sig, at: Date.now(), byId: new Map(), byInbox: new Map(), byPhone: new Map(), byUser: new Map(), byName: new Map(), byNameNoPhone: new Map() };
+        const first = (m, k, i) => { if (k && !m.has(k)) m.set(k, i); };
+        crmLeads.forEach((l, i) => {
+          if (!l) return;
+          first(ix.byId, l.id, i);
+          first(ix.byInbox, l.inboxKey, i);
+          const real = hasRealPhone(l);
+          if (real) first(ix.byPhone, normalizeWaPhone(l.phone), i);
+          const u = normalizeWaUsername(l.waUsername);
+          if (u && u.length >= 2) first(ix.byUser, u, i);
+          const nm = String(l.name || "").trim().toLowerCase();
+          if (nm) { first(ix.byName, nm, i); if (!real) first(ix.byNameNoPhone, nm, i); }
+        });
+        _nhWaIx = ix;
+        return ix;
+      } catch (_) { return null; }
+    }
     function findMatchedCrmLeadForWaItem(item) {
       if (!item) return null;
       const phoneIsReal = hasRealPhone({ phone: item.phone });
@@ -8815,6 +8869,18 @@ notify pgrst, 'reload schema';</pre>
       const normName = String(item.name || "").trim().toLowerCase();
       const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
+      // v61.8.1: answer from an index of the clients list (rebuilt when the list changes) instead of scanning it each time
+      const ix = nhWaMatchIndex();
+      if (ix) {
+        let best = Infinity;
+        const take = (m, k) => { if (k === undefined || k === null || k === "") return; const i = m.get(k); if (i !== undefined && i < best) best = i; };
+        take(ix.byId, detId);
+        take(ix.byInbox, item.key);
+        if (normP) take(ix.byPhone, normP);
+        if (normU && normU.length >= 2) take(ix.byUser, normU);
+        if (normName && normName.length >= 3 && !normName.startsWith("whatsapp ")) take(normP ? ix.byNameNoPhone : ix.byName, normName);
+        return best === Infinity ? null : (crmLeads[best] || null);
+      }
       // v61.2: match on the full phone number or the WhatsApp username. The last 4 digits are no longer used, and
       // the same name counts only when one of the two has no phone (so two people with different numbers never match).
       return crmLeads.find(l => {
@@ -9668,6 +9734,8 @@ notify pgrst, 'reload schema';</pre>
       });
     }
 
+    let _nhCrmListLimit = 50;
+    let _nhCrmListSig = "";
     function renderCrmView() {
       reconcileExistingEditedLeads(false);
       const repSel = document.getElementById("crm-rep");
@@ -9837,7 +9905,13 @@ notify pgrst, 'reload schema';</pre>
         filtered.length = 0;
         balanced.forEach(l => filtered.push(l));
       }
-      listEl.innerHTML = filtered.map(l => {
+      // v61.8.1: draw 50 client cards at a time (a button adds 50 more), so the page stays quick on phones
+      const nhListSig = [document.getElementById("crm-search")?.value || "", fStatus, document.getElementById("crm-filter-rep")?.value || ""].join("|");
+      if (nhListSig !== _nhCrmListSig) { _nhCrmListSig = nhListSig; _nhCrmListLimit = 50; }
+      const nhListTotal = filtered.length;
+      const nhListMore = Math.max(0, nhListTotal - _nhCrmListLimit);
+      const nhListShown = nhListMore > 0 ? filtered.slice(0, _nhCrmListLimit) : filtered;
+      listEl.innerHTML = nhListShown.map(l => {
         const meta = CRM_STATUS_META[l.status] || CRM_STATUS_META.followup;
         const rule = getLeadFollowupRule(l);
         const leadHasRealPhone = hasRealPhone(l);
@@ -9952,7 +10026,12 @@ notify pgrst, 'reload schema';</pre>
             </div>
           </div>
         `;
-      }).join("");
+      }).join("") + (nhListMore > 0 ? `
+        <div class="text-center py-3">
+          <button type="button" id="btn-crm-list-more" class="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-black text-ink-900">⬇️ اعرض ${Math.min(50, nhListMore)} كمان (فاضل ${nhListMore} من ${nhListTotal})</button>
+          <div class="text-[10.5px] text-slate-500 font-bold mt-1">أو اكتب اسم العميل أو رقمه في البحث فوق</div>
+        </div>` : "");
+      document.getElementById("btn-crm-list-more")?.addEventListener("click", () => { _nhCrmListLimit += 50; renderCrmView(); });
 
 
       listEl.querySelectorAll("[data-nh-followup]").forEach(btn => {
@@ -13282,7 +13361,11 @@ notify pgrst, 'reload schema';</pre>
         renderCrmView();
         document.getElementById("crm-leads-list")?.scrollIntoView({ behavior: "smooth", block: "start" });
       });
-      document.getElementById("crm-search").addEventListener("input", renderCrmView);
+      let _nhCrmSearchTimer = null;
+      document.getElementById("crm-search").addEventListener("input", () => {
+        clearTimeout(_nhCrmSearchTimer);
+        _nhCrmSearchTimer = setTimeout(renderCrmView, 300);
+      });
       document.getElementById("crm-filter-status").addEventListener("change", renderCrmView);
       document.getElementById("crm-filter-rep").addEventListener("change", renderCrmView);
       document.getElementById("btn-crm-export-csv").addEventListener("click", exportCrmCsv);
