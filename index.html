@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.7.1</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -3914,7 +3914,14 @@ notify pgrst, 'reload schema';</pre>
               const nhKeepNewer = (r) => {
                 const loc = nhLocalById.get(r.id);
                 if (loc && (Date.parse(loc.updatedAt || "") || 0) > (Date.parse(r.updated_at || "") || 0)) return loc;
-                return nhRowToLead(r);
+                const fresh = nhRowToLead(r);
+                // v61.7.1: update the same client object in place, so an open client card keeps saving to the live copy
+                if (loc) {
+                  Object.keys(loc).forEach(k => { if (!(k in fresh)) delete loc[k]; });
+                  Object.assign(loc, fresh);
+                  return loc;
+                }
+                return fresh;
               };
               const nhJustAdded = (crmLeads || []).filter(l => l && l.id && !nhServerIds.has(l.id)
                 && (Date.parse(l.updatedAt || l.createdAt || "") || 0) >= nhLeadPullStartedAt - 120000);
@@ -17231,6 +17238,11 @@ notify pgrst, 'reload schema';</pre>
 
     // ---------- one-tap outcome ----------
     async function nhApplyCampaignOutcome(lead, act, opts = {}) {
+      // v61.7.1: always save on the client's current copy in the list
+      try {
+        const cur = (crmLeads || []).find(x => x && lead && x.id === lead.id);
+        if (cur && cur !== lead) lead = cur;
+      } catch (_) {}
       const nowTs = Date.now();
       const nowIso = new Date(nowTs).toISOString();
       const todayIso = nhCairoDateISO(nowTs);
