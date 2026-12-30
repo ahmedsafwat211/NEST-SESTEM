@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.1</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.2</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -2881,10 +2881,14 @@ notify pgrst, 'reload schema';</pre>
           });
           const users = new Set((Array.isArray(data.users) ? data.users : []).map(x => String(x || "").trim().toLowerCase().replace(/^@/, "")).filter(Boolean));
           const names = new Set((Array.isArray(data.names) ? data.names : []).map(x => String(x || "").trim().toLowerCase()).filter(Boolean));
+          // names of clients saved without a phone (v61.2); older servers don't send it, then fall back to all names
+          const namesNoPhone = Array.isArray(data.names_no_phone)
+            ? new Set(data.names_no_phone.map(x => String(x || "").trim().toLowerCase()).filter(Boolean))
+            : names;
           const rawPhonesLen = Array.isArray(data.phones) ? data.phones.length : 0;
           const rawUsersLen = Array.isArray(data.users) ? data.users.length : 0;
           const teamTotalCount = Number(data.total_count) || (rawPhonesLen + rawUsersLen);
-          nhSharedRegKeys = { phones, users, names, teamTotalCount, loaded: true };
+          nhSharedRegKeys = { phones, users, names, namesNoPhone, teamTotalCount, loaded: true };
           _lastWaAuditFingerprint = "";
           if (activeTab === "crm" && typeof renderStrictDailyMonitor === "function") {
             const filterRepSel = document.getElementById("crm-filter-rep");
@@ -2910,9 +2914,11 @@ notify pgrst, 'reload schema';</pre>
       }
       const uNorm = String(item.username || "").trim().toLowerCase().replace(/^@/, "");
       if (uNorm && uNorm.length >= 3 && nhSharedRegKeys.users.has(uNorm)) return true;
+      // v61.2: the same name counts only when one of the two has no phone
       const nNorm = String(item.name || "").trim().toLowerCase();
-      if (nNorm && nNorm.length >= 4 && nhSharedRegKeys.names.has(nNorm)) return true;
-      return false;
+      if (!nNorm || nNorm.length < 4) return false;
+      if (hasRealPhone({ phone: item.phone })) return Boolean(nhSharedRegKeys.namesNoPhone && nhSharedRegKeys.namesNoPhone.has(nNorm));
+      return nhSharedRegKeys.names.has(nNorm);
     }
 
     function nhWasLeadTouchedRecently24h(lead) {
@@ -8724,12 +8730,13 @@ notify pgrst, 'reload schema';</pre>
       const normName = String(item.name || "").trim().toLowerCase();
       const detId = `LEAD-WA-${String(item.contactId || item.key).replace(/[^a-zA-Z0-9_-]/g, "")}`;
 
+      // v61.2: match on the full phone number or the WhatsApp username. The last 4 digits are no longer used, and
+      // the same name counts only when one of the two has no phone (so two people with different numbers never match).
       return crmLeads.find(l => {
         if (l.id === detId || l.inboxKey === item.key) return true;
         if (normP && hasRealPhone(l) && normalizeWaPhone(l.phone) === normP) return true;
-        if (last4 && hasRealPhone(l) && extractLast4Digits(l.phone) === last4) return true;
         if (normU && normU.length >= 2 && normalizeWaUsername(l.waUsername) === normU) return true;
-        if (normName && normName.length >= 3 && !normName.startsWith("whatsapp ") && String(l.name || "").trim().toLowerCase() === normName) return true;
+        if (normName && normName.length >= 3 && !normName.startsWith("whatsapp ") && (!normP || !hasRealPhone(l)) && String(l.name || "").trim().toLowerCase() === normName) return true;
         return false;
       }) || null;
     }
