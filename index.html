@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.5</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.6</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -18161,6 +18161,7 @@ notify pgrst, 'reload schema';</pre>
   </script>
 
   <style>
+    body.nh-ad-paused [data-tab="opportunities"],
     body.nh-ad-paused [data-nh-ad="1"],
     body.nh-ad-paused #crm-ad-conversations-card,
     body.nh-ad-paused #crm-auto-inbox-card { display: none !important; }
@@ -18178,6 +18179,11 @@ notify pgrst, 'reload schema';</pre>
     function nhSyncAdPausedClass() {
       if (!document.body) return;
       document.body.classList.toggle("nh-ad-paused", nhAdPausedNow());
+      // v61.6: the «فرص» tab is hidden while the ad is stopped; if it is open, go back to the follow-up tab
+      try {
+        const oppView = document.getElementById("view-opportunities");
+        if (nhAdPausedNow() && oppView && !oppView.classList.contains("hidden") && typeof switchTab === "function") switchTab("crm");
+      } catch (_) {}
     }
     async function nhToggleAdPaused() {
       if (!nhProfile || nhProfile.role !== "admin") return;
