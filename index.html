@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.0</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.1</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -13864,7 +13864,7 @@ notify pgrst, 'reload schema';</pre>
     let nhWorkshopOrders = safeLoad("nh_workshop_orders_v1", {});
     let nhContractCosts = safeLoad("nh_contract_costs_v1", {});
     let nhTreasuryTx = safeLoad("nh_treasury_tx_v1", []);
-    // v62.0 (accounts): clients from before the system (sheet حسابات العملاء) and what is still owed on them
+    // v62.1 (accounts): clients from before the system (sheet حسابات العملاء) and what is still owed on them
     let nhLegacyReceivables = safeLoad("nh_legacy_receivables_v1", []);
     let nhLegacyShowSettled = false;
     let nhActiveAccTab = "treasury";
@@ -14933,10 +14933,23 @@ notify pgrst, 'reload schema';</pre>
     // real mode = the treasury holds recorded data (Excel import or any manual tx); then nothing is assumed
     function nhTreasuryRealMode() { return Array.isArray(nhTreasuryTx) && nhTreasuryTx.length > 0; }
 
-    // v62.0: pre-system clients. opening_paid = what the sheet shows as paid (already inside the treasury from the Excel import).
-    // A new payment is a treasury "in" row, category contract_payment, contract_id "LEGACY-<code>", so it is counted once in the balance.
+    // v62.1: pre-system clients. opening_paid = what the sheet shows as paid (already inside the treasury from the Excel import).
+    // A new payment is a treasury "in" row, category contract_payment, contract_id null, notes tagged [LEGACY:<code>], so it is counted once in the balance.
     const NH_LEGACY_PREFIX = "LEGACY-";
     function nhIsLegacyTxContract(id) { return typeof id === "string" && id.indexOf(NH_LEGACY_PREFIX) === 0; }
+    // v62.1: legacy clients are not in nh_contracts (contract_id has a foreign key), so a legacy payment is saved with contract_id null
+    // and the tag [LEGACY:<code>] in its notes. The old "LEGACY-<code>" contract_id is still read, in case one exists.
+    function nhLegacyTxCode(t) {
+      if (!t) return null;
+      if (nhIsLegacyTxContract(t.contract_id)) return t.contract_id.slice(NH_LEGACY_PREFIX.length);
+      const m = /\[LEGACY:([^\]]+)\]/.exec(String(t.notes || ""));
+      return m ? m[1].trim() : null;
+    }
+    function nhLegacyByTx(t) {
+      const code = nhLegacyTxCode(t);
+      if (!code) return null;
+      return (nhLegacyReceivables || []).find(r => r && r.code === code) || null;
+    }
     function nhLegacyByTxContract(id) {
       if (!nhIsLegacyTxContract(id)) return null;
       const code = id.slice(NH_LEGACY_PREFIX.length);
@@ -14946,7 +14959,7 @@ notify pgrst, 'reload schema';</pre>
       const value = Number(r.contract_value) || 0;
       const discount = Number(r.discount) || 0;
       const openingPaid = Number(r.opening_paid) || 0;
-      const newTx = (nhTreasuryTx || []).filter(t => t && t.tx_type === "in" && t.category === "contract_payment" && t.contract_id === NH_LEGACY_PREFIX + r.code);
+      const newTx = (nhTreasuryTx || []).filter(t => t && t.tx_type === "in" && t.category === "contract_payment" && nhLegacyTxCode(t) === r.code);
       const newPaid = newTx.reduce((s, t) => s + (Number(t.amount) || 0), 0);
       const net = value - discount;
       const paid = openingPaid + newPaid;
@@ -15045,10 +15058,10 @@ notify pgrst, 'reload schema';</pre>
             tx_date: txDate,
             tx_type: "in",
             category: "contract_payment",
-            contract_id: NH_LEGACY_PREFIX + code,
+            contract_id: null,
             vendor_name: r.client_name || "",
             amount,
-            notes: `تحصيل مديونية قبل السيستم (${method}) — ${r.client_name} (${code})${note ? " — " + note : ""}`
+            notes: `[LEGACY:${code}] تحصيل مديونية قبل السيستم (${method}) — ${r.client_name} (${code})${note ? " — " + note : ""}`
           });
           btn.disabled = false;
         });
@@ -15374,7 +15387,7 @@ notify pgrst, 'reload schema';</pre>
                         <td class="p-2.5 font-bold text-indigo-700">${
                           (Array.isArray(t.allocations) && t.allocations.length > 0)
                             ? `<div><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">📦 ${t.allocations.length} عقود</span><div class="text-[10px] text-slate-500 font-bold mt-0.5">${t.allocations.map(a => `${escapeHtml(a.client_name || "")}: ${formatEGP(a.amount)}`).join(" • ")}</div></div>`
-                            : (ctr ? escapeHtml(ctr.clientName) : (nhLegacyByTxContract(t.contract_id) ? `📒 ${escapeHtml(nhLegacyByTxContract(t.contract_id).client_name)} <span class="text-[10px] text-slate-500">(قبل السيستم)</span>` : "عام"))
+                            : (ctr ? escapeHtml(ctr.clientName) : (nhLegacyByTx(t) ? `📒 ${escapeHtml(nhLegacyByTx(t).client_name)} <span class="text-[10px] text-slate-500">(قبل السيستم)</span>` : "عام"))
                         }</td>
                         <td class="p-2.5 font-bold">${escapeHtml(t.vendor_name || "—")}</td>
                         <td class="p-2.5 font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(t.amount)} ج.م</td>
