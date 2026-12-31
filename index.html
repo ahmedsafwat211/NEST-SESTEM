@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.8.1</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.9</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -1936,6 +1936,7 @@
           <div class="flex flex-wrap items-center gap-1.5" id="acc-subtabs">
             <button type="button" data-acc-tab="treasury" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-emerald-600 text-white border-emerald-600 shadow-sm">🏦 الخزنة اليومية</button>
             <button type="button" data-acc-tab="costing" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">📊 تكلفة وأرباح العقود</button>
+            <button type="button" data-acc-tab="suppliers" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">🏭 الموردين والمشتريات</button>
             <button type="button" data-acc-tab="collections" class="acc-subtab-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100">💳 التحصيلات المتبقية</button>
           </div>
         </div>
@@ -6552,12 +6553,24 @@ notify pgrst, 'reload schema';</pre>
               : "bg-white border-slate-200 text-slate-700";
             return `
               <div class="mt-2 pt-2.5 border-t border-slate-200/80 grid grid-cols-1 md:grid-cols-3 gap-2 text-[11px]">
-                <div class="p-2 rounded-xl border ${pillCls(ps.p1Paid ? 'paid' : 'due_today')} flex items-center justify-between gap-2">
-                  <div>
+                ${(() => {
+                  const acc = nhIsAccountsViewer() && typeof nhContractP1Gap === "function" && isContractActive(c);
+                  const g = acc ? nhContractP1Gap(c) : null;
+                  const lvl = acc ? (g.gap > 0 ? 'upcoming_2d' : 'paid') : (ps.p1Paid ? 'paid' : 'due_today');
+                  const line = acc
+                    ? (g.gap > 0
+                        ? `⚠️ المدفوع في الخزنة ${formatEGP(g.paid)} ج.م — باقي ${formatEGP(g.gap)} ج.م لاستكمال ${ps.p1Pct}%`
+                        : `✅ متسجّل في الخزنة ${formatEGP(g.paid)} ج.م`)
+                    : (ps.p1Paid ? "✅ مدفوعة عند التعاقد" : "⏳ غير محصّلة");
+                  return `
+                <div class="p-2 rounded-xl border ${pillCls(lvl)} flex items-center justify-between gap-2">
+                  <div class="min-w-0">
                     <div class="font-black">الدفعة الأولى (${ps.p1Pct}%): ${formatEGP(ps.p1Amt)} ج.م</div>
-                    <div class="font-bold opacity-80">${ps.p1Paid ? "✅ مدفوعة عند التعاقد" : "⏳ غير محصّلة"}</div>
+                    <div class="font-bold opacity-80">${line}</div>
                   </div>
-                </div>
+                  ${acc && g.gap > 0 ? `<button type="button" data-pay-p1="${c.id}" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 font-extrabold text-[10px] shrink-0">💰 سجّل دفعة</button>` : ""}
+                </div>`;
+                })()}
                 <div class="p-2 rounded-xl border ${pillCls(ps.p2Alarm.level)} flex items-center justify-between gap-2">
                   <div class="min-w-0">
                     <div class="font-black">الدفعة الثانية (${ps.p2Pct}%): ${formatEGP(ps.p2Amt)} ج.م ${ps.p2Due ? `<span dir="ltr" class="font-mono text-[10px]">(${ps.p2Due})</span>` : ""}</div>
@@ -6603,6 +6616,25 @@ notify pgrst, 'reload schema';</pre>
         </div>
       `;
       }).join("");
+
+      list.querySelectorAll("[data-pay-p1]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          if (!nhIsAccountsViewer()) { showToast("تسجيل التحصيل مقتصر على الأدمن والمحاسب فقط", "error"); return; }
+          const ctr = archive.find(x => x.id === btn.dataset.payP1);
+          if (!ctr) return;
+          const g = nhContractP1Gap(ctr);
+          const rawAmt = prompt(`المبلغ اللي استلمته من ${ctr.clientName} (باقي ${formatEGP(g.gap)} ج.م لاستكمال ${g.ps.p1Pct}%):`, String(g.gap));
+          if (rawAmt === null) return;
+          const paidAmt = Math.max(0, Number(rawAmt) || 0);
+          if (paidAmt <= 0) { showToast("أدخل مبلغاً صحيحاً أكبر من صفر", "error"); return; }
+          const ok = await nhAddTreasuryTx({
+            tx_type: "in", category: "contract_payment", contract_id: ctr.id, vendor_name: ctr.clientName || "",
+            amount: paidAmt, tx_date: formatDateISO(new Date()),
+            notes: `${g.paid > 0 ? "استكمال" : "تحصيل"} الدفعة الأولى (${g.ps.p1Pct}%) — ${ctr.clientName} (${ctr.clientCode || ""})`
+          });
+          if (ok) { renderArchive(); updateArchiveBadges(); }
+        });
+      });
 
       list.querySelectorAll("[data-toggle-pay]").forEach(btn => {
         btn.addEventListener("click", async () => {
@@ -13856,6 +13888,15 @@ notify pgrst, 'reload schema';</pre>
       { key: "labor", label: "👷 مصنعية وتركيب", defaultVendor: "" },
       { key: "contract_payment", label: "💰 تحصيل دفعة", defaultVendor: "" },
       { key: "opening_reconciliation", label: "⚖️ رصيد افتتاحي / تسوية خزنة سابقة", defaultVendor: "خزنة سابقة" },
+      { key: "supplier_payment", label: "🏭 سداد موردين / مشتريات خامات", defaultVendor: "" },
+      { key: "transport_general", label: "🚚 نقل (عام)", defaultVendor: "" },
+      { key: "salaries", label: "👔 أجور ورواتب", defaultVendor: "" },
+      { key: "rent", label: "🏢 إيجار", defaultVendor: "" },
+      { key: "marketing", label: "📣 إعلانات وتسويق", defaultVendor: "" },
+      { key: "commissions", label: "💳 عمولات (تحويل / بيعية)", defaultVendor: "" },
+      { key: "admin_expenses", label: "🧾 مصاريف إدارية (ضيافة، بوفيه، نت، كهرباء، نظافة، طباعة، انتقالات)", defaultVendor: "" },
+      { key: "partner_in", label: "🤝 تمويل من الشركاء (جاري الشركاء)", defaultVendor: "" },
+      { key: "partner_out", label: "↩️ رد سلف للشركاء", defaultVendor: "" },
       { key: "other", label: "📌 مصاريف وحركات أخرى", defaultVendor: "" }
     ];
 
@@ -13903,6 +13944,7 @@ notify pgrst, 'reload schema';</pre>
             nhTreasuryTx = tRes.data;
             safeSave("nh_treasury_tx_v1", nhTreasuryTx);
           }
+          if (typeof nhPullSuppliersData === "function") await nhPullSuppliersData(client);
         }
       } catch (e) {
         if (!silent) showToast(`تعذر مزامنة بيانات المرحلة 2: ${e.message}`, "error");
@@ -14864,9 +14906,10 @@ notify pgrst, 'reload schema';</pre>
     }
 
     // ==================== ACCOUNTS & TREASURY MODULE ====================
+    // v61.9 (accounts): the treasury counts only money actually recorded for a contract — nothing is assumed from the 70% flag
     function nhCalcContractCollected(c) {
       const txPayments = (nhTreasuryTx || []).filter(t => t && t.tx_type === "in" && t.category === "contract_payment" && t.contract_id === c.id);
-      if (txPayments.length > 0) {
+      if (txPayments.length > 0 || nhTreasuryRealMode()) {
         return Math.round(txPayments.reduce((s, t) => s + (Number(t.amount) || 0), 0));
       }
       const ps = getContractPaymentStatus(c);
@@ -14876,6 +14919,16 @@ notify pgrst, 'reload schema';</pre>
       if (ps.p3Paid) col += (Number(c.p3PaidAmt) > 0 ? Number(c.p3PaidAmt) : ps.p3Amt);
       return Math.round(col);
     }
+
+    // real mode = the treasury holds recorded data (Excel import or any manual tx); then nothing is assumed
+    function nhTreasuryRealMode() { return Array.isArray(nhTreasuryTx) && nhTreasuryTx.length > 0; }
+    // how much of the first 70% is still owed (contract terms stay as they are)
+    function nhContractP1Gap(c) {
+      const ps = getContractPaymentStatus(c);
+      const paid = nhCalcContractCollected(c);
+      return { p1Amt: ps.p1Amt, paid, gap: Math.max(0, Math.round(ps.p1Amt - paid)), ps };
+    }
+    function nhIsAccountsViewer() { return Boolean(nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts")); }
 
     function nhCalcContractCostSummary(c) {
       const saved = nhContractCosts[c.id] || {};
@@ -15045,9 +15098,9 @@ notify pgrst, 'reload schema';</pre>
             <div class="text-[10px] font-bold text-emerald-700 mt-0.5">وارد ${formatEGP(totalIn)} − منصرف ${formatEGP(totalOut)}</div>
           </div>
           <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200">
-            <div class="text-[11px] font-extrabold text-blue-800">💰 إجمالي المحصّل من العقود</div>
-            <div class="text-xl font-black text-blue-950 mt-1">${formatEGP(totalContractCollected)} ج.م</div>
-            <div class="text-[10px] font-bold text-blue-700 mt-0.5">من إجمالي عقود ${formatEGP(totalContractRevenue)} ج.م</div>
+            <div class="text-[11px] font-extrabold text-blue-800">💰 تحصيلات العملاء (كل الفترة)</div>
+            <div class="text-xl font-black text-blue-950 mt-1">${formatEGP(nhTreasuryRealMode() ? nhTreasuryTx.filter(t => t.tx_type === "in" && t.category === "contract_payment").reduce((s, t) => s + (Number(t.amount) || 0), 0) : totalContractCollected)} ج.م</div>
+            <div class="text-[10px] font-bold text-blue-700 mt-0.5">منها عقود السيستم ${formatEGP(totalContractCollected)} من ${formatEGP(totalContractRevenue)} ج.م</div>
           </div>
           <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200">
             <div class="text-[11px] font-extrabold text-rose-800">🧾 إجمالي المصروفات والفواتير</div>
@@ -15065,9 +15118,32 @@ notify pgrst, 'reload schema';</pre>
       const panel = document.getElementById("acc-panel-body");
       if (!panel) return;
 
+      if (nhActiveAccTab === "suppliers" && typeof nhRenderSuppliersPanel === "function") {
+        nhRenderSuppliersPanel(panel, activeContracts);
+        return;
+      }
       if (nhActiveAccTab === "treasury") {
         const ctrOpts = activeContracts.map(c => `<option value="${c.id}">${escapeHtml(c.clientName)} (${escapeHtml(c.clientCode || "")})</option>`).join("");
+        const gapRows = activeContracts.map(c => ({ c, g: nhContractP1Gap(c) })).filter(x => x.g.gap > 0).sort((a, b) => b.g.gap - a.g.gap);
+        const catSum = {};
+        nhTreasuryTx.forEach(t => { const k = (t.tx_type === "in" ? "in:" : "out:") + (t.category || "other"); catSum[k] = (catSum[k] || 0) + (Number(t.amount) || 0); });
+        const catRows = Object.entries(catSum).sort((a, b) => b[1] - a[1]);
         panel.innerHTML = `
+          ${gapRows.length ? `
+          <div class="bg-amber-50 rounded-2xl border border-amber-300 p-4 sm:p-5 shadow-sm space-y-2">
+            <h3 class="text-sm font-black text-amber-950">⚠️ عملاء باقي عليهم لاستكمال الـ70% (${gapRows.length}) — إجمالي ${formatEGP(gapRows.reduce((s, x) => s + x.g.gap, 0))} ج.م</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+              ${gapRows.map(x => `<div class="p-2.5 rounded-xl bg-white border border-amber-200"><div class="font-black text-ink-900">${escapeHtml(x.c.clientName)} <span class="font-mono text-[10px] text-slate-400">${escapeHtml(x.c.clientCode || "")}</span></div><div class="font-bold text-slate-600 mt-0.5">دفع ${formatEGP(x.g.paid)} من ${formatEGP(x.g.p1Amt)} ج.م • <span class="text-amber-800">باقي ${formatEGP(x.g.gap)} ج.م</span></div></div>`).join("")}
+            </div>
+            <div class="text-[10px] font-bold text-amber-800">العقد نفسه متغيّرش؛ ده بس اللي متسجّل فعلاً في الخزنة. تسجيل الباقي من زرار «💰 سجّل دفعة» على العقد.</div>
+          </div>` : ""}
+          ${catRows.length ? `
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-2">
+            <h3 class="text-sm font-black text-ink-900">📊 ملخص الخزنة بالبنود</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-xs">
+              ${catRows.map(([k, v]) => { const isIn = k.startsWith("in:"); return `<div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-lg ${isIn ? 'bg-emerald-50' : 'bg-rose-50'}"><span class="font-bold text-slate-700">${isIn ? "📥" : "📤"} ${escapeHtml(nhGetTxCatLabel(k.slice(k.indexOf(":") + 1)))}</span><span class="font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(v)} ج.م</span></div>`; }).join("")}
+            </div>
+          </div>` : ""}
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
             <h3 class="text-sm font-black text-ink-900">➕ تسجيل حركة خزنة جديدة (مصروف / فاتورة / وارد)</h3>
             <div class="grid grid-cols-1 sm:grid-cols-6 gap-2.5 text-xs">
@@ -15131,7 +15207,7 @@ notify pgrst, 'reload schema';</pre>
 
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
             <div class="flex items-center justify-between">
-              <h3 class="text-sm font-black text-ink-900">📜 سجل حركات الخزنة (${nhTreasuryTx.length} حركة يدوية + دفعات العقود التلقائية)</h3>
+              <h3 class="text-sm font-black text-ink-900">📜 سجل حركات الخزنة (${nhTreasuryTx.length} حركة)</h3>
             </div>
             <div class="overflow-x-auto">
               <table class="w-full text-xs text-right border-collapse">
@@ -18563,6 +18639,269 @@ notify pgrst, 'reload schema';</pre>
         };
       }
     })();
+  </script>
+  <script>
+// ==================== v61.9 ACCOUNTS: SUPPLIERS & PURCHASE INVOICES ====================
+// Tables (additive): nh_suppliers, nh_purchase_invoices. Supplier payments are treasury "out" rows
+// whose vendor is the supplier (name / alias) or whose notes carry [SUP:code].
+var nhSuppliers = (typeof safeLoad === "function") ? safeLoad("nh_suppliers_v1", []) : [];
+var nhPurchaseInvoices = (typeof safeLoad === "function") ? safeLoad("nh_purchase_invoices_v1", []) : [];
+var nhSupView = { code: null, form: null, lines: [], hdr: null };
+
+async function nhPullSuppliersData(client) {
+  try {
+    const [sRes, iRes] = await Promise.all([
+      client.from("nh_suppliers").select("*").order("code", { ascending: true }),
+      client.from("nh_purchase_invoices").select("*").order("inv_date", { ascending: true })
+    ]);
+    if (!sRes.error && Array.isArray(sRes.data)) { nhSuppliers = sRes.data; safeSave("nh_suppliers_v1", nhSuppliers); }
+    if (!iRes.error && Array.isArray(iRes.data)) { nhPurchaseInvoices = iRes.data; safeSave("nh_purchase_invoices_v1", nhPurchaseInvoices); }
+  } catch (e) {}
+}
+
+function nhSupNorm(s) { return String(s || "").replace(/\s+/g, " ").trim(); }
+function nhSupPayments(sup) {
+  const names = [sup.name, ...(Array.isArray(sup.aliases) ? sup.aliases : [])].map(nhSupNorm).filter(Boolean);
+  const tag = `[SUP:${sup.code}]`;
+  return (nhTreasuryTx || []).filter(t => t && t.tx_type === "out" && (String(t.notes || "").includes(tag) || (!/\[SUP:/.test(String(t.notes || "")) && names.includes(nhSupNorm(t.vendor_name)))));
+}
+function nhSupSummary(sup) {
+  const docs = (nhPurchaseInvoices || []).filter(x => x.supplier_code === sup.code);
+  const purchases = docs.filter(x => x.kind !== "discount").reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const discounts = docs.filter(x => x.kind === "discount").reduce((s, x) => s + (Number(x.total) || 0), 0);
+  const pays = nhSupPayments(sup);
+  const paid = pays.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+  return { docs, pays, purchases, discounts, paid, balance: Math.round((purchases - discounts - paid) * 100) / 100 };
+}
+function nhSupNextCode() {
+  const n = (nhSuppliers || []).map(s => Number(String(s.code || "").replace(/\D/g, "")) || 0).reduce((a, b) => Math.max(a, b), 0) + 1;
+  return `SUP - ${String(n).padStart(3, "0")}`;
+}
+function nhSupCanEdit() { return Boolean(nhProfile && (nhProfile.role === "admin" || nhProfile.role === "accounts")); }
+
+async function nhSupSaveRow(table, row) {
+  const client = getSupabaseClient();
+  if (client) {
+    const { data, error } = await client.from(table).insert(row).select().single();
+    if (error) { showToast(`تعذر الحفظ: ${error.message}`, "error"); return null; }
+    return (Array.isArray(data) ? data[0] : data) || row;
+  }
+  return row;
+}
+
+async function nhSupAddSupplier(f) {
+  const row = { id: f.code, code: f.code, name: f.name, contact_person: f.contact_person || "", supplier_type: f.supplier_type || "", phone: f.phone || "", address: f.address || "", pay_method: f.pay_method || "", account_no: f.account_no || "", aliases: [], notes: f.notes || "", is_active: true };
+  if ((nhSuppliers || []).some(s => nhSupNorm(s.name) === nhSupNorm(row.name))) { showToast("المورد ده موجود بالفعل", "error"); return false; }
+  const saved = await nhSupSaveRow("nh_suppliers", row);
+  if (!saved) return false;
+  nhSuppliers.push(saved); safeSave("nh_suppliers_v1", nhSuppliers);
+  showToast("تم إضافة المورد ✓");
+  return true;
+}
+
+async function nhSupAddInvoice(inv) {
+  const sup = nhSuppliers.find(s => s.code === inv.supplier_code);
+  if (!sup) { showToast("اختار المورد", "error"); return false; }
+  const lines = (inv.lines || []).filter(l => l.item && Number(l.amount) > 0);
+  if (!lines.length) { showToast("اكتب صنف واحد على الأقل بكمية وسعر", "error"); return false; }
+  const row = {
+    id: "PI-" + Date.now() + "-" + Math.random().toString(36).slice(2, 6),
+    supplier_code: sup.code, supplier_name: sup.name, inv_date: inv.inv_date || formatDateISO(new Date()),
+    kind: inv.kind === "discount" ? "discount" : "invoice", ref_no: inv.ref_no || "", lines,
+    total: Math.round(lines.reduce((s, l) => s + (Number(l.amount) || 0), 0) * 100) / 100,
+    notes: inv.notes || "", created_by: nhProfile ? nhProfile.id : null, created_by_name: nhProfile ? (nhProfile.full_name || nhProfile.username) : ""
+  };
+  const saved = await nhSupSaveRow("nh_purchase_invoices", row);
+  if (!saved) return false;
+  nhPurchaseInvoices.push(saved); safeSave("nh_purchase_invoices_v1", nhPurchaseInvoices);
+  showToast(row.kind === "discount" ? "تم تسجيل الخصم ✓" : `تم تسجيل فاتورة ${formatEGP(row.total)} ج.م على ${sup.name} ✓`);
+  return true;
+}
+
+async function nhSupDeleteInvoice(id) {
+  if (!nhProfile || nhProfile.role !== "admin") { showToast("حذف الفواتير للأدمن بس", "error"); return; }
+  const client = getSupabaseClient();
+  if (client) {
+    const { error } = await client.from("nh_purchase_invoices").delete().eq("id", id);
+    if (error) { showToast(`تعذر الحذف: ${error.message}`, "error"); return; }
+  }
+  nhPurchaseInvoices = nhPurchaseInvoices.filter(x => String(x.id) !== String(id)); safeSave("nh_purchase_invoices_v1", nhPurchaseInvoices);
+  showToast("تم حذف الفاتورة");
+  renderAccountsView();
+}
+
+async function nhSupPay(code) {
+  const sup = nhSuppliers.find(s => s.code === code); if (!sup) return;
+  const sm = nhSupSummary(sup);
+  const raw = prompt(`المبلغ اللي هيتدفع لـ ${sup.name} من الخزنة (المتبقي له ${formatEGP(sm.balance)} ج.م):`, String(Math.max(0, Math.round(sm.balance))));
+  if (raw === null) return;
+  const amt = Math.max(0, Number(raw) || 0);
+  if (amt <= 0) { showToast("أدخل مبلغاً صحيحاً أكبر من صفر", "error"); return; }
+  await nhAddTreasuryTx({ tx_type: "out", category: "supplier_payment", vendor_name: sup.name, amount: amt, tx_date: formatDateISO(new Date()), notes: `[SUP:${sup.code}] سداد للمورد ${sup.name}` });
+}
+
+function nhSupContractOptions(activeContracts, sel) {
+  return `<option value="">عام (مش لعقد)</option>` + (activeContracts || []).map(c => `<option value="${escapeHtml(c.id)}" ${sel === c.id ? "selected" : ""}>${escapeHtml(c.clientName || "")} (${escapeHtml(c.clientCode || "")})</option>`).join("");
+}
+
+function nhRenderSuppliersPanel(panel, activeContracts) {
+  const canEdit = nhSupCanEdit();
+  const rows = (nhSuppliers || []).map(s => ({ s, m: nhSupSummary(s) }));
+  const tot = rows.reduce((a, x) => ({ p: a.p + x.m.purchases - x.m.discounts, paid: a.paid + x.m.paid, bal: a.bal + x.m.balance }), { p: 0, paid: 0, bal: 0 });
+  const owing = rows.filter(x => Math.abs(x.m.balance) >= 1).sort((a, b) => b.m.balance - a.m.balance);
+  const rest = rows.filter(x => Math.abs(x.m.balance) < 1).sort((a, b) => String(a.s.code).localeCompare(String(b.s.code)));
+  const sel = nhSupView.code ? rows.find(x => x.s.code === nhSupView.code) : null;
+  const f = nhSupView.form;
+  if (f === "invoice" && !nhSupView.lines.length) nhSupView.lines = [{ item: "", qty: 1, price: 0, contract_id: "" }];
+  const ctrName = id => { const c = (archive || []).find(x => x.id === id); return c ? c.clientName : ""; };
+
+  const supRow = x => `
+    <tr class="hover:bg-slate-50 ${sel && sel.s.code === x.s.code ? 'bg-indigo-50' : ''}">
+      <td class="p-2.5 font-mono text-[11px] text-slate-500 name">${escapeHtml(x.s.code)}</td>
+      <td class="p-2.5 font-black text-ink-900">${escapeHtml(x.s.name)}<div class="text-[10px] font-bold text-slate-500">${escapeHtml(x.s.supplier_type || "")}${x.s.phone ? " • " + escapeHtml(x.s.phone) : ""}</div></td>
+      <td class="p-2.5 font-bold">${formatEGP(x.m.purchases - x.m.discounts)}</td>
+      <td class="p-2.5 font-bold text-emerald-700">${formatEGP(x.m.paid)}</td>
+      <td class="p-2.5 font-black ${x.m.balance > 0 ? 'text-rose-700' : x.m.balance < 0 ? 'text-amber-700' : 'text-slate-500'}">${formatEGP(x.m.balance)}${x.m.balance < 0 ? ' <span class="text-[10px]">(دافعين زيادة)</span>' : ''}</td>
+      <td class="p-2.5 whitespace-nowrap">
+        <button type="button" data-sup-open="${escapeHtml(x.s.code)}" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-[10px]">📄 كشف حساب</button>
+        ${canEdit && x.m.balance > 0 ? `<button type="button" data-sup-pay="${escapeHtml(x.s.code)}" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-[10px]">💸 سداد</button>` : ""}
+      </td>
+    </tr>`;
+
+  let statement = "";
+  if (sel) {
+    const ev = [];
+    sel.m.docs.forEach(d => ev.push({ date: d.inv_date, kind: d.kind, debit: d.kind === "discount" ? 0 : Number(d.total) || 0, credit: d.kind === "discount" ? Number(d.total) || 0 : 0, doc: d }));
+    sel.m.pays.forEach(t => ev.push({ date: t.tx_date, kind: "pay", debit: 0, credit: Number(t.amount) || 0, tx: t }));
+    ev.sort((a, b) => String(a.date).localeCompare(String(b.date)) || (a.kind === "pay") - (b.kind === "pay"));
+    let run = 0;
+    statement = `
+      <div class="bg-white rounded-2xl border border-indigo-200 p-4 sm:p-5 shadow-sm space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-black text-ink-900">📄 كشف حساب ${escapeHtml(sel.s.name)} <span class="font-mono text-[11px] text-slate-400">${escapeHtml(sel.s.code)}</span></h3>
+          <div class="flex flex-wrap gap-1.5 text-[11px] font-extrabold">
+            <span class="px-2 py-1 rounded-lg bg-slate-100">مشتريات ${formatEGP(sel.m.purchases)}</span>
+            ${sel.m.discounts ? `<span class="px-2 py-1 rounded-lg bg-amber-50 text-amber-800">خصومات ${formatEGP(sel.m.discounts)}</span>` : ""}
+            <span class="px-2 py-1 rounded-lg bg-emerald-50 text-emerald-800">مدفوع ${formatEGP(sel.m.paid)}</span>
+            <span class="px-2 py-1 rounded-lg ${sel.m.balance > 0 ? 'bg-rose-50 text-rose-800' : 'bg-slate-100'}">المتبقي له ${formatEGP(sel.m.balance)} ج.م</span>
+            <button type="button" data-sup-close="1" class="px-2 py-1 rounded-lg bg-white border border-slate-200">✕ قفل</button>
+          </div>
+        </div>
+        <div class="text-[11px] font-bold text-slate-500">${[sel.s.contact_person && "المسئول: " + escapeHtml(sel.s.contact_person), sel.s.phone && "تليفون: " + escapeHtml(sel.s.phone), sel.s.pay_method && "طريقة الدفع: " + escapeHtml(sel.s.pay_method), sel.s.account_no && "رقم التحويل: " + escapeHtml(sel.s.account_no), sel.s.address && escapeHtml(sel.s.address)].filter(Boolean).join(" • ")}</div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold"><th class="p-2">التاريخ</th><th class="p-2">البيان</th><th class="p-2">فاتورة (عليك)</th><th class="p-2">سداد / خصم</th><th class="p-2">الرصيد</th><th class="p-2"></th></tr></thead>
+            <tbody class="divide-y divide-slate-100">
+              ${ev.map(e => {
+                run = Math.round((run + e.debit - e.credit) * 100) / 100;
+                let desc = "";
+                if (e.kind === "pay") desc = `💸 سداد من الخزنة <span class="text-slate-400">${escapeHtml(String(e.tx.notes || "").replace(/\[SUP:[^\]]*\]\s*/, "").slice(0, 90))}</span>`;
+                else {
+                  const d = e.doc;
+                  const ls = (Array.isArray(d.lines) ? d.lines : []).map(l => `${escapeHtml(l.item || "")}${Number(l.qty) > 1 ? ` ×${escapeHtml(String(l.qty))}` : ""}: ${formatEGP(l.amount)}${(l.contract_id && ctrName(l.contract_id)) ? ` <span class="text-indigo-700">(${escapeHtml(ctrName(l.contract_id))})</span>` : l.client_name ? ` <span class="text-indigo-700">(${escapeHtml(l.client_name)})</span>` : (l.cost_center ? ` <span class="text-slate-400">(${escapeHtml(l.cost_center)})</span>` : "")}`).join(" • ");
+                  desc = `${d.kind === "discount" ? "🏷️ خصم" : d.kind === "opening" ? "📌 مديونية مرحلة" : "🧾 فاتورة"}${d.ref_no ? " رقم " + escapeHtml(d.ref_no) : ""}<div class="text-[10px] text-slate-500 font-bold mt-0.5">${ls}</div>`;
+                }
+                return `<tr class="align-top"><td class="p-2 font-mono text-[11px] whitespace-nowrap">${escapeHtml(e.date || "")}</td><td class="p-2 font-bold">${desc}</td><td class="p-2 font-black text-rose-700">${e.debit ? formatEGP(e.debit) : ""}</td><td class="p-2 font-black text-emerald-700">${e.credit ? formatEGP(e.credit) : ""}</td><td class="p-2 font-black">${formatEGP(run)}</td><td class="p-2">${e.doc && nhProfile && nhProfile.role === "admin" ? `<button type="button" data-sup-del-inv="${escapeHtml(e.doc.id)}" class="text-red-600 hover:underline font-bold text-[10px]">حذف</button>` : ""}</td></tr>`;
+              }).join("") || `<tr><td colspan="6" class="p-5 text-center text-slate-400 font-bold">مفيش حركات للمورد ده لسه</td></tr>`}
+            </tbody>
+          </table>
+        </div>
+      </div>`;
+  }
+
+  const invForm = f === "invoice" ? `
+    <div class="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm space-y-3">
+      <h3 class="text-sm font-black text-ink-900">🧾 فاتورة مشتريات جديدة</h3>
+      <div class="grid grid-cols-1 sm:grid-cols-4 gap-2 text-xs">
+        <select id="pi-sup" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50"><option value="">اختار المورد…</option>${(nhSuppliers || []).map(s => `<option value="${escapeHtml(s.code)}" ${((nhSupView.hdr && nhSupView.hdr.sup) || nhSupView.code) === s.code ? "selected" : ""}>${escapeHtml(s.name)} (${escapeHtml(s.code)})</option>`).join("")}</select>
+        <input id="pi-date" type="date" value="${escapeHtml((nhSupView.hdr && nhSupView.hdr.date) || formatDateISO(new Date()))}" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="pi-ref" type="text" value="${escapeHtml((nhSupView.hdr && nhSupView.hdr.ref) || "")}" placeholder="رقم الفاتورة (لو موجود)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <select id="pi-kind" class="px-3 py-2 rounded-xl border border-slate-200 font-bold bg-slate-50"><option value="invoice">🧾 فاتورة (تزوّد رصيد المورد)</option><option value="discount" ${nhSupView.hdr && nhSupView.hdr.kind === "discount" ? "selected" : ""}>🏷️ خصم من المورد (يقلل رصيده)</option></select>
+      </div>
+      <div class="space-y-1.5" id="pi-lines">
+        ${nhSupView.lines.map((l, i) => `
+          <div class="grid grid-cols-12 gap-1.5 text-xs items-center">
+            <input data-pi-f="item" data-pi-i="${i}" value="${escapeHtml(l.item || "")}" placeholder="الصنف (مثلاً لوح أبيض لامع 102)" class="col-span-12 sm:col-span-4 px-2.5 py-2 rounded-lg border border-slate-200 font-bold" />
+            <input data-pi-f="qty" data-pi-i="${i}" type="number" min="0" step="any" value="${escapeHtml(String(l.qty ?? 1))}" placeholder="الكمية" class="col-span-3 sm:col-span-1 px-2 py-2 rounded-lg border border-slate-200 font-bold text-center" />
+            <input data-pi-f="price" data-pi-i="${i}" type="number" min="0" step="any" value="${escapeHtml(String(l.price || ""))}" placeholder="السعر" class="col-span-4 sm:col-span-2 px-2 py-2 rounded-lg border border-slate-200 font-bold text-center" />
+            <select data-pi-f="contract_id" data-pi-i="${i}" class="col-span-5 sm:col-span-4 px-2 py-2 rounded-lg border border-slate-200 font-bold bg-slate-50">${nhSupContractOptions(activeContracts, l.contract_id)}</select>
+            <div class="col-span-12 sm:col-span-1 font-black text-emerald-700 text-center">${formatEGP((Number(l.qty) || 0) * (Number(l.price) || 0))}</div>
+          </div>`).join("")}
+      </div>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <button type="button" id="pi-add-line" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 font-extrabold text-[11px]">➕ صنف كمان</button>
+        <div class="text-sm font-black">الإجمالي: <span id="pi-total">${formatEGP(nhSupView.lines.reduce((s, l) => s + (Number(l.qty) || 0) * (Number(l.price) || 0), 0))}</span> ج.م</div>
+      </div>
+      <div class="flex flex-col sm:flex-row gap-2">
+        <input id="pi-notes" type="text" value="${escapeHtml((nhSupView.hdr && nhSupView.hdr.notes) || "")}" placeholder="ملاحظات" class="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs" />
+        <button type="button" id="pi-save" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">💾 حفظ الفاتورة</button>
+        <button type="button" data-sup-form="" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">إلغاء</button>
+      </div>
+      <div class="text-[10px] font-bold text-slate-500">الفاتورة بتزوّد اللي عليك للمورد. الدفع بيتسجل من زرار «💸 سداد» فيتخصم من الخزنة ويقلل رصيده.</div>
+    </div>` : "";
+
+  const supForm = f === "supplier" ? `
+    <div class="bg-white rounded-2xl border border-indigo-200 p-4 sm:p-5 shadow-sm space-y-3">
+      <h3 class="text-sm font-black text-ink-900">🏭 مورد جديد <span class="font-mono text-[11px] text-slate-400">${escapeHtml(nhSupNextCode())}</span></h3>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+        <input id="ns-name" placeholder="اسم المورد" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-type" placeholder="نوعه (ألواح، إكسسوار، صحي…)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-contact" placeholder="الشخص المسئول" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-phone" placeholder="التليفون" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-pay" placeholder="طريقة الدفع (إنستا باي، بنك…)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-acc" placeholder="رقم الحساب / التحويل" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+        <input id="ns-addr" placeholder="العنوان" class="sm:col-span-3 px-3 py-2 rounded-xl border border-slate-200 font-bold" />
+      </div>
+      <div class="flex gap-2"><button type="button" id="ns-save" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">💾 حفظ المورد</button><button type="button" data-sup-form="" class="px-4 py-2.5 rounded-xl bg-white border border-slate-200 text-xs font-extrabold">إلغاء</button></div>
+    </div>` : "";
+
+  panel.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+      <div class="p-3.5 rounded-2xl bg-slate-50 border border-slate-200"><div class="text-[11px] font-extrabold text-slate-600">🏭 الموردين</div><div class="text-xl font-black mt-1">${rows.length}</div></div>
+      <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200"><div class="text-[11px] font-extrabold text-blue-800">🧾 صافي المشتريات</div><div class="text-xl font-black text-blue-950 mt-1">${formatEGP(tot.p)} ج.م</div></div>
+      <div class="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200"><div class="text-[11px] font-extrabold text-emerald-800">💸 اتدفع للموردين</div><div class="text-xl font-black text-emerald-950 mt-1">${formatEGP(tot.paid)} ج.م</div></div>
+      <div class="p-3.5 rounded-2xl bg-rose-50 border border-rose-200"><div class="text-[11px] font-extrabold text-rose-800">⏳ عليك للموردين</div><div class="text-xl font-black text-rose-950 mt-1">${formatEGP(tot.bal)} ج.م</div><div class="text-[10px] font-bold text-rose-700">${owing.filter(x => x.m.balance > 0).length} مورد ليهم فلوس</div></div>
+    </div>
+    ${canEdit ? `<div class="flex flex-wrap gap-2"><button type="button" data-sup-form="invoice" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold">➕ فاتورة مشتريات</button><button type="button" data-sup-form="supplier" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold">➕ مورد جديد</button></div>` : ""}
+    ${invForm}${supForm}${statement}
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
+      <h3 class="text-sm font-black text-ink-900">🏭 الموردين وأرصدتهم</h3>
+      <div class="overflow-x-auto scroll">
+        <table class="w-full text-xs text-right border-collapse">
+          <thead><tr class="bg-slate-50 border-b border-slate-200 text-slate-600 font-extrabold"><th class="p-2.5">الكود</th><th class="p-2.5">المورد</th><th class="p-2.5">المشتريات</th><th class="p-2.5">المدفوع</th><th class="p-2.5">المتبقي له</th><th class="p-2.5"></th></tr></thead>
+          <tbody class="divide-y divide-slate-100">${owing.map(supRow).join("")}${rest.map(supRow).join("") || ""}</tbody>
+        </table>
+      </div>
+    </div>`;
+
+  panel.querySelectorAll("[data-sup-open]").forEach(b => b.addEventListener("click", () => { nhSupView.code = b.dataset.supOpen; renderAccountsView(); }));
+  panel.querySelectorAll("[data-sup-close]").forEach(b => b.addEventListener("click", () => { nhSupView.code = null; renderAccountsView(); }));
+  panel.querySelectorAll("[data-sup-pay]").forEach(b => b.addEventListener("click", () => nhSupPay(b.dataset.supPay)));
+  panel.querySelectorAll("[data-sup-del-inv]").forEach(b => b.addEventListener("click", () => { if (confirm("حذف الفاتورة دي؟")) nhSupDeleteInvoice(b.dataset.supDelInv); }));
+  panel.querySelectorAll("[data-sup-form]").forEach(b => b.addEventListener("click", () => { nhSupView.form = b.dataset.supForm || null; nhSupView.lines = []; nhSupView.hdr = null; renderAccountsView(); }));
+  panel.querySelectorAll("[data-pi-f]").forEach(inp => inp.addEventListener("input", () => {
+    const i = Number(inp.dataset.piI), k = inp.dataset.piF; const l = nhSupView.lines[i]; if (!l) return;
+    l[k] = (k === "qty" || k === "price") ? Number(inp.value) : inp.value;
+    const tEl = document.getElementById("pi-total"); if (tEl) tEl.textContent = formatEGP(nhSupView.lines.reduce((s, x) => s + (Number(x.qty) || 0) * (Number(x.price) || 0), 0));
+  }));
+  panel.querySelectorAll("select[data-pi-f]").forEach(inp => inp.addEventListener("change", () => { const l = nhSupView.lines[Number(inp.dataset.piI)]; if (l) l.contract_id = inp.value; }));
+  document.getElementById("pi-add-line")?.addEventListener("click", () => { nhSupView.hdr = { sup: document.getElementById("pi-sup").value, date: document.getElementById("pi-date").value, ref: document.getElementById("pi-ref").value, kind: document.getElementById("pi-kind").value, notes: document.getElementById("pi-notes").value }; nhSupView.lines.push({ item: "", qty: 1, price: 0, contract_id: "" }); renderAccountsView(); });
+  document.getElementById("pi-save")?.addEventListener("click", async () => {
+    const lines = nhSupView.lines.map(l => {
+      const c = l.contract_id ? (archive || []).find(x => x.id === l.contract_id) : null;
+      return { item: String(l.item || "").trim(), qty: Number(l.qty) || 0, price: Number(l.price) || 0, amount: Math.round((Number(l.qty) || 0) * (Number(l.price) || 0) * 100) / 100, contract_id: l.contract_id || null, cost_center: c ? (c.clientCode || "") : "", client_name: c ? (c.clientName || "") : "" };
+    });
+    const ok = await nhSupAddInvoice({ supplier_code: document.getElementById("pi-sup").value, inv_date: document.getElementById("pi-date").value, ref_no: document.getElementById("pi-ref").value.trim(), kind: document.getElementById("pi-kind").value, notes: document.getElementById("pi-notes").value.trim(), lines });
+    if (ok) { nhSupView.code = document.getElementById("pi-sup").value; nhSupView.form = null; nhSupView.lines = []; nhSupView.hdr = null; renderAccountsView(); }
+  });
+  document.getElementById("ns-save")?.addEventListener("click", async () => {
+    const name = document.getElementById("ns-name").value.trim();
+    if (!name) { showToast("اكتب اسم المورد", "error"); return; }
+    const ok = await nhSupAddSupplier({ code: nhSupNextCode(), name, supplier_type: document.getElementById("ns-type").value.trim(), contact_person: document.getElementById("ns-contact").value.trim(), phone: document.getElementById("ns-phone").value.trim(), pay_method: document.getElementById("ns-pay").value.trim(), account_no: document.getElementById("ns-acc").value.trim(), address: document.getElementById("ns-addr").value.trim() });
+    if (ok) { nhSupView.form = null; renderAccountsView(); }
+  });
+}
+
   </script>
 </body>
 </html>
