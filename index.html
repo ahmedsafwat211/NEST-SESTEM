@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.3</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.4</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -17912,7 +17912,7 @@ notify pgrst, 'reload schema';</pre>
       if (!plan) return nhV52BuildSpeedQueue();
       const seen = new Set();
       const out = [];
-      [...plan.hotOverdue, ...plan.due, ...plan.todayPending].forEach(l => {
+      [...plan.hotOverdue, ...plan.todayPending, ...plan.due].forEach(l => { // v62.4: new batch before due retries
         if (!l || seen.has(l.id)) return;
         seen.add(l.id);
         out.push(l);
@@ -18489,8 +18489,8 @@ notify pgrst, 'reload schema';</pre>
           ${repTabs}
           <button type="button" id="nh-camp-list-start" class="w-full py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-black">⚡ ابدأ الشغل بالترتيب</button>
           ${section("🔥 مهتم جدًا وعدّى عليه 24 ساعة من غير كلام", plan.hotOverdue, false, "text-rose-700")}
-          ${section("⏰ مواعيد متابعة جه وقتها", plan.due, false, "text-amber-700")}
           ${section("📋 دفعة النهارده", plan.todayPending, false, "text-indigo-700")}
+          ${section("⏰ مواعيد متابعة جه وقتها", plan.due, false, "text-amber-700")}
           ${section("✓ اتعملوا النهارده", plan.doneToday, true, "text-emerald-700")}
           ${(!plan.hotOverdue.length && !plan.due.length && !plan.todayPending.length) ? `<div class="p-3 rounded-xl bg-emerald-50 text-emerald-800 text-xs font-black text-center">مفيش حاجة مستنية دلوقتي 🎉</div>` : ""}
         </div>
