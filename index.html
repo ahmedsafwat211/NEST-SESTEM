@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.1</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.2</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -3352,7 +3352,7 @@ notify pgrst, 'reload schema';</pre>
         const [profRes, leadsRes, ctrRes, logsRes] = await Promise.all([
           client.from("nh_profiles").select("*").order("created_at", { ascending: true }),
           client.from("nh_leads").select("id,assigned_to,status,last_followup_at,next_followup_at"),
-          client.from("nh_contracts").select("id,assigned_to,grand_total,contract_date,created_at,contract_status"),
+          client.from("nh_contracts").select("id,assigned_to,grand_total,contract_date,created_at,contract_status,raw_data"),
           client.from("nh_activity_logs").select("*").gte("created_at", startIso).order("created_at", { ascending: false }).limit(2000)
         ]);
 
@@ -3371,7 +3371,7 @@ notify pgrst, 'reload schema';</pre>
           const lostTimeout = logs.filter(g => g.actor_id === p.id && g.action_type === "lost_by_timeout").length;
           const claimedOpps = logs.filter(g => g.actor_id === p.id && g.action_type === "claim_opportunity").length;
           const periodContracts = contracts.filter(c => {
-            if (c.assigned_to !== p.id || c.contract_status === "draft") return false;
+            if (c.assigned_to !== p.id || c.contract_status === "draft" || (c.raw_data && c.raw_data.outsideTarget === true)) return false;
             const cDate = c.created_at || (c.contract_date ? `${c.contract_date}T12:00:00Z` : "");
             return cDate >= startIso;
           });
@@ -6181,6 +6181,29 @@ notify pgrst, 'reload schema';</pre>
     function isContractActive(c) {
       return Boolean(c && c.contractStatus !== "draft");
     }
+    // v62.2: «خارج التارجت» = the owner marks an active contract so it stays in the rep's name and in treasury/accounts,
+    // but is not counted in the rep's sales target, daily/monthly rating or commission. Stored in raw_data.outsideTarget.
+    function nhIsOutsideTarget(c) { return Boolean(c && c.outsideTarget); }
+    function nhContractCountsForTarget(c) { return isContractActive(c) && !nhIsOutsideTarget(c); }
+    function nhToggleOutsideTarget(contractId) {
+      if (!nhProfile || nhProfile.role !== "admin") { showToast("⛔ علامة «خارج التارجت» للإدارة بس", "error"); return; }
+      const idx = archive.findIndex(c => c.id === contractId);
+      if (idx < 0) return;
+      const c = archive[idx];
+      const turnOn = !nhIsOutsideTarget(c);
+      const msg = turnOn
+        ? `تحط عقد (${c.clientName}) «خارج التارجت»؟\nهيفضل باسم ${c.salesRep || "الموظف"} وفي الخزنة والحسابات عادي، بس مش هيتحسب في تارجته ولا تقييمه، ومفيش عليه عمولة.`
+        : `ترجّع عقد (${c.clientName}) يتحسب في تارجت ${c.salesRep || "الموظف"} وتقييمه؟`;
+      if (!confirm(msg)) return;
+      c.outsideTarget = turnOn;
+      c.outsideTargetAt = new Date().toISOString();
+      c.outsideTargetBy = nhProfile.full_name || nhProfile.username || "";
+      if (draft && draft.id === contractId) { draft.outsideTarget = c.outsideTarget; draft.outsideTargetAt = c.outsideTargetAt; draft.outsideTargetBy = c.outsideTargetBy; }
+      safeSave(STORAGE_KEYS.ARCHIVE, archive);
+      cloudPushArchive(null, contractId, false);
+      if (activeTab === "archive") renderArchive();
+      showToast(turnOn ? "🚫 العقد بقى خارج التارجت ومن غير عمولة" : "✅ العقد رجع يتحسب في التارجت", turnOn ? "warning" : "success");
+    }
 
     function getAllActivePaymentAlarms() {
       const dueNow = [];
@@ -6520,6 +6543,7 @@ notify pgrst, 'reload schema';</pre>
                 <span class="text-[11px] font-bold bg-brand-50 text-brand-700 px-2 py-0.5 rounded-full">${c.tierLabel || "أساسي"}</span>
                 ${draftPill}
                 ${statusPill}
+                ${(!isDraftCtr && nhIsOutsideTarget(c)) ? `<span class="text-[11px] font-black bg-slate-700 text-white px-2.5 py-0.5 rounded-full" title="باسم الموظف وفي الحسابات عادي، بس مش في تارجته ولا تقييمه، ومن غير عمولة">🚫 خارج التارجت</span>` : ""}
               </div>
               <p class="text-xs text-slate-500 mt-1">
                 ${c.clientPhone || "بدون رقم"} • ${c.clientAddress || "بدون عنوان"} • المسئول: ${c.salesRep} • التاريخ: ${c.contractDate}
@@ -6533,6 +6557,7 @@ notify pgrst, 'reload schema';</pre>
               <div class="flex flex-wrap items-center gap-1.5">
                 ${(!isOpsContractsOnly && isDraftCtr) ? `<button type="button" data-activate-ctr="${c.id}" class="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm">✅ تفعيل العقد (تم التحويل)</button>` : ""}
                 <button type="button" data-open-ctr="${c.id}" class="px-3.5 py-2 rounded-lg bg-brand-500 hover:bg-brand-600 text-white text-xs font-extrabold shadow-sm">${(!isOpsContractsOnly && (isPending || isRejected)) ? "معاينة / اعتماد" : "📄 فتح / تحميل PDF"}</button>
+                ${(!isOpsContractsOnly && !isDraftCtr && nhProfile && nhProfile.role === "admin") ? `<button type="button" data-outside-target-ctr="${c.id}" class="px-2.5 py-2 rounded-lg border ${nhIsOutsideTarget(c) ? "border-slate-700 bg-slate-700 text-white hover:bg-slate-800" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"} text-[11px] font-extrabold" title="العقد يفضل باسم الموظف وفي الخزنة والحسابات، بس مايتحسبش في تارجته ولا تقييمه ومن غير عمولة">${nhIsOutsideTarget(c) ? "↩️ رجّعه للتارجت" : "🚫 خارج التارجت"}</button>` : ""}
                 ${!isOpsContractsOnly ? `<button type="button" data-edit-ctr="${c.id}" class="px-3 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-ink-900 text-xs font-bold">تعديل</button>` : ""}
                 ${(!isOpsContractsOnly && ((nhProfile && nhProfile.role === "admin") || (isDraftCtr && nhProfile && nhProfile.role === "sales"))) ? `<button type="button" data-del-ctr="${c.id}" class="px-2.5 py-2 rounded-lg text-red-600 hover:bg-red-50 text-xs font-bold">${isDraftCtr ? "حذف المسودة" : "حذف"}</button>` : ""}
               </div>
@@ -6722,6 +6747,9 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      list.querySelectorAll("[data-outside-target-ctr]").forEach(btn => {
+        btn.addEventListener("click", () => nhToggleOutsideTarget(btn.dataset.outsideTargetCtr));
+      });
       list.querySelectorAll("[data-approve-ctr]").forEach(btn => {
         btn.addEventListener("click", () => handleAdminContractDecision(btn.dataset.approveCtr, "approved"));
       });
@@ -7783,7 +7811,7 @@ notify pgrst, 'reload schema';</pre>
             const todayFlags = speedFlags[todayStr] || {};
             const rows = repStats.map(r => {
               const inspToday = crmLeads.filter(l => repNamesMatch(l.salesRep, r.rep) && l.status === "inspection" && String(l.lastFollowupAt || l.lastContactAt || l.date || "").slice(0, 10) === todayStr && nhCampAfterStart(l.lastFollowupAt || l.lastContactAt)).length;
-              const wonToday = archive.filter(c => isContractActive(c) && repNamesMatch(c.salesRep, r.rep) && String(c.contractDate || "").slice(0, 10) === todayStr).length;
+              const wonToday = archive.filter(c => nhContractCountsForTarget(c) && repNamesMatch(c.salesRep, r.rep) && String(c.contractDate || "").slice(0, 10) === todayStr).length;
               const doneTotal = r.callsToday + r.unansweredToday;
               const flags = Number(todayFlags[r.rep] || 0);
               // v61.5: during the campaign, «المنجز» = campaign clients handled today / today's campaign share
@@ -7948,7 +7976,8 @@ notify pgrst, 'reload schema';</pre>
               const myChatOnly = myActive.filter(l => hasRealPhone(l) && isLeadNotCalledByPhone(l)).length;
               const curMonthYM = formatDateISO(new Date()).slice(0, 7);
               const campPlanR = (typeof nhGetDist === "function" && nhGetDist() && typeof nhGetRepCampaignPlan === "function") ? nhGetRepCampaignPlan(r.rep) : null;
-              const myContracts = archive.filter(c => isContractActive(c) && repMatchesName(c.salesRep, r.rep) && String(c.contractDate || c.savedAt || "").slice(0, 7) === curMonthYM);
+              const myContracts = archive.filter(c => nhContractCountsForTarget(c) && repMatchesName(c.salesRep, r.rep) && String(c.contractDate || c.savedAt || "").slice(0, 7) === curMonthYM);
+              const myOutsideTarget = archive.filter(c => isContractActive(c) && nhIsOutsideTarget(c) && repMatchesName(c.salesRep, r.rep) && String(c.contractDate || c.savedAt || "").slice(0, 7) === curMonthYM);
               const achievedSales = myContracts.reduce((acc, c) => acc + (Number(c.grandTotal) || 0), 0);
               const salesPct = Math.min(100, Math.round((achievedSales / repSalesTarget) * 100));
               const remainingSales = Math.max(0, repSalesTarget - achievedSales);
@@ -8003,6 +8032,7 @@ notify pgrst, 'reload schema';</pre>
                       <span>العقود المحسوبة: ${myContracts.length ? myContracts.map(c => c.clientName).slice(0, 2).join("، ") + (myContracts.length > 2 ? ` (+${myContracts.length - 2})` : "") : "لا توجد عقود بعد"}</span>
                       <span>${remainingSales > 0 ? `متبقي ${formatEGP(remainingSales)} ج.م` : "حقق التارجت ✓"}</span>
                     </div>
+                    ${myOutsideTarget.length ? `<div class="text-[10px] font-bold text-slate-500">🚫 خارج التارجت (مش محسوبين ومن غير عمولة): ${myOutsideTarget.length} عقد • ${formatEGP(myOutsideTarget.reduce((a, c) => a + (Number(c.grandTotal) || 0), 0))} ج.م</div>` : ""}
                   </div>
 
                   <!-- 3-Axis Breakdown -->
@@ -13864,7 +13894,7 @@ notify pgrst, 'reload schema';</pre>
     let nhWorkshopOrders = safeLoad("nh_workshop_orders_v1", {});
     let nhContractCosts = safeLoad("nh_contract_costs_v1", {});
     let nhTreasuryTx = safeLoad("nh_treasury_tx_v1", []);
-    // v62.1 (accounts): clients from before the system (sheet حسابات العملاء) and what is still owed on them
+    // v62.0 (accounts): clients from before the system (sheet حسابات العملاء) and what is still owed on them
     let nhLegacyReceivables = safeLoad("nh_legacy_receivables_v1", []);
     let nhLegacyShowSettled = false;
     let nhActiveAccTab = "treasury";
@@ -14933,7 +14963,7 @@ notify pgrst, 'reload schema';</pre>
     // real mode = the treasury holds recorded data (Excel import or any manual tx); then nothing is assumed
     function nhTreasuryRealMode() { return Array.isArray(nhTreasuryTx) && nhTreasuryTx.length > 0; }
 
-    // v62.1: pre-system clients. opening_paid = what the sheet shows as paid (already inside the treasury from the Excel import).
+    // v62.0: pre-system clients. opening_paid = what the sheet shows as paid (already inside the treasury from the Excel import).
     // A new payment is a treasury "in" row, category contract_payment, contract_id null, notes tagged [LEGACY:<code>], so it is counted once in the balance.
     const NH_LEGACY_PREFIX = "LEGACY-";
     function nhIsLegacyTxContract(id) { return typeof id === "string" && id.indexOf(NH_LEGACY_PREFIX) === 0; }
