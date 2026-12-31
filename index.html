@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v61.9</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.0</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -13864,6 +13864,9 @@ notify pgrst, 'reload schema';</pre>
     let nhWorkshopOrders = safeLoad("nh_workshop_orders_v1", {});
     let nhContractCosts = safeLoad("nh_contract_costs_v1", {});
     let nhTreasuryTx = safeLoad("nh_treasury_tx_v1", []);
+    // v62.0 (accounts): clients from before the system (sheet حسابات العملاء) and what is still owed on them
+    let nhLegacyReceivables = safeLoad("nh_legacy_receivables_v1", []);
+    let nhLegacyShowSettled = false;
     let nhActiveAccTab = "treasury";
     let nhEditingWsContractId = null;
     let nhEditingWsDraft = null;
@@ -13944,6 +13947,13 @@ notify pgrst, 'reload schema';</pre>
             nhTreasuryTx = tRes.data;
             safeSave("nh_treasury_tx_v1", nhTreasuryTx);
           }
+          try {
+            const lRes = await client.from("nh_legacy_receivables").select("*").order("contract_date", { ascending: true });
+            if (!lRes.error && Array.isArray(lRes.data)) {
+              nhLegacyReceivables = lRes.data;
+              safeSave("nh_legacy_receivables_v1", nhLegacyReceivables);
+            }
+          } catch {}
           if (typeof nhPullSuppliersData === "function") await nhPullSuppliersData(client);
         }
       } catch (e) {
@@ -14922,6 +14932,134 @@ notify pgrst, 'reload schema';</pre>
 
     // real mode = the treasury holds recorded data (Excel import or any manual tx); then nothing is assumed
     function nhTreasuryRealMode() { return Array.isArray(nhTreasuryTx) && nhTreasuryTx.length > 0; }
+
+    // v62.0: pre-system clients. opening_paid = what the sheet shows as paid (already inside the treasury from the Excel import).
+    // A new payment is a treasury "in" row, category contract_payment, contract_id "LEGACY-<code>", so it is counted once in the balance.
+    const NH_LEGACY_PREFIX = "LEGACY-";
+    function nhIsLegacyTxContract(id) { return typeof id === "string" && id.indexOf(NH_LEGACY_PREFIX) === 0; }
+    function nhLegacyByTxContract(id) {
+      if (!nhIsLegacyTxContract(id)) return null;
+      const code = id.slice(NH_LEGACY_PREFIX.length);
+      return (nhLegacyReceivables || []).find(r => r && r.code === code) || null;
+    }
+    function nhLegacySummary(r) {
+      const value = Number(r.contract_value) || 0;
+      const discount = Number(r.discount) || 0;
+      const openingPaid = Number(r.opening_paid) || 0;
+      const newTx = (nhTreasuryTx || []).filter(t => t && t.tx_type === "in" && t.category === "contract_payment" && t.contract_id === NH_LEGACY_PREFIX + r.code);
+      const newPaid = newTx.reduce((s, t) => s + (Number(t.amount) || 0), 0);
+      const net = value - discount;
+      const paid = openingPaid + newPaid;
+      return { value, discount, net, openingPaid, newPaid, newTx, paid, remaining: Math.round((net - paid) * 100) / 100 };
+    }
+    function nhRenderLegacyReceivablesHtml() {
+      const tot = nhLegacyTotals();
+      if (!tot.rows.length) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm text-xs font-bold text-slate-500">📒 مديونيات عملاء قبل السيستم: جاري تحميل البيانات…</div>`;
+      }
+      const list = (nhLegacyShowSettled ? tot.rows : tot.owing).slice().sort((a, b) => b.s.remaining - a.s.remaining);
+      return `
+        <div class="bg-white rounded-2xl border border-amber-200 p-4 sm:p-5 shadow-sm space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-black text-ink-900">📒 مديونيات عملاء قبل السيستم</h3>
+              <p class="text-[11px] font-bold text-slate-500 mt-0.5">من شيت حسابات العملاء • المدفوع القديم موجود في الخزنة من الإكسيل، وأي دفعة جديدة تتسجل من هنا وتدخل الخزنة مرة واحدة</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <span class="px-3 py-1.5 rounded-xl bg-amber-100 text-amber-900 text-xs font-black">الباقي: ${formatEGP(tot.remaining)} ج.م على ${tot.owing.length} عميل</span>
+              <button type="button" id="legacy-toggle-settled" class="px-2.5 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-extrabold">${nhLegacyShowSettled ? "إخفاء المسددين" : `عرض الكل (${tot.rows.length})`}</button>
+            </div>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-xs text-right border-collapse">
+              <thead>
+                <tr class="bg-amber-50 border-b border-amber-200 text-slate-600 font-extrabold">
+                  <th class="p-2.5">العميل</th>
+                  <th class="p-2.5">التعاقد</th>
+                  <th class="p-2.5">الخصم</th>
+                  <th class="p-2.5">صافي العقد</th>
+                  <th class="p-2.5">المدفوع</th>
+                  <th class="p-2.5">الباقي</th>
+                  <th class="p-2.5"></th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${list.map(({ r, s }) => `
+                  <tr class="hover:bg-slate-50">
+                    <td class="p-2.5 font-extrabold text-ink-900">${escapeHtml(r.client_name)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(r.code)})</span><div class="text-[10px] text-slate-500 font-bold">${escapeHtml(r.product || "")} • ${escapeHtml(r.contract_date || "")}</div></td>
+                    <td class="p-2.5 font-bold">${formatEGP(s.value)}</td>
+                    <td class="p-2.5 font-bold text-slate-500">${s.discount ? formatEGP(s.discount) : "—"}</td>
+                    <td class="p-2.5 font-bold">${formatEGP(s.net)}</td>
+                    <td class="p-2.5 font-bold text-emerald-700">${formatEGP(s.paid)}${s.newPaid ? `<div class="text-[10px] text-emerald-600">منها ${formatEGP(s.newPaid)} بعد السيستم</div>` : ""}</td>
+                    <td class="p-2.5 font-black ${s.remaining > 0.009 ? "text-amber-700" : "text-emerald-700"}">${s.remaining > 0.009 ? `${formatEGP(s.remaining)} ج.م` : "✅ مسدد"}</td>
+                    <td class="p-2.5">${s.remaining > 0.009 ? `<button type="button" data-legacy-pay="${escapeHtml(r.code)}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-extrabold">تسجيل دفعة</button>` : ""}</td>
+                  </tr>
+                  <tr class="hidden bg-emerald-50/60" data-legacy-form="${escapeHtml(r.code)}">
+                    <td colspan="7" class="p-3">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-extrabold text-emerald-900">دفعة من ${escapeHtml(r.client_name)}:</span>
+                        <input type="number" min="1" step="any" data-legacy-amt="${escapeHtml(r.code)}" value="${Math.max(0, s.remaining)}" class="w-28 px-2.5 py-1.5 rounded-lg border border-emerald-300 font-black" />
+                        <input type="date" data-legacy-date="${escapeHtml(r.code)}" value="${formatDateISO(new Date())}" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 font-bold" />
+                        <select data-legacy-method="${escapeHtml(r.code)}" class="px-2.5 py-1.5 rounded-lg border border-emerald-300 font-bold bg-white">
+                          <option value="نقدي">نقدي</option>
+                          <option value="تحويل">تحويل</option>
+                        </select>
+                        <input type="text" data-legacy-note="${escapeHtml(r.code)}" placeholder="ملاحظة (اختياري)" class="flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-emerald-300 font-bold" />
+                        <button type="button" data-legacy-save="${escapeHtml(r.code)}" class="px-3 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold">حفظ في الخزنة</button>
+                      </div>
+                    </td>
+                  </tr>
+                `).join("") || `<tr><td colspan="7" class="p-5 text-center text-emerald-700 font-bold">كل العملاء القدامى مسددين ✅</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function nhBindLegacyReceivables(panel) {
+      panel.querySelector("#legacy-toggle-settled")?.addEventListener("click", () => {
+        nhLegacyShowSettled = !nhLegacyShowSettled;
+        renderAccountsView();
+      });
+      panel.querySelectorAll("[data-legacy-pay]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const row = panel.querySelector(`[data-legacy-form="${btn.dataset.legacyPay}"]`);
+          if (row) row.classList.toggle("hidden");
+        });
+      });
+      panel.querySelectorAll("[data-legacy-save]").forEach(btn => {
+        btn.addEventListener("click", async () => {
+          const code = btn.dataset.legacySave;
+          const r = (nhLegacyReceivables || []).find(x => x && x.code === code);
+          if (!r) return;
+          const s = nhLegacySummary(r);
+          const amount = Number(panel.querySelector(`[data-legacy-amt="${code}"]`)?.value) || 0;
+          const txDate = panel.querySelector(`[data-legacy-date="${code}"]`)?.value || formatDateISO(new Date());
+          const method = panel.querySelector(`[data-legacy-method="${code}"]`)?.value || "";
+          const note = (panel.querySelector(`[data-legacy-note="${code}"]`)?.value || "").trim();
+          if (amount <= 0) { showToast("اكتب مبلغ الدفعة", "error"); return; }
+          if (amount > s.remaining + 0.009 && !confirm(`المبلغ ${formatEGP(amount)} أكبر من الباقي على العميل (${formatEGP(s.remaining)}). تسجله برضه؟`)) return;
+          btn.disabled = true;
+          await nhAddTreasuryTx({
+            tx_date: txDate,
+            tx_type: "in",
+            category: "contract_payment",
+            contract_id: NH_LEGACY_PREFIX + code,
+            vendor_name: r.client_name || "",
+            amount,
+            notes: `تحصيل مديونية قبل السيستم (${method}) — ${r.client_name} (${code})${note ? " — " + note : ""}`
+          });
+          btn.disabled = false;
+        });
+      });
+    }
+
+    function nhLegacyTotals() {
+      const rows = (nhLegacyReceivables || []).map(r => ({ r, s: nhLegacySummary(r) }));
+      const owing = rows.filter(x => x.s.remaining > 0.009);
+      return { rows, owing, remaining: Math.round(owing.reduce((a, x) => a + x.s.remaining, 0) * 100) / 100 };
+    }
     // how much of the first 70% is still owed (contract terms stay as they are)
     function nhContractP1Gap(c) {
       const ps = getContractPaymentStatus(c);
@@ -15109,8 +15247,8 @@ notify pgrst, 'reload schema';</pre>
           </div>
           <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200">
             <div class="text-[11px] font-extrabold text-amber-800">⏳ دفعات متبقية عند العملاء</div>
-            <div class="text-xl font-black text-amber-950 mt-1">${formatEGP(totalRemaining)} ج.م</div>
-            <div class="text-[10px] font-bold text-amber-700 mt-0.5">على ${activeContracts.length} عقد مفعّل</div>
+            <div class="text-xl font-black text-amber-950 mt-1">${formatEGP(totalRemaining + nhLegacyTotals().remaining)} ج.م</div>
+            <div class="text-[10px] font-bold text-amber-700 mt-0.5">عقود السيستم ${formatEGP(totalRemaining)} (${activeContracts.length} عقد) + قبل السيستم ${formatEGP(nhLegacyTotals().remaining)} (${nhLegacyTotals().owing.length} عميل)</div>
           </div>
         `;
       }
@@ -15236,7 +15374,7 @@ notify pgrst, 'reload schema';</pre>
                         <td class="p-2.5 font-bold text-indigo-700">${
                           (Array.isArray(t.allocations) && t.allocations.length > 0)
                             ? `<div><span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-[10px] font-black">📦 ${t.allocations.length} عقود</span><div class="text-[10px] text-slate-500 font-bold mt-0.5">${t.allocations.map(a => `${escapeHtml(a.client_name || "")}: ${formatEGP(a.amount)}`).join(" • ")}</div></div>`
-                            : (ctr ? escapeHtml(ctr.clientName) : "عام")
+                            : (ctr ? escapeHtml(ctr.clientName) : (nhLegacyByTxContract(t.contract_id) ? `📒 ${escapeHtml(nhLegacyByTxContract(t.contract_id).client_name)} <span class="text-[10px] text-slate-500">(قبل السيستم)</span>` : "عام"))
                         }</td>
                         <td class="p-2.5 font-bold">${escapeHtml(t.vendor_name || "—")}</td>
                         <td class="p-2.5 font-black ${isIn ? 'text-emerald-700' : 'text-rose-700'}">${formatEGP(t.amount)} ج.م</td>
@@ -15429,8 +15567,9 @@ notify pgrst, 'reload schema';</pre>
         `;
       } else {
         panel.innerHTML = `
+          ${nhRenderLegacyReceivablesHtml()}
           <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm space-y-3">
-            <h3 class="text-sm font-black text-ink-900">💳 متابعة الدفعات المتبقية عند العملاء</h3>
+            <h3 class="text-sm font-black text-ink-900">💳 متابعة الدفعات المتبقية عند العملاء (عقود السيستم)</h3>
             <div class="space-y-2.5">
               ${activeContracts.map(c => {
                 const ps = getContractPaymentStatus(c);
@@ -15452,10 +15591,11 @@ notify pgrst, 'reload schema';</pre>
             </div>
           </div>
         `;
+        nhBindLegacyReceivables(panel);
       }
     }
 
-  
+
     // ==================== PHASE 2.1: CUTTING BATCHES + FLEXIBLE FACTORIES ====================
     let nhCuttingBatches = safeLoad("nh_cutting_batches_v1", []);
     let nhActiveWsSubtab = "orders";
