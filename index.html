@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.2</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.3</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -14995,6 +14995,38 @@ notify pgrst, 'reload schema';</pre>
       const paid = openingPaid + newPaid;
       return { value, discount, net, openingPaid, newPaid, newTx, paid, remaining: Math.round((net - paid) * 100) / 100 };
     }
+    // v62.3: expenses linked to a legacy / outside-system contract. A single expense has contract_id null and [LEGACY:<code>] in its notes;
+    // a share of a combined invoice is an allocation whose contract_id is "LEGACY-<code>" (allocations have no foreign key).
+    function nhLegacyCostSummary(r) {
+      const key = NH_LEGACY_PREFIX + r.code;
+      const sumCat = (cats) => {
+        let total = 0;
+        (nhTreasuryTx || []).forEach(t => {
+          if (!t || t.tx_type !== "out" || !cats.includes(t.category)) return;
+          if (Array.isArray(t.allocations) && t.allocations.length > 0) {
+            const a = t.allocations.find(x => x && x.contract_id === key);
+            if (a) total += (Number(a.amount) || 0);
+          } else if (nhLegacyTxCode(t) === r.code) {
+            total += (Number(t.amount) || 0);
+          }
+        });
+        return Math.round(total);
+      };
+      const boards = sumCat(["boards"]);
+      const accessories = sumCat(["accessories"]);
+      const cuttingAndLabor = sumCat(["cutting_factory", "labor"]);
+      const transport = sumCat(["transport_cutting", "tricycle_transport"]);
+      const suppliesOther = sumCat(["supplies", "other"]);
+      const totalCost = boards + accessories + cuttingAndLabor + transport + suppliesOther;
+      const revenue = Math.round((Number(r.contract_value) || 0) - (Number(r.discount) || 0));
+      const profit = revenue - totalCost;
+      return { boards, accessories, cuttingAndLabor, transport, suppliesOther, totalCost, revenue, profit, marginPct: revenue > 0 ? Math.round((profit / revenue) * 100) : 0 };
+    }
+    // legacy contracts offered in the treasury form: still owing, already carrying costs, or signed in the last 60 days
+    function nhLegacyLinkable() {
+      const cut = formatDateISO(new Date(Date.now() - 60 * 86400000));
+      return (nhLegacyReceivables || []).filter(r => r && r.code && (nhLegacySummary(r).remaining > 0.009 || nhLegacyCostSummary(r).totalCost > 0 || String(r.contract_date || "") >= cut));
+    }
     function nhRenderLegacyReceivablesHtml() {
       const tot = nhLegacyTotals();
       if (!tot.rows.length) {
@@ -15339,6 +15371,7 @@ notify pgrst, 'reload schema';</pre>
                 <option value="">مصروف عام (غير مربوط بعقد)</option>
                 <option value="__multi__">📦 فاتورة مجمّعة لأكثر من عقد (توزيع التكلفة)</option>
                 ${ctrOpts}
+                ${nhLegacyLinkable().length ? `<optgroup label="📒 عقود قبل / خارج السيستم">${nhLegacyLinkable().map(r => `<option value="${NH_LEGACY_PREFIX}${escapeHtml(r.code)}">📒 ${escapeHtml(r.client_name)} (${escapeHtml(r.code)})</option>`).join("")}</optgroup>` : ""}
               </select>
               <input id="tx-vendor" list="nh-vendors-dl" type="text" placeholder="المورد / الجهة (اكتب أو اختر)" class="px-3 py-2 rounded-xl border border-slate-200 font-bold" />
               <datalist id="nh-vendors-dl">
@@ -15377,6 +15410,15 @@ notify pgrst, 'reload schema';</pre>
                     </label>
                   `;
                 }).join("")}
+                ${nhLegacyLinkable().map(r => `
+                    <label class="flex items-center justify-between gap-2 p-2 rounded-xl bg-amber-50/60 border border-amber-200 cursor-pointer hover:border-amber-300">
+                      <span class="flex items-center gap-2 min-w-0">
+                        <input type="checkbox" class="tx-multi-chk rounded" value="${NH_LEGACY_PREFIX}${escapeHtml(r.code)}" data-units="1" data-sheets="0" data-name="${escapeHtml(r.client_name || "")}" data-code="${escapeHtml(r.code || "")}" />
+                        <span class="truncate font-bold text-slate-800">📒 ${escapeHtml(r.client_name)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(r.code)} • خارج السيستم)</span></span>
+                      </span>
+                      <input type="number" min="0" data-alloc-amt="${NH_LEGACY_PREFIX}${escapeHtml(r.code)}" placeholder="0" class="tx-alloc-amt w-20 px-2 py-1 rounded-lg border border-slate-200 text-center font-black text-indigo-700 bg-slate-50" disabled />
+                    </label>
+                  `).join("")}
               </div>
               <div id="tx-multi-summary" class="text-[11px] font-extrabold text-indigo-800">اختر العقود المشتركة في الفاتورة واكتب إجمالي الفاتورة بالأعلى ليتم التوزيع تلقائياً.</div>
             </div>
@@ -15548,15 +15590,17 @@ notify pgrst, 'reload schema';</pre>
               return;
             }
           }
+          const legacyCode = nhIsLegacyTxContract(ctrVal) ? ctrVal.slice(NH_LEGACY_PREFIX.length) : "";
+          const notesTxt = document.getElementById("tx-notes")?.value.trim() || "";
           nhAddTreasuryTx({
             tx_type: document.getElementById("tx-type")?.value,
             category: document.getElementById("tx-cat")?.value,
-            contract_id: ctrVal === "__multi__" ? null : (ctrVal || null),
+            contract_id: (ctrVal === "__multi__" || legacyCode) ? null : (ctrVal || null),
             allocations,
             vendor_name: document.getElementById("tx-vendor")?.value.trim(),
             amount: totalAmt,
             tx_date: document.getElementById("tx-date")?.value,
-            notes: document.getElementById("tx-notes")?.value.trim()
+            notes: legacyCode ? `[LEGACY:${legacyCode}] ${notesTxt}`.trim() : notesTxt
           });
         });
         panel.querySelectorAll("[data-del-tx]").forEach(b => {
@@ -15605,6 +15649,46 @@ notify pgrst, 'reload schema';</pre>
                 </tbody>
               </table>
             </div>
+            ${(() => {
+              const lrows = (nhLegacyReceivables || []).map(r => ({ r, cs: nhLegacyCostSummary(r) })).filter(x => x.cs.totalCost > 0);
+              if (!lrows.length) return "";
+              return `
+                <h4 class="pt-2 text-xs font-black text-amber-900">📒 عقود قبل / خارج السيستم (من جدول المديونيات)</h4>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-xs text-right border-collapse">
+                    <thead>
+                      <tr class="bg-amber-50 border-b border-amber-200 text-slate-600 font-extrabold">
+                        <th class="p-2.5">العميل / الكود</th>
+                        <th class="p-2.5">صافي العقد</th>
+                        <th class="p-2.5">ألواح</th>
+                        <th class="p-2.5">إكسسوار</th>
+                        <th class="p-2.5">تقطيع/مصنعية</th>
+                        <th class="p-2.5">تروسيكل/نقل</th>
+                        <th class="p-2.5">مستلزمات/أخرى</th>
+                        <th class="p-2.5">إجمالي التكلفة</th>
+                        <th class="p-2.5">صافي الربح</th>
+                      </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                      ${lrows.map(({ r, cs }) => `
+                        <tr class="hover:bg-slate-50">
+                          <td class="p-2.5 font-extrabold text-ink-900">📒 ${escapeHtml(r.client_name)} <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(r.code)})</span><div class="text-[10px] text-slate-500">${escapeHtml(r.product || "")}</div></td>
+                          <td class="p-2.5 font-black text-brand-600">${formatEGP(cs.revenue)}</td>
+                          <td class="p-2.5 font-bold">${formatEGP(cs.boards)}</td>
+                          <td class="p-2.5 font-bold">${formatEGP(cs.accessories)}</td>
+                          <td class="p-2.5 font-bold">${formatEGP(cs.cuttingAndLabor)}</td>
+                          <td class="p-2.5 font-bold">${formatEGP(cs.transport)}</td>
+                          <td class="p-2.5 font-bold">${formatEGP(cs.suppliesOther)}</td>
+                          <td class="p-2.5 font-black text-rose-700">${formatEGP(cs.totalCost)}</td>
+                          <td class="p-2.5 font-black ${cs.profit >= 0 ? 'text-emerald-700' : 'text-red-700'}">${formatEGP(cs.profit)} ج.م <span class="text-[10px]">(${cs.marginPct}%)</span></td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                  </table>
+                </div>
+                <p class="text-[10px] font-bold text-slate-500">العقود دي بتتحسب تكلفتها من مصروفات الخزنة المربوطة بيها بس (عقد لوحده أو نصيبه من فاتورة مجمعة).</p>
+              `;
+            })()}
             <p class="text-[11px] font-bold text-slate-500">💡 القاعدة الموحدة (بدون تكرار): أي فاتورة فعلية بتتسجل في «الخزنة اليومية» (لعقد واحد أو مجمّعة) بتسمّع هنا فوراً وتلغي التقدير التلقائي من الورشة/دفعات التقطيع لنفس البند عشان التكلفة ما تتحسبش مرتين أبداً.</p>
           </div>
         `;
