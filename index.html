@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.5</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.6</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -1865,6 +1865,13 @@
               <button type="button" data-an-preset="today" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">اليوم</button>
               <button type="button" data-an-preset="7d" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">آخر 7 أيام</button>
               <button type="button" data-an-preset="30d" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">آخر 30 يوم</button>
+              <button type="button" data-an-preset="ad" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">📣 فترة الإعلان</button>
+              <button type="button" data-an-preset="closing" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">🔒 بعد قفل الإعلان</button>
+              <button type="button" data-an-preset="compare" class="an-preset-btn px-2.5 py-1.5 rounded-lg text-xs font-extrabold border bg-slate-50 text-slate-700 border-slate-200">⚖️ مقارنة الفترتين</button>
+            </div>
+            <div class="mt-1.5 flex items-center gap-1.5">
+              <label for="an-ad-closed-at" class="text-[10px] font-extrabold text-slate-500 whitespace-nowrap">وقت قفل الإعلان:</label>
+              <input type="datetime-local" id="an-ad-closed-at" class="px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-bold bg-white" />
             </div>
           </div>
           <div>
@@ -4457,6 +4464,16 @@ notify pgrst, 'reload schema';</pre>
             d30.setDate(d30.getDate() - 29);
             if (fromEl) fromEl.value = formatDateISO(d30);
             if (toEl) toEl.value = todayStr;
+          } else if (nhAnalyticsPreset === "ad") {
+            const closeD = nhAdClosedAtDate();
+            if (fromEl) fromEl.value = nhEarliestLeadDate() || "";
+            if (toEl) toEl.value = formatDateISO(closeD);
+          } else if (nhAnalyticsPreset === "closing") {
+            if (fromEl) fromEl.value = formatDateISO(nhAdClosedAtDate());
+            if (toEl) toEl.value = todayStr;
+          } else if (nhAnalyticsPreset === "compare") {
+            if (fromEl) fromEl.value = "";
+            if (toEl) toEl.value = "";
           }
           renderCustomerAnalyticsView();
         });
@@ -4470,8 +4487,199 @@ notify pgrst, 'reload schema';</pre>
         });
       });
 
+      const closeEl = document.getElementById("an-ad-closed-at");
+      if (closeEl) {
+        closeEl.value = localStorage.getItem("nh_ad_closed_at") || NH_AD_CLOSED_AT_DEFAULT;
+        closeEl.addEventListener("change", () => {
+          localStorage.setItem("nh_ad_closed_at", closeEl.value || NH_AD_CLOSED_AT_DEFAULT);
+          renderCustomerAnalyticsView();
+        });
+      }
       document.getElementById("btn-analytics-print")?.addEventListener("click", () => window.print());
       document.getElementById("btn-analytics-export-xlsx")?.addEventListener("click", exportAnalyticsToExcel);
+    }
+
+    // v62.6: staff work analysis by the time each action happened (not by the client's registration date).
+    // Sources in each lead: callLog (every call + replied), distLog (closing campaign: act, reason, callSecs, wa),
+    // activityLog status_change (the note the rep typed), distNotFound («مش لاقيه»).
+    const NH_AD_CLOSED_AT_DEFAULT = "2026-12-30T16:00";
+    function nhAdClosedAtDate() {
+      const v = (document.getElementById("an-ad-closed-at")?.value || localStorage.getItem("nh_ad_closed_at") || NH_AD_CLOSED_AT_DEFAULT).trim();
+      const d = new Date(v);
+      return isNaN(d.getTime()) ? new Date(NH_AD_CLOSED_AT_DEFAULT) : d;
+    }
+    function nhEarliestLeadDate() {
+      let m = "";
+      (crmLeads || []).forEach(l => { const d = String(l.firstDate || l.date || "").slice(0, 10); if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (!m || d < m)) m = d; });
+      return m;
+    }
+    function nhWorkRepKey(name) {
+      const t = String(name || "");
+      if (t.includes("نبهان")) return "نبهان";
+      if (t.includes("رجب")) return "رجب";
+      return t.trim() || "غير محدد";
+    }
+    function nhCairoDay(ms) {
+      try { return new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Cairo", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(ms)); }
+      catch (e) { return formatDateISO(new Date(ms)); }
+    }
+    function nhNotIntReasonBucket(code, note) {
+      const t = String(note || "");
+      if (code === "price" || /غالي|غاليه|ارخص|أرخص/.test(t)) return "السعر غالي";
+      if (/غلط|بيعرف|بيتعرف|استفسار|بيسأل|بيسال/.test(t)) return "كان بيسأل بس / بالغلط";
+      if (/بعيد|الشحن|شحن|سيناء|اسيوط|أسيوط|محافظ/.test(t)) return "المكان بعيد / الشحن";
+      if (/مكان تاني|اشتر|شركة تانية|شركه تانيه|جنبو|جنبه/.test(t)) return "اشترى أو لقى مكان تاني";
+      if (/صرف|مبق|لغت|لغى|لغي|مش محتاج/.test(t)) return "صرف نظر";
+      if (code === "later" || /اجل|أجل|حاليا|حالياً|دلوقتي|التشطيب|بيقرر|بعدين|وقت تاني/.test(t)) return "أجّل / مش دلوقتي";
+      return "سبب تاني";
+    }
+    function nhComputeWorkStats(fromMs, toMs, repFilter) {
+      const inWin = (ms) => Number.isFinite(ms) && ms >= fromMs && ms < toMs;
+      const reps = {};
+      const mkRep = () => ({ calls: 0, clients: new Set(), answered: 0, noAnswer: 0, na1: 0, na2: 0, na3: 0, notInt: 0, hot: 0, followup: 0,
+        notFound: 0, wa: 0, secs: 0, secsN: 0, reasons: {}, days: {}, contracts: 0, contractsValue: 0, drafts: 0, draftsValue: 0, newLeads: 0, first: null, last: null });
+      const R = (k) => (reps[k] = reps[k] || mkRep());
+      const D = (r, day) => (r.days[day] = r.days[day] || { calls: 0, answered: 0, noAnswer: 0, notInt: 0, notFound: 0, clients: new Set() });
+      const repOk = (name) => repFilter === "all" || repNamesMatch(name, repFilter);
+      (crmLeads || []).forEach(l => {
+        const calls = Array.isArray(l.callLog) ? l.callLog : [];
+        const dist = Array.isArray(l.distLog) ? l.distLog : [];
+        const acts = Array.isArray(l.activityLog) ? l.activityLog : [];
+        const usedDist = new Set();
+        const sortedCalls = calls.map(c => ({ c, ms: Date.parse(c.at || "") })).filter(x => Number.isFinite(x.ms)).sort((a, b) => a.ms - b.ms);
+        let naSeq = 0;
+        const handle = (ms, repName, replied, dEntry) => {
+          if (!inWin(ms)) return; // no-answer tries are counted inside the chosen period only
+          if (replied) naSeq = 0;
+          if (!repOk(repName)) { if (!replied) naSeq++; return; }
+          const r = R(nhWorkRepKey(repName));
+          const day = nhCairoDay(ms);
+          const dd = D(r, day);
+          r.calls++; dd.calls++; r.clients.add(l.id); dd.clients.add(l.id);
+          r.first = r.first === null ? ms : Math.min(r.first, ms); r.last = r.last === null ? ms : Math.max(r.last, ms);
+          const act = dEntry ? dEntry.act : "";
+          const note = (acts.find(a => a && a.type === "status_change" && Math.abs((Date.parse(a.at || "") || 0) - ms) < 10000) || {}).detail || "";
+          const isNotInt = act === "not_interested" || /^مش مهتم/.test(note);
+          const isHot = act === "hot" || /^مهتم جد/.test(note);
+          const isAnswered = replied || act === "answered" || isNotInt || isHot;
+          if (isAnswered) {
+            r.answered++; dd.answered++;
+            if (isNotInt) {
+              r.notInt++; dd.notInt++;
+              const b = nhNotIntReasonBucket(dEntry ? dEntry.reason : "", note.replace(/^مش مهتم\s*—?\s*/, ""));
+              r.reasons[b] = (r.reasons[b] || 0) + 1;
+            } else if (isHot) r.hot++;
+            else r.followup++;
+          } else {
+            r.noAnswer++; dd.noAnswer++;
+            naSeq++;
+            if (naSeq <= 1) r.na1++; else if (naSeq === 2) r.na2++; else r.na3++;
+          }
+          if (dEntry) {
+            if (dEntry.wa) r.wa++;
+            const cs = Number(dEntry.callSecs) || 0;
+            if (cs > 0) { r.secs += cs; r.secsN++; }
+          }
+        };
+        sortedCalls.forEach(({ c, ms }) => {
+          const di = dist.findIndex((d, i) => !usedDist.has(i) && Math.abs((Date.parse(d.at || "") || 0) - ms) < 10000);
+          if (di >= 0) usedDist.add(di);
+          handle(ms, c.rep || l.salesRep, c.replied === true, di >= 0 ? dist[di] : null);
+        });
+        dist.forEach((d, i) => { if (!usedDist.has(i)) { const ms = Date.parse(d.at || ""); handle(ms, d.rep || l.salesRep, d.act !== "no_answer", d); } });
+        const nf = l.distNotFound;
+        if (nf && inWin(Date.parse(nf.at || "")) && repOk(nf.rep || l.salesRep)) {
+          const r = R(nhWorkRepKey(nf.rep || l.salesRep)); r.notFound++; D(r, nhCairoDay(Date.parse(nf.at))).notFound++; r.clients.add(l.id);
+        }
+        const nl = acts.find(a => a && a.type === "new_lead");
+        const nlMs = nl ? Date.parse(nl.at || "") : NaN;
+        if (inWin(nlMs) && repOk(nl.rep || l.salesRep)) R(nhWorkRepKey(nl.rep || l.salesRep)).newLeads++;
+      });
+      (archive || []).forEach(c => {
+        const savedMs = Date.parse(c.activatedAt || c.savedAt || "");
+        const cd = String(c.contractDate || "").slice(0, 10);
+        const ms = (Number.isFinite(savedMs) && (!cd || nhCairoDay(savedMs) === cd)) ? savedMs : Date.parse(cd + "T12:00:00");
+        if (!inWin(ms) || !repOk(c.salesRep)) return;
+        const r = R(nhWorkRepKey(c.salesRep));
+        if (isContractActive(c)) { r.contracts++; r.contractsValue += Number(c.grandTotal) || 0; }
+        else { r.drafts++; r.draftsValue += Number(c.grandTotal) || 0; }
+      });
+      const team = mkRep();
+      Object.values(reps).forEach(r => {
+        ["calls", "answered", "noAnswer", "na1", "na2", "na3", "notInt", "hot", "followup", "notFound", "wa", "secs", "secsN", "contracts", "contractsValue", "drafts", "draftsValue", "newLeads"].forEach(k => team[k] += r[k]);
+        r.clients.forEach(x => team.clients.add(x));
+        Object.entries(r.reasons).forEach(([k, v]) => team.reasons[k] = (team.reasons[k] || 0) + v);
+        Object.entries(r.days).forEach(([day, v]) => { const t = D(team, day); t.calls += v.calls; t.answered += v.answered; t.noAnswer += v.noAnswer; t.notInt += v.notInt; t.notFound += v.notFound; v.clients.forEach(x => t.clients.add(x)); });
+        if (r.first !== null) team.first = team.first === null ? r.first : Math.min(team.first, r.first);
+        if (r.last !== null) team.last = team.last === null ? r.last : Math.max(team.last, r.last);
+      });
+      const order = ["رجب", "نبهان"];
+      const keys = Object.keys(reps).sort((a, b) => (order.indexOf(a) + 1 || 9) - (order.indexOf(b) + 1 || 9));
+      return { reps, keys, team, fromMs, toMs };
+    }
+    function nhWorkPeriodHtml(title, subtitle, st) {
+      const pct = (a, b) => b > 0 ? Math.round((a / b) * 100) : 0;
+      const cols = [...st.keys.map(k => ({ name: k, r: st.reps[k] })), ...(st.keys.length > 1 ? [{ name: "الفريق", r: st.team }] : [])];
+      if (!cols.length || st.team.calls + st.team.notFound + st.team.contracts + st.team.drafts + st.team.newLeads === 0) {
+        return `<div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs"><div class="text-sm font-black text-ink-900">${title}</div><div class="text-xs font-bold text-slate-500 mt-1">${subtitle}</div><div class="text-xs font-bold text-slate-500 mt-3">مفيش شغل متسجل في الفترة دي.</div></div>`;
+      }
+      const fmtT = (ms) => ms === null ? "—" : new Date(ms).toLocaleString("ar-EG", { timeZone: "Africa/Cairo", weekday: "short", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+      const avgCall = (r) => r.secsN ? `${Math.floor(r.secs / r.secsN / 60)}:${String(Math.round(r.secs / r.secsN) % 60).padStart(2, "0")} د` : "—";
+      const row = (label, fn, strong) => `<tr class="border-b border-slate-100"><td class="py-1.5 px-2 font-bold text-slate-600 whitespace-nowrap">${label}</td>${cols.map(c => `<td class="py-1.5 px-2 text-center ${strong ? "font-black text-ink-900" : "font-bold text-slate-800"}">${fn(c.r)}</td>`).join("")}</tr>`;
+      const allReasons = Object.keys(st.team.reasons).sort((a, b) => st.team.reasons[b] - st.team.reasons[a]);
+      const days = Object.keys(st.team.days).sort();
+      const dayTable = days.length ? `
+        <div class="overflow-x-auto mt-3">
+          <div class="text-[11px] font-black text-slate-700 mb-1">📅 كل يوم لوحده (مكالمات • ردّوا • ماردوش • مش مهتم${st.team.notFound ? " • مش لاقيه" : ""})</div>
+          <table class="w-full text-[11px] border-collapse">
+            <thead><tr class="bg-slate-50 text-slate-600"><th class="py-1.5 px-2 text-right">اليوم</th>${cols.map(c => `<th class="py-1.5 px-2 text-center">${escapeHtml(c.name)}</th>`).join("")}</tr></thead>
+            <tbody>${days.map(day => `<tr class="border-b border-slate-100"><td class="py-1.5 px-2 font-bold text-slate-700 whitespace-nowrap" dir="ltr">${day}</td>${cols.map(c => { const v = c.r.days[day]; return `<td class="py-1.5 px-2 text-center font-bold text-slate-800">${v ? `${v.calls} • ${v.answered} • ${v.noAnswer} • ${v.notInt}${st.team.notFound ? ` • ${v.notFound}` : ""}` : "—"}</td>`; }).join("")}</tr>`).join("")}</tbody>
+          </table>
+        </div>` : "";
+      return `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
+          <div class="text-sm font-black text-ink-900">${title}</div>
+          <div class="text-[11px] font-bold text-slate-500 mt-0.5">${subtitle} • أول شغل: ${fmtT(st.team.first)} • آخر شغل: ${fmtT(st.team.last)}</div>
+          <div class="overflow-x-auto mt-3">
+            <table class="w-full text-xs border-collapse">
+              <thead><tr class="bg-indigo-50 text-indigo-900"><th class="py-1.5 px-2 text-right">البند</th>${cols.map(c => `<th class="py-1.5 px-2 text-center">${escapeHtml(c.name)}</th>`).join("")}</tr></thead>
+              <tbody>
+                ${row("📞 مكالمات اتعملت", r => r.calls, true)}
+                ${row("👥 عملاء اتكلموا", r => r.clients.size)}
+                ${row("✅ ردّوا", r => `${r.answered} <span class="text-[10px] text-slate-500">(${pct(r.answered, r.calls)}%)</span>`)}
+                ${row("📵 ماردوش", r => `${r.noAnswer} <span class="text-[10px] text-slate-500">(${pct(r.noAnswer, r.calls)}%)</span>`)}
+                ${row("↳ أول مرة / تاني مرة / تالت مرة", r => `${r.na1} / ${r.na2} / ${r.na3}`)}
+                ${row("🔁 ردّوا وفيه متابعة", r => r.followup)}
+                ${row("🔥 مهتم جدًا", r => r.hot)}
+                ${row("❌ مش مهتم", r => `${r.notInt} <span class="text-[10px] text-slate-500">(${pct(r.notInt, r.answered)}% من اللي ردّوا)</span>`)}
+                ${allReasons.map(k => row(`↳ ${escapeHtml(k)}`, r => r.reasons[k] || 0)).join("")}
+                ${st.team.notFound ? row("🔎 مش لاقيه على الواتساب", r => r.notFound) : ""}
+                ${row("💬 رسايل واتساب اتبعتت", r => r.wa)}
+                ${row("⏱️ متوسط مدة المكالمة", avgCall)}
+                ${st.team.newLeads ? row("🆕 عملاء جداد اتسجلوا", r => r.newLeads) : ""}
+                ${row("🤝 عقود اتفعّلت", r => r.contracts ? `${r.contracts} <span class="text-[10px] text-slate-500">(${formatEGP(r.contractsValue)} ج.م)</span>` : "0", true)}
+                ${row("📝 عقود اتعملت ولسه ماتعاقدوش", r => r.drafts ? `${r.drafts} <span class="text-[10px] text-slate-500">(${formatEGP(r.draftsValue)} ج.م)</span>` : "0")}
+              </tbody>
+            </table>
+          </div>
+          ${dayTable}
+          <div class="text-[10px] font-bold text-slate-400 mt-2">الأرقام محسوبة بوقت المكالمة نفسها مش بتاريخ تسجيل العميل. مدة المكالمة ورسايل الواتساب متسجلين من شاشة حملة القفل بس.</div>
+        </div>`;
+    }
+    function nhRenderWorkAnalysisHtml() {
+      const repFilter = (document.getElementById("an-rep-filter")?.value || "all").trim();
+      const closeD = nhAdClosedAtDate();
+      const closeMs = closeD.getTime();
+      const nowMs = Date.now() + 60000;
+      const closeLbl = closeD.toLocaleString("ar-EG", { weekday: "long", day: "numeric", month: "numeric", hour: "numeric", minute: "2-digit" });
+      if (nhAnalyticsPreset === "ad") return nhWorkPeriodHtml("📣 شغل الموظفين في فترة الإعلان", `من أول عميل لحد قفل الإعلان (${closeLbl})`, nhComputeWorkStats(0, closeMs, repFilter));
+      if (nhAnalyticsPreset === "closing") return nhWorkPeriodHtml("🔒 شغل الموظفين بعد قفل الإعلان", `من ${closeLbl} لحد دلوقتي`, nhComputeWorkStats(closeMs, nowMs, repFilter));
+      if (nhAnalyticsPreset === "compare") return `<div class="grid grid-cols-1 xl:grid-cols-2 gap-3">${nhWorkPeriodHtml("📣 فترة الإعلان", `لحد ${closeLbl}`, nhComputeWorkStats(0, closeMs, repFilter))}${nhWorkPeriodHtml("🔒 بعد قفل الإعلان", `من ${closeLbl} لحد دلوقتي`, nhComputeWorkStats(closeMs, nowMs, repFilter))}</div>`;
+      const fromStr = (document.getElementById("an-date-from")?.value || "").trim();
+      const toStr = (document.getElementById("an-date-to")?.value || "").trim();
+      const fromMs = fromStr ? new Date(fromStr + "T00:00:00").getTime() : 0;
+      const toMs = toStr ? new Date(toStr + "T00:00:00").getTime() + 86400000 : nowMs;
+      return nhWorkPeriodHtml("👷 شغل الموظفين في الفترة المختارة", fromStr || toStr ? `من ${fromStr || "البداية"} لحد ${toStr || "النهارده"}` : "كل الفترات", nhComputeWorkStats(fromMs, toMs, repFilter));
     }
 
     function nhComputeAnalyticsData() {
@@ -4709,7 +4917,7 @@ notify pgrst, 'reload schema';</pre>
         </div>
       ` : "";
 
-      body.innerHTML = `
+      body.innerHTML = nhRenderWorkAnalysisHtml() + `
         <!-- Top KPI Summary Cards -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-center">
           <div class="bg-white rounded-2xl border border-slate-200 p-3.5 shadow-xs">
