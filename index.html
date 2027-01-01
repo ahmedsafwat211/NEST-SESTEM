@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.6</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.7</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -5966,6 +5966,33 @@ notify pgrst, 'reload schema';</pre>
     // =========================================================================
     // 6. CONTRACT PREVIEW (EXACT 3-PAGE NEST HOME FORMAT) & PDF EXPORT
     // =========================================================================
+    // v62.7: owner's signature + company stamp on contracted (active, saved) contracts only — never on drafts or price quotes.
+    // The images are NOT in this public page: they are read after sign-in from table nh_private_assets (RLS: active Nest accounts).
+    let nhSignAssets = { signature: null, stamp: null, loaded: false, loading: null };
+    function nhLoadSignAssets() {
+      if (nhSignAssets.loaded) return Promise.resolve(nhSignAssets);
+      if (nhSignAssets.loading) return nhSignAssets.loading;
+      const client = getSupabaseClient();
+      if (!client || !nhProfile) return Promise.resolve(nhSignAssets);
+      nhSignAssets.loading = client.from("nh_private_assets").select("key,mime,data_b64").in("key", ["signature", "stamp"])
+        .then(({ data, error }) => {
+          if (!error && Array.isArray(data)) {
+            data.forEach(r => { if (r && r.data_b64) nhSignAssets[r.key] = `data:${r.mime || "image/png"};base64,${r.data_b64}`; });
+          }
+          nhSignAssets.loaded = true;
+          return nhSignAssets;
+        }).catch(() => { nhSignAssets.loaded = true; return nhSignAssets; })
+        .finally(() => { nhSignAssets.loading = null; });
+      return nhSignAssets.loading;
+    }
+    function nhContractIsSigned(totals) {
+      if (window._nhDocMode === "quote") return false;
+      if (!draft || !draft.id || draft.contractStatus === "draft") return false;
+      if (totals && totals.needsAdminApproval) return false;
+      const saved = (archive || []).find(c => c.id === draft.id);
+      return Boolean(saved && isContractActive(saved));
+    }
+
     function renderContractPreview() {
       const totals = calculateDraftTotals();
       const curTier = getTierObj(draft.pricingTier);
@@ -6259,7 +6286,17 @@ notify pgrst, 'reload schema';</pre>
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:24px; text-align:center; margin-bottom:28px; font-size:13px; font-weight:800;">
               <div>
                 <div>الطرف الأول (شركة نست هوم)</div>
-                <div style="margin-top:26px; color:#64748B;">....................................</div>
+                ${(() => {
+                  const signedNow = nhContractIsSigned(totals);
+                  if (signedNow && !nhSignAssets.loaded) { nhLoadSignAssets().then(() => { if (activeTab === "contract") renderContractPreview(); }); }
+                  if (signedNow && (nhSignAssets.signature || nhSignAssets.stamp)) {
+                    return `<div style="display:flex; flex-direction:row; align-items:center; justify-content:center; gap:0; height:112px; margin-top:4px;">
+                      ${nhSignAssets.signature ? `<img src="${nhSignAssets.signature}" alt="" style="height:44px; width:auto; position:relative; z-index:2;" />` : ""}
+                      ${nhSignAssets.stamp ? `<img src="${nhSignAssets.stamp}" alt="" style="height:104px; width:auto; margin-right:-26px; opacity:0.92; transform:rotate(-8deg); position:relative; z-index:1;" />` : ""}
+                    </div>`;
+                  }
+                  return `<div style="margin-top:26px; color:#64748B;">....................................</div>`;
+                })()}
               </div>
               <div>
                 <div>الطرف الثاني (العميل)</div>
@@ -13367,12 +13404,22 @@ notify pgrst, 'reload schema';</pre>
           showToast("🔒 لا يمكن طباعة العقد قبل موافقة الإدارة على التخفيض", "error");
           return;
         }
+        if (nhContractIsSigned(t) && !nhSignAssets.loaded) {
+          showToast("جاري تجهيز التوقيع والختم...");
+          nhLoadSignAssets().then(() => { renderContractPreview(); setTimeout(() => window.print(), 300); });
+          return;
+        }
         window.print();
       });
       document.getElementById("btn-download-pdf").addEventListener("click", () => {
         const t = calculateDraftTotals();
         if (t.needsAdminApproval) {
           showToast("🔒 لا يمكن تحميل الـ PDF قبل موافقة الإدارة على التخفيض", "error");
+          return;
+        }
+        if (nhContractIsSigned(t) && !nhSignAssets.loaded) {
+          showToast("جاري تجهيز التوقيع والختم...");
+          nhLoadSignAssets().then(() => { renderContractPreview(); setTimeout(downloadContractPDF, 300); });
           return;
         }
         downloadContractPDF();
