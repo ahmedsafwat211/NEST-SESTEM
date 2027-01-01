@@ -279,7 +279,7 @@
       <div class="flex flex-wrap items-center gap-1 sm:gap-1.5 min-w-0">
         <button type="button" id="cloud-status-pill" title="اضغط للتحديث الفوري من السحابة" class="whitespace-nowrap shrink-0 flex items-center gap-1 px-2 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-bold cursor-pointer">
           <span class="w-2 h-2 rounded-full bg-slate-400"></span>
-          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.4</span>
+          <span id="app-version-header-badge" class="inline-flex items-center px-1.5 py-0.5 rounded-full bg-indigo-100 border border-indigo-300 text-indigo-900 text-[10px] font-black whitespace-nowrap" title="رقم النسخة الحالية">v62.5</span>
           <span>حفظ محلي</span>
         </button>
         <div id="role-status-badge" class="flex items-center gap-1 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] sm:text-xs font-bold max-w-full">
@@ -6181,6 +6181,65 @@ notify pgrst, 'reload schema';</pre>
     function isContractActive(c) {
       return Boolean(c && c.contractStatus !== "draft");
     }
+    // v62.5: «تذكرة» for drafts = a contract was prepared but the client hasn't contracted.
+    // Sales sees own drafts and writes why; admin/supervisor see all drafts with the rep's reason.
+    // The reason is kept in the contract's raw_data (noContractReason / noContractNote / noContractAt / noContractBy / noContractHistory).
+    const NH_NO_CONTRACT_REASONS = ["السعر غالي عليه", "لسه بيفكر / هيرد علينا", "مستني فلوس أو ميعاد", "بيقارن بشركة تانية", "اتعاقد مع حد تاني", "مابيردش", "سبب تاني"];
+    function nhDraftFollowupList() {
+      if (!nhProfile) return [];
+      const role = nhProfile.role;
+      if (role !== "sales" && role !== "admin" && role !== "supervisor") return [];
+      return (archive || []).filter(c => {
+        if (!c || isContractActive(c)) return false;
+        if (role === "sales") {
+          if (c.assignedTo) return c.assignedTo === nhProfile.id;
+          return typeof repNamesMatch === "function" && repNamesMatch(c.salesRep, nhProfile.full_name || "");
+        }
+        return true;
+      }).sort((a, b) => String(a.contractDate || "").localeCompare(String(b.contractDate || "")));
+    }
+    function nhDaysSinceDraft(c) {
+      const d = String(c.contractDate || c.savedAt || "").slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+      const t = new Date(); t.setHours(0, 0, 0, 0);
+      const x = new Date(d + "T00:00:00");
+      return Math.max(0, Math.round((t.getTime() - x.getTime()) / 86400000));
+    }
+    let nhDraftReasonOpenId = null;
+    function nhSaveNoContractReason(contractId, reason, note) {
+      if (!nhProfile || !["sales", "admin", "supervisor"].includes(nhProfile.role)) return;
+      const idx = archive.findIndex(c => c.id === contractId);
+      if (idx < 0) return;
+      const c = archive[idx];
+      if (isContractActive(c)) return;
+      if (nhProfile.role === "sales" && c.assignedTo && c.assignedTo !== nhProfile.id) { showToast("⛔ ده مش عميلك", "error"); return; }
+      reason = String(reason || "").trim();
+      note = String(note || "").trim();
+      if (!reason) { showToast("اختار السبب الأول", "error"); return; }
+      if (reason === "سبب تاني" && !note) { showToast("اكتب السبب في الخانة", "error"); return; }
+      const at = new Date().toISOString();
+      const by = nhProfile.full_name || nhProfile.username || "";
+      const hist = Array.isArray(c.noContractHistory) ? c.noContractHistory.slice(-9) : [];
+      hist.push({ reason, note, at, by });
+      c.noContractReason = reason;
+      c.noContractNote = note;
+      c.noContractAt = at;
+      c.noContractBy = by;
+      c.noContractHistory = hist;
+      if (draft && draft.id === contractId) { draft.noContractReason = reason; draft.noContractNote = note; draft.noContractAt = at; draft.noContractBy = by; draft.noContractHistory = hist; }
+      nhDraftReasonOpenId = null;
+      lastLocalArchiveWriteAt = Date.now();
+      safeSave(STORAGE_KEYS.ARCHIVE, archive);
+      cloudPushArchive(null, contractId, false);
+      renderGlobalAlarms();
+      if (activeTab === "archive") renderArchive();
+      showToast("✅ اتسجل السبب والإدارة هتشوفه", "success");
+    }
+    function nhNoContractReasonText(c) {
+      if (!c || !c.noContractReason) return "";
+      const d = String(c.noContractAt || "").slice(0, 10);
+      return `${c.noContractReason}${c.noContractNote ? " — " + c.noContractNote : ""}${d ? ` (${c.noContractBy || ""} ${d})` : ""}`;
+    }
     // v62.2: «خارج التارجت» = the owner marks an active contract so it stays in the rep's name and in treasury/accounts,
     // but is not counted in the rep's sales target, daily/monthly rating or commission. Stored in raw_data.outsideTarget.
     function nhIsOutsideTarget(c) { return Boolean(c && c.outsideTarget); }
@@ -6228,6 +6287,9 @@ notify pgrst, 'reload schema';</pre>
     function renderGlobalAlarms() {
       const bar = document.getElementById("global-alarms-bar");
       if (!bar) return;
+      const nhKeepSel = nhDraftReasonOpenId ? bar.querySelector(`[data-draft-reason-sel]`) : null;
+      const nhKeepNote = nhDraftReasonOpenId ? bar.querySelector(`[data-draft-reason-note]`) : null;
+      const nhKeep = (nhKeepSel || nhKeepNote) ? { sel: nhKeepSel ? nhKeepSel.value : null, note: nhKeepNote ? nhKeepNote.value : null, focusNote: document.activeElement === nhKeepNote } : null;
       const inactiveLeads = crmLeads.filter(isLeadInactive48h);
       const dueInspections = crmLeads.filter(l => {
         if (l.status !== "inspection" || !l.inspectionDate) return false;
@@ -6254,6 +6316,64 @@ notify pgrst, 'reload schema';</pre>
       }
 
       // 48h inactive leads are unified into Priority 3 inside Follow-up (no duplicate top banner)
+
+      // v62.5: ticket — clients who had a contract prepared (draft) but haven't contracted yet, with «ليه؟»
+      const nhDraftFollow = nhDraftFollowupList();
+      if (nhDraftFollow.length > 0) {
+        const isAdminView = Boolean(nhProfile && (nhProfile.role === "admin" || nhProfile.role === "supervisor"));
+        const esc = escapeHtml;
+        const noReason = nhDraftFollow.filter(c => !c.noContractReason).length;
+        const names = nhDraftFollow.map(c => (c.clientName || "عميل").trim()).join(" و ");
+        const countWord = nhDraftFollow.length === 1 ? "عقد واحد" : (nhDraftFollow.length === 2 ? "عقدين" : `${nhDraftFollow.length} عقود`);
+        const rowsHtml = nhDraftFollow.map(c => {
+          const days = nhDaysSinceDraft(c);
+          const phoneDigits = String(c.clientPhone || "").replace(/\D/g, "");
+          const waNum = phoneDigits ? (phoneDigits.startsWith("0") ? "2" + phoneDigits : phoneDigits) : "";
+          const reasonTxt = nhNoContractReasonText(c);
+          const open = nhDraftReasonOpenId === c.id;
+          const formHtml = open ? `
+              <div class="mt-1.5 p-2 rounded-lg bg-amber-50 border border-amber-300 space-y-1.5">
+                <div class="text-[11px] font-black text-amber-900">ليه ${esc((c.clientName || "العميل").trim())} ماتعاقدش؟</div>
+                <select data-draft-reason-sel="${esc(c.id)}" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-bold bg-white">
+                  <option value="">اختار السبب...</option>
+                  ${NH_NO_CONTRACT_REASONS.map(r => `<option value="${esc(r)}" ${c.noContractReason === r ? "selected" : ""}>${esc(r)}</option>`).join("")}
+                </select>
+                <input type="text" data-draft-reason-note="${esc(c.id)}" value="${esc(c.noContractNote || "")}" placeholder="تفاصيل (مثلاً: هيرد يوم السبت، عايز خصم...)" class="w-full px-2 py-1.5 rounded-lg border border-slate-300 text-xs font-medium bg-white" />
+                <div class="flex items-center gap-1.5">
+                  <button type="button" data-draft-reason-save="${esc(c.id)}" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black">حفظ السبب</button>
+                  <button type="button" data-draft-reason-cancel="1" class="px-3 py-1 rounded-lg bg-slate-200 hover:bg-slate-300 text-slate-700 text-[11px] font-bold">إلغاء</button>
+                </div>
+              </div>` : "";
+          return `
+            <div class="px-3 py-2 rounded-xl bg-white/95 text-ink-950">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5">
+                <div class="text-[11px] sm:text-xs font-bold leading-snug">
+                  <span class="font-black">${esc((c.clientName || "عميل").trim())}</span>
+                  • عقد ${formatEGP(c.grandTotal || 0)} ج.م
+                  • اتعمل ${esc(String(c.contractDate || "").slice(0, 10))}${days !== null ? ` (من ${days} يوم)` : ""}
+                  ${isAdminView ? ` • <span class="text-amber-800">${esc(c.salesRep || "")}</span>` : ""}
+                </div>
+                <div class="flex items-center gap-1.5 shrink-0 flex-wrap">
+                  ${phoneDigits ? `<a href="tel:${phoneDigits}" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black">📞 اتصال</a>` : `<span class="px-2 py-1 rounded-lg bg-slate-200 text-slate-600 text-[10px] font-bold">مفيش رقم</span>`}
+                  ${waNum ? `<a href="https://wa.me/${waNum}" target="_blank" rel="noopener" class="px-2.5 py-1 rounded-lg bg-green-500 hover:bg-green-600 text-white text-[11px] font-black">💬 واتساب</a>` : ""}
+                  <button type="button" data-draft-follow-open="${esc(c.id)}" class="px-2.5 py-1 rounded-lg bg-ink-900 hover:bg-ink-800 text-white text-[11px] font-black">فتح العقد</button>
+                  <button type="button" data-draft-reason-open="${esc(c.id)}" class="px-2.5 py-1 rounded-lg ${reasonTxt ? "bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-300" : "bg-red-600 hover:bg-red-700 text-white"} text-[11px] font-black">${reasonTxt ? "✏️ تعديل السبب" : "❓ ليه ماتعاقدش؟"}</button>
+                </div>
+              </div>
+              <div class="mt-1 text-[11px] font-bold ${reasonTxt ? "text-slate-700" : "text-red-700"}">${reasonTxt ? `السبب: ${esc(reasonTxt)}` : "لسه مفيش سبب مكتوب"}</div>
+              ${formHtml}
+            </div>`;
+        }).join("");
+        blocks.push(`
+          <div class="px-4 py-3 rounded-2xl bg-amber-600 text-white shadow-md space-y-2">
+            <div class="space-y-0.5">
+              <div class="text-xs sm:text-sm font-black">📝 ${isAdminView ? `فيه ${countWord} اتعملوا ولسه العملاء ماتعاقدوش` : `عندك ${countWord} لسه ماتعاقدوش`}: ${esc(names)} — ${isAdminView ? "وسبب الموظف قدام كل عميل" : "ليه؟ ادينا السبب"}</div>
+              <div class="text-[11px] text-amber-50 font-bold">${noReason ? `${noReason} من غير سبب مكتوب. ` : "كل العقود متكتب لها سبب. "}${isAdminView ? "" : "تابع العميل واكتب السبب، وأول ما يحوّل اضغط «تفعيل العقد» في السجل."}</div>
+            </div>
+            <div class="space-y-1.5">${rowsHtml}</div>
+          </div>
+        `);
+      }
 
       if (dueNow.length > 0) {
         const sample = dueNow.slice(0, 2).map(x => `${x.contract.clientName} (${x.label}: ${formatEGP(x.amt)} ج.م — ${x.alarm.short})`).join(" • ");
@@ -6289,6 +6409,12 @@ notify pgrst, 'reload schema';</pre>
 
       bar.classList.remove("hidden");
       bar.innerHTML = blocks.join("");
+      if (nhKeep) {
+        const s2 = bar.querySelector(`[data-draft-reason-sel]`);
+        const n2 = bar.querySelector(`[data-draft-reason-note]`);
+        if (s2 && nhKeep.sel !== null) s2.value = nhKeep.sel;
+        if (n2 && nhKeep.note !== null) { n2.value = nhKeep.note; if (nhKeep.focusNote) n2.focus(); }
+      }
 
       document.getElementById("btn-alarm-view-inbox")?.addEventListener("click", () => {
         waAuditDrawerOpen = true;
@@ -6310,6 +6436,29 @@ notify pgrst, 'reload schema';</pre>
       });
       document.getElementById("btn-alarm-view-payments-now")?.addEventListener("click", () => {
         switchTab("archive");
+      });
+      bar.querySelectorAll("[data-draft-follow-open]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const found = archive.find(x => x.id === btn.dataset.draftFollowOpen);
+          if (found) {
+            draft = { customFieldValues: {}, ...JSON.parse(JSON.stringify(found)) };
+            switchTab("contract");
+          }
+        });
+      });
+      bar.querySelectorAll("[data-draft-reason-open]").forEach(btn => {
+        btn.addEventListener("click", () => { nhDraftReasonOpenId = btn.dataset.draftReasonOpen; renderGlobalAlarms(); });
+      });
+      bar.querySelectorAll("[data-draft-reason-cancel]").forEach(btn => {
+        btn.addEventListener("click", () => { nhDraftReasonOpenId = null; renderGlobalAlarms(); });
+      });
+      bar.querySelectorAll("[data-draft-reason-save]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.draftReasonSave;
+          const sel = Array.from(bar.querySelectorAll("[data-draft-reason-sel]")).find(x => x.dataset.draftReasonSel === id);
+          const note = Array.from(bar.querySelectorAll("[data-draft-reason-note]")).find(x => x.dataset.draftReasonNote === id);
+          nhSaveNoContractReason(id, sel ? sel.value : "", note ? note.value : "");
+        });
       });
       document.getElementById("btn-alarm-view-payments-soon")?.addEventListener("click", () => {
         switchTab("archive");
@@ -6566,6 +6715,7 @@ notify pgrst, 'reload schema';</pre>
           ${isDraftCtr ? `
             <div class="mt-2 pt-2 border-t border-amber-200/80 text-[11px] font-bold text-amber-900 flex flex-wrap items-center justify-between gap-2">
               <span>📝 هذا العقد محفوظ كمُسوّدة بانتظار تحويل العميل — غير محسوب في تارجت المهندس أو تنبيهات الدفعات. أول ما العميل يحوّل اضغط <strong>"تفعيل العقد"</strong>.</span>
+              <span class="w-full ${c.noContractReason ? "text-slate-800" : "text-red-700"}">❓ ليه ماتعاقدش: ${c.noContractReason ? escapeHtml(nhNoContractReasonText(c)) : "لسه الموظف ماكتبش السبب"}</span>
             </div>
           ` : (() => {
             const ps = getContractPaymentStatus(c);
